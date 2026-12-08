@@ -101,8 +101,29 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
   const optionRefs = useRef([])
   // Once the user touches the province/city selectors their choice is never overridden.
   const touchedRef = useRef(false)
-  // The school id we already resolved (or emitted), so getSchool runs once per id.
-  const resolvedSchoolRef = useRef(null)
+  // School ids already handled (looked up, or emitted by this picker): once per id.
+  const handledSchoolRef = useRef(null)
+  const currentSchoolIdRef = useRef(schoolId)
+
+  // Handle a school id we did not emit ourselves (initial value or a parent swapping
+  // records): re-enable default-following and, with no usable default location, look up
+  // the school's own location once. The result is not tied to this effect's cleanup, so
+  // StrictMode's double-invoked effects and hasUsableDefault toggles cannot drop it.
+  const hasUsableDefault = Boolean(resolveLocation(defaultProvince, defaultCity).city)
+  useEffect(() => {
+    currentSchoolIdRef.current = schoolId
+    if (!schoolId || handledSchoolRef.current === schoolId) return
+    handledSchoolRef.current = schoolId
+    touchedRef.current = false
+    if (hasUsableDefault) return
+    getSchool(schoolId)
+      .then((school) => {
+        if (!school || currentSchoolIdRef.current !== schoolId || touchedRef.current) return
+        const resolved = resolveLocation(school.province, school.city)
+        if (resolved.city) setLocation(resolved)
+      })
+      .catch(() => {})
+  }, [schoolId, hasUsableDefault])
 
   // Follow late-arriving defaults until the user interacts with the selectors.
   useEffect(() => {
@@ -113,23 +134,6 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
       prev.province === resolved.province && prev.city === resolved.city ? prev : resolved
     ))
   }, [defaultProvince, defaultCity])
-
-  // A saved school with no usable default location: look up its own location once.
-  const hasUsableDefault = Boolean(resolveLocation(defaultProvince, defaultCity).city)
-  useEffect(() => {
-    if (!schoolId || hasUsableDefault || touchedRef.current) return undefined
-    if (resolvedSchoolRef.current === schoolId) return undefined
-    resolvedSchoolRef.current = schoolId
-    let cancelled = false
-    getSchool(schoolId)
-      .then((school) => {
-        if (cancelled || !school || touchedRef.current) return
-        const resolved = resolveLocation(school.province, school.city)
-        if (resolved.city) setLocation(resolved)
-      })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [schoolId, hasUsableDefault])
 
   // Load the school list for the selected city; ignore stale responses.
   useEffect(() => {
@@ -193,7 +197,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
     if (submitting) return
     setNotice('')
     resetTransient()
-    resolvedSchoolRef.current = school.id
+    handledSchoolRef.current = school.id
     onChange({ school_id: school.id, school_name: school.name })
   }
 
@@ -249,7 +253,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
         throw new Error(SAVE_FAILED)
       }
       resetTransient()
-      resolvedSchoolRef.current = row.id
+      handledSchoolRef.current = row.id
       // Both fields always come from the same RPC row.
       onChange({ school_id: row.id, school_name: row.name })
     } catch (err) {

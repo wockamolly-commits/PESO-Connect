@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../../services/schoolService', () => ({
@@ -301,5 +302,60 @@ describe('SchoolPicker', () => {
     renderPicker({ defaultCity: undefined, error: 'School is required' })
     const err = screen.getByText('School is required')
     expect(screen.getByLabelText(/city/i).getAttribute('aria-describedby')).toContain(err.id)
+  })
+
+  it('derives the location from getSchool exactly once under StrictMode', async () => {
+    getSchool.mockResolvedValue({ id: 's1', name: 'X', province: 'Negros Occidental', city: 'Bacolod City', status: 'approved' })
+    render(
+      <StrictMode>
+        <SchoolPicker value={{ school_id: 's1', school_name: 'X' }} onChange={vi.fn()} />
+      </StrictMode>
+    )
+    await waitFor(() => expect(screen.getByLabelText(/city/i)).toHaveValue('Bacolod City'))
+    expect(screen.getByLabelText(/province/i)).toHaveValue('Negros Occidental')
+    expect(getSchool).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a lookup that settles after the user touched the selectors', async () => {
+    const user = userEvent.setup()
+    let resolveLookup
+    getSchool.mockImplementation(() => new Promise((r) => { resolveLookup = r }))
+    renderPicker({ value: { school_id: 's1', school_name: 'X' }, defaultProvince: undefined, defaultCity: undefined })
+    await user.selectOptions(screen.getByLabelText(/province/i), 'Cebu')
+    await act(async () => {
+      resolveLookup({ id: 's1', name: 'X', province: 'Negros Occidental', city: 'Bacolod City', status: 'approved' })
+    })
+    expect(screen.getByLabelText(/province/i)).toHaveValue('Cebu')
+  })
+
+  it('re-enables following the parent when a different school_id is swapped in', async () => {
+    const user = userEvent.setup()
+    getSchool.mockResolvedValue({ id: 's7', name: 'Y', province: 'Negros Occidental', city: 'Bacolod City', status: 'approved' })
+    const onChange = vi.fn()
+    const { rerender } = render(
+      <SchoolPicker value={{ school_id: 's1', school_name: 'X' }} defaultProvince="Negros Occidental" defaultCity="San Carlos City" onChange={onChange} />
+    )
+    await screen.findByRole('option', { name: 'Negros Occidental High School' })
+    await user.selectOptions(screen.getByLabelText(/city/i), 'Bacolod City')
+    expect(screen.getByLabelText(/city/i)).toHaveValue('Bacolod City')
+    rerender(
+      <SchoolPicker value={{ school_id: 's7', school_name: 'Y' }} defaultProvince="Negros Occidental" defaultCity="Bago City" onChange={onChange} />
+    )
+    await waitFor(() => expect(screen.getByLabelText(/city/i)).toHaveValue('Bago City'))
+  })
+
+  it('does not treat a school_id the picker just emitted as a parent swap', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { rerender } = render(
+      <SchoolPicker value={{ school_id: null, school_name: '' }} defaultProvince="Negros Occidental" defaultCity="San Carlos City" onChange={onChange} />
+    )
+    await user.selectOptions(screen.getByLabelText(/city/i), 'Bacolod City')
+    await user.click(await screen.findByRole('option', { name: 'Carlos Hilado Memorial State University' }))
+    rerender(
+      <SchoolPicker value={{ school_id: 's2', school_name: 'Carlos Hilado Memorial State University' }} defaultProvince="Negros Occidental" defaultCity="San Carlos City" onChange={onChange} />
+    )
+    expect(screen.getByLabelText(/city/i)).toHaveValue('Bacolod City')
+    expect(getSchool).not.toHaveBeenCalled()
   })
 })
