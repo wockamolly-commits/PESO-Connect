@@ -7,12 +7,17 @@
  * Writes: supabase/migrations/202612090006_seed_schools_negros.sql
  *         supabase/migrations/202612090007_seed_schools_tertiary_ph.sql
  *
+ * Before generating SQL it applies the display-name rules in scripts/lib/schoolNames.js
+ * to the JSON (idempotent) and rewrites the JSON, so the JSON always holds final names.
+ * Names confirmed on an official page are listed in supabase/seed/school_name_overrides.json.
+ *
  * The script only writes files; it never connects to a database.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeSchoolName } from '../src/utils/schoolName.js'
+import { transformRows } from './lib/schoolNames.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CHUNK = 500
@@ -61,8 +66,16 @@ ON CONFLICT (name_norm, province, city) WHERE status <> 'rejected' DO NOTHING;
   return { sql: out, count: tuples.length }
 }
 
+const overrides = JSON.parse(readFileSync(resolve(root, 'supabase/seed/school_name_overrides.json'), 'utf8'))
+
 for (const t of targets) {
-  const rows = JSON.parse(readFileSync(resolve(root, t.json), 'utf8'))
+  const input = JSON.parse(readFileSync(resolve(root, t.json), 'utf8'))
+  const { rows: transformed, stats, dropped } = transformRows(input, overrides)
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+  const rows = transformed.sort((a, b) => cmp(a.province, b.province) || cmp(a.city, b.city) || cmp(a.name, b.name))
+  writeFileSync(resolve(root, t.json), `${JSON.stringify(rows, null, 2)}\n`, 'utf8')
+  console.log(`${t.json}: ${input.length} -> ${rows.length} rows`, JSON.stringify(stats))
+  for (const d of dropped) console.log(`  dropped (${d.why || 'opaque name'}): ${d.name} [${d.city}, ${d.province}]`)
   const { sql, count } = buildSql(rows, t.json, t.label)
   writeFileSync(resolve(root, t.sql), sql, 'utf8')
   console.log(`${t.sql}: ${count} rows`)
