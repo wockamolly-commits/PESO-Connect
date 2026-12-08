@@ -6,6 +6,7 @@ import { adminAddSchool, adminListSchools, adminReviewSchool } from '../../servi
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
+const MERGE_LIMIT = 10
 const LOAD_FAILED = "We couldn't load schools. Please try again."
 const ACTION_FAILED = "We couldn't complete that. Please try again."
 
@@ -124,12 +125,16 @@ function LocationFields({ idPrefix, draft, onChange, disabled }) {
                     id={`${idPrefix}-city`}
                     value={draft.city}
                     disabled={disabled || !draft.province}
+                    aria-describedby={draft.province && !draft.city ? `${idPrefix}-city-hint` : undefined}
                     onChange={(e) => onChange({ city: e.target.value })}
                     className={inputClass}
                 >
                     <option value="">Select city / municipality</option>
                     {cities.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
+                {draft.province && !draft.city && (
+                    <p id={`${idPrefix}-city-hint`} className="mt-1 text-xs text-amber-300">Choose a city for this province.</p>
+                )}
             </div>
             <div>
                 <label htmlFor={`${idPrefix}-level`} className={labelClass}>Level</label>
@@ -171,6 +176,7 @@ function MergePicker({ school, disabled, onContinue, onCancel }) {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
     const [selectedId, setSelectedId] = useState(null)
+    const [capped, setCapped] = useState(false)
     const requestRef = useRef(0)
 
     useEffect(() => {
@@ -179,8 +185,9 @@ function MergePicker({ school, disabled, onContinue, onCancel }) {
             setLoading(true)
             setError(null)
             try {
-                const rows = await adminListSchools({ status: 'approved', search: search.trim(), limit: 10, offset: 0 })
+                const rows = await adminListSchools({ status: 'approved', search: search.trim(), limit: MERGE_LIMIT, offset: 0 })
                 if (requestRef.current !== requestId) return
+                setCapped(rows.length >= MERGE_LIMIT)
                 setResults(rows.filter((r) => r.id !== school.id))
             } catch (err) {
                 if (requestRef.current !== requestId) return
@@ -211,6 +218,9 @@ function MergePicker({ school, disabled, onContinue, onCancel }) {
                 {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
                 {!loading && !error && results.length === 0 && (
                     <p className="text-sm text-slate-500">No approved schools match.</p>
+                )}
+                {!error && capped && (
+                    <p className="text-xs text-slate-500">Showing the first {MERGE_LIMIT}. Refine your search to see more.</p>
                 )}
                 {!error && results.length > 0 && (
                     <ul className="space-y-1" role="radiogroup" aria-label="Approved schools">
@@ -249,6 +259,7 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
     const [draft, setDraft] = useState(null)
     const [merging, setMerging] = useState(false)
     const editable = tab !== 'rejected'
+    const locationIncomplete = Boolean(draft) && (!draft.province || !draft.city)
     const levelLabel = LEVELS.find((l) => l.value === school.level)?.label
     const suggestion = evidence.officialName && evidence.officialName !== (draft?.name ?? school.name)
         ? evidence.officialName
@@ -322,7 +333,7 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
                         <button
                             type="button"
                             className={primaryButton}
-                            disabled={busy}
+                            disabled={busy || locationIncomplete}
                             onClick={() => onAction(school, { action: 'approve', ...(draftFields || {}) })}
                         >
                             Approve
@@ -334,7 +345,7 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
                                 <button
                                     type="button"
                                     className={primaryButton}
-                                    disabled={busy}
+                                    disabled={busy || locationIncomplete}
                                     onClick={() => onAction(school, { action: 'update', ...draftFields })}
                                 >
                                     Save changes
@@ -426,9 +437,16 @@ const SchoolDirectorySection = ({ onChanged }) => {
     const [confirm, setConfirm] = useState(null)
     const [showAdd, setShowAdd] = useState(false)
     const requestRef = useRef(0)
+    const appliedSearchRef = useRef('')
 
     useEffect(() => {
-        const timer = setTimeout(() => { setSearch(searchInput.trim()); setPage(0) }, SEARCH_DEBOUNCE_MS)
+        const timer = setTimeout(() => {
+            const next = searchInput.trim()
+            if (next === appliedSearchRef.current) return // unchanged: do not reset the page
+            appliedSearchRef.current = next
+            setSearch(next)
+            setPage(0)
+        }, SEARCH_DEBOUNCE_MS)
         return () => clearTimeout(timer)
     }, [searchInput])
 
@@ -439,6 +457,11 @@ const SchoolDirectorySection = ({ onChanged }) => {
         try {
             const data = await adminListSchools({ status: tab, search, limit: PAGE_SIZE, offset: page * PAGE_SIZE })
             if (requestRef.current !== requestId) return
+            if (data.length === 0 && page > 0) {
+                // The last row of this page was just handled: step back instead of showing an empty page.
+                setPage(page - 1)
+                return
+            }
             setRows(data)
             setTotal(data[0]?.total_count != null ? Number(data[0].total_count) : data.length)
         } catch (err) {
@@ -478,7 +501,14 @@ const SchoolDirectorySection = ({ onChanged }) => {
         runAction(school, request, target)
     }
 
-    const switchTab = (id) => { setTab(id); setPage(0) }
+    const switchTab = (id) => {
+        if (id === tab) return
+        setRows([])
+        setTotal(0)
+        setLoading(true)
+        setTab(id)
+        setPage(0)
+    }
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
     const busy = busyId !== null
 
@@ -543,7 +573,7 @@ const SchoolDirectorySection = ({ onChanged }) => {
                     </div>
                 )}
                 {!loading && !loadError && rows.length === 0 && (
-                    <p className="py-12 text-center text-slate-500 text-sm">{EMPTY_MESSAGES[tab]}</p>
+                    <p className="py-12 text-center text-slate-500 text-sm">{tab === 'pending' && search ? 'No pending schools match.' : EMPTY_MESSAGES[tab]}</p>
                 )}
             </div>
 

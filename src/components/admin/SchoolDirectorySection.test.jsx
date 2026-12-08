@@ -200,4 +200,79 @@ describe('SchoolDirectorySection', () => {
             name: 'New Tech Institute', province: 'Abra', city: 'Bangued', level: 'techvoc',
         }))
     })
+
+    it('blocks Approve and Save until a city is chosen after changing the province', async () => {
+        render(<SchoolDirectorySection />)
+        await screen.findByText('Sn Carlos Colege')
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }))
+        fireEvent.change(screen.getByLabelText('Province'), { target: { value: 'Abra' } })
+        expect(screen.getByText('Choose a city for this province.')).toBeInTheDocument()
+        const approve = screen.getByRole('button', { name: 'Approve' })
+        expect(approve).toBeDisabled()
+        fireEvent.click(approve)
+        expect(adminReviewSchool).not.toHaveBeenCalled()
+        fireEvent.change(screen.getByLabelText('City / municipality'), { target: { value: 'Bangued' } })
+        expect(screen.queryByText('Choose a city for this province.')).toBeNull()
+        expect(approve).toBeEnabled()
+    })
+
+    it('blocks Save on an approved school until the city is chosen', async () => {
+        listByStatus({ pending: [], approved: [targetSchool] })
+        render(<SchoolDirectorySection />)
+        await screen.findByText('No schools waiting for review.')
+        fireEvent.click(screen.getByRole('tab', { name: /Approved/ }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+        fireEvent.change(screen.getByLabelText('Province'), { target: { value: 'Abra' } })
+        expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
+    })
+
+    it('steps back a page when the last row of a later page is handled', async () => {
+        const many = (n) => Array.from({ length: n }, (_, i) => ({ ...pendingSchool, id: `p${i}`, name: `School ${i}`, total_count: 21 }))
+        const lone = { ...pendingSchool, id: 'last', name: 'Last School', total_count: 21 }
+        let handled = false
+        adminListSchools.mockImplementation(async ({ offset }) => {
+            if (offset === 0) return many(20).map((r) => ({ ...r, total_count: handled ? 20 : 21 }))
+            return handled ? [] : [lone]
+        })
+        adminReviewSchool.mockImplementation(async () => { handled = true })
+        render(<SchoolDirectorySection />)
+        await screen.findByText('School 0', {}, { timeout: 5000 })
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+        await screen.findByText('Last School', {}, { timeout: 5000 })
+        await waitFor(() => expect(screen.queryByText('School 0')).toBeNull(), { timeout: 5000 })
+        fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+        expect(await screen.findByText('School 0', {}, { timeout: 5000 })).toBeInTheDocument()
+        expect(screen.queryByText('No schools waiting for review.')).toBeNull()
+    }, 20000)
+
+    it('clears the old tab rows immediately when switching tabs', async () => {
+        let release
+        adminListSchools.mockImplementation(({ status }) => (
+            status === 'approved' ? new Promise((resolve) => { release = () => resolve([targetSchool]) }) : Promise.resolve([pendingSchool])
+        ))
+        render(<SchoolDirectorySection />)
+        await screen.findByText('Sn Carlos Colege')
+        fireEvent.click(screen.getByRole('tab', { name: /Approved/ }))
+        expect(screen.queryByText('Sn Carlos Colege')).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+        release()
+        expect(await screen.findByText('San Carlos College')).toBeInTheDocument()
+    })
+
+    it('words the pending empty state differently when a search is active', async () => {
+        listByStatus({ pending: [] })
+        render(<SchoolDirectorySection />)
+        await screen.findByText('No schools waiting for review.')
+        fireEvent.change(screen.getByLabelText('Search schools'), { target: { value: 'zzz' } })
+        expect(await screen.findByText('No pending schools match.')).toBeInTheDocument()
+    })
+
+    it('tells the admin when merge results are capped', async () => {
+        const approved = Array.from({ length: 10 }, (_, i) => ({ ...targetSchool, id: `a${i}`, name: `Approved ${i}` }))
+        listByStatus({ pending: [pendingSchool], approved })
+        render(<SchoolDirectorySection />)
+        await screen.findByText('Sn Carlos Colege')
+        fireEvent.click(screen.getByRole('button', { name: 'Merge' }))
+        expect(await screen.findByText('Showing the first 10. Refine your search to see more.')).toBeInTheDocument()
+    })
 })
