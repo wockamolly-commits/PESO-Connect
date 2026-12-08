@@ -67,7 +67,7 @@ const selectClass = (hasError) => `w-full px-4 py-3 rounded-xl border-2 bg-white
   hasError ? 'border-red-400 focus:border-red-500 focus:ring-red-100' : 'border-gray-200 focus:border-primary-400 focus:ring-primary-100'
 }`
 
-function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) {
+function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, onSubmitError }) {
   const uid = useId()
   const ids = {
     province: `${uid}-province`,
@@ -258,6 +258,8 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
       onChange({ school_id: row.id, school_name: row.name })
     } catch (err) {
       setSubmitError(err?.userFacing && err.message ? err.message : SAVE_FAILED)
+      // Service failures (not the user's input) let the parent offer a last-resort fallback.
+      if (!err?.userFacing) onSubmitError?.(name)
     } finally {
       setSubmitting(false)
     }

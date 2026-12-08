@@ -137,6 +137,33 @@ describe('SchoolPicker', () => {
     expect(requestSchoolVerification).not.toHaveBeenCalled()
   })
 
+  it('reports a failed submission with the typed name via onSubmitError', async () => {
+    const user = userEvent.setup()
+    submitSchool.mockRejectedValue(new TypeError('network down'))
+    const onSubmitError = vi.fn()
+    const { onChange } = renderPicker({ onSubmitError })
+    await user.click(await screen.findByRole('button', { name: /my school isn't listed/i }))
+    await user.type(screen.getByLabelText(/name of your school/i), '  Tanon College  ')
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+    await waitFor(() => expect(onSubmitError).toHaveBeenCalledWith('Tanon College'))
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('does not call onSubmitError for a user-facing validation error or a success', async () => {
+    const user = userEvent.setup()
+    const onSubmitError = vi.fn()
+    submitSchool.mockRejectedValueOnce(Object.assign(new Error('That school name is too long.'), { userFacing: true }))
+    submitSchool.mockResolvedValueOnce({ id: 'new1', name: 'Tanon College', status: 'pending' })
+    const { onChange } = renderPicker({ onSubmitError })
+    await user.click(await screen.findByRole('button', { name: /my school isn't listed/i }))
+    await user.type(screen.getByLabelText(/name of your school/i), 'Tanon College')
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+    expect(await screen.findByText('That school name is too long.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    expect(onSubmitError).not.toHaveBeenCalled()
+  })
+
   it("loads the school's own city via getSchool when only school_id is given", async () => {
     getSchool.mockResolvedValue({
       id: 's1', name: 'Negros Occidental High School', province: 'Negros Occidental', city: 'Bacolod City', status: 'approved',

@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { GraduationCap, Calendar, Plus, X, CheckCircle, AlertCircle } from 'lucide-react'
 import { FloatingLabelInput } from '../forms/FloatingLabelInput'
 import { SearchableSelect } from '../forms/SearchableSelect'
 import { AnimatedSection } from '../forms/AnimatedSection'
 import { Tooltip } from '../forms/Tooltip'
+import { SchoolPicker } from '../forms/SchoolPicker'
 import CertificateUpload from '../common/CertificateUpload'
 import coursesData from '../../data/courses.json'
 import { countTrainingCertificates, getTrainingCertificateRecord } from '../../utils/reverification'
@@ -40,6 +42,8 @@ const EDUCATION_CARDS = [
 export const LEVELS_WITH_COURSE = ['Senior High School (Grades 11-12)', 'Tertiary', 'Graduate Studies / Post-graduate']
 
 function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
+  // Set only when the picker could not save a typed school (service failure).
+  const [unsavedSchoolName, setUnsavedSchoolName] = useState('')
   const isCurrentlyInSchool = formData.currently_in_school === true
   const showDidNotGraduate = !isCurrentlyInSchool && !!formData.highest_education
   const showUndergraduateFields = !isCurrentlyInSchool && formData.did_not_graduate === true
@@ -56,6 +60,17 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
   }
 
   const courseOptions = getCourseOptions()
+
+  const handleSchoolChange = ({ school_id, school_name }) => {
+    setUnsavedSchoolName('')
+    setFormData(prev => ({ ...prev, school_id, school_name }))
+  }
+
+  const continueWithTypedSchool = () => {
+    const school_name = unsavedSchoolName
+    setUnsavedSchoolName('')
+    setFormData(prev => ({ ...prev, school_id: null, school_name }))
+  }
 
   const handleEducationLevelChange = (value) => {
     setFormData(prev => ({
@@ -164,7 +179,23 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
           )}
         </div>
 
-        <FloatingLabelInput label="School or Institution" name="school_name" value={formData.school_name} onChange={handleChange} placeholder="e.g., University of the Philippines" required error={errors.school_name} />
+        <div>
+          <label className="label">School or Institution <span className="text-red-500">*</span></label>
+          <SchoolPicker
+            value={{ school_id: formData.school_id ?? null, school_name: formData.school_name || '' }}
+            defaultProvince={formData.province}
+            defaultCity={formData.city}
+            onChange={handleSchoolChange}
+            onSubmitError={setUnsavedSchoolName}
+            error={errors.school_name}
+          />
+          {unsavedSchoolName && (
+            <button type="button" onClick={continueWithTypedSchool}
+              className="mt-2 text-sm font-medium text-primary-600 underline hover:text-primary-700">
+              Continue with this name for now
+            </button>
+          )}
+        </div>
 
         <AnimatedSection show={showCourseField}>
           <div className="mt-1">

@@ -123,6 +123,7 @@ const JobseekerRegistration = () => {
         // Step 4: Education & Training
         currently_in_school: false,
         highest_education: '',
+        school_id: null,
         school_name: '',
         course_or_field: '',
         year_graduated: '',
@@ -236,6 +237,7 @@ const JobseekerRegistration = () => {
                 months_looking_for_work: userData.months_looking_for_work || '',
                 currently_in_school: userData.currently_in_school === true || userData.currently_in_school === 'true',
                 highest_education: userData.highest_education || '',
+                school_id: userData.school_id || null,
                 school_name: userData.school_name || '',
                 course_or_field: userData.course_or_field || '',
                 year_graduated: String(userData.year_graduated ?? '').trim(),
@@ -483,6 +485,7 @@ const JobseekerRegistration = () => {
                 return {
                     currently_in_school: formData.currently_in_school,
                     highest_education: formData.highest_education,
+                    school_id: formData.school_id ?? null,
                     school_name: formData.school_name,
                     course_or_field: formData.course_or_field,
                     year_graduated: String(formData.year_graduated ?? '').trim(),

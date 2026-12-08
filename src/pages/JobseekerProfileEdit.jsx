@@ -18,6 +18,7 @@ import ExportResumeButton from '../components/profile/ExportResumeButton'
 import { FloatingLabelInput } from '../components/forms/FloatingLabelInput'
 import { SearchableSelect } from '../components/forms/SearchableSelect'
 import { AnimatedSection } from '../components/forms/AnimatedSection'
+import { SchoolPicker } from '../components/forms/SchoolPicker'
 import psgcData from '../data/psgc.json'
 import coursesData from '../data/courses.json'
 import { countTrainingCertificates, getTrainingCertificateRecord } from '../utils/reverification'
@@ -203,6 +204,7 @@ const JobseekerProfileEdit = () => {
         // Education (Step 4)
         currently_in_school: false,
         highest_education: '',
+        school_id: null,
         school_name: '',
         course_or_field: '',
         year_graduated: '',
@@ -248,6 +250,8 @@ const JobseekerProfileEdit = () => {
     const [error, setError] = useState('')
     const [success, setSuccess] = useState('')
     const [trainingValidationError, setTrainingValidationError] = useState('')
+    // Set only when the school picker could not save a typed school (service failure).
+    const [unsavedSchoolName, setUnsavedSchoolName] = useState('')
     const [isDirty, setIsDirty] = useState(false)
     const initialFormDataRef = useRef(null)
 
@@ -416,6 +420,7 @@ const JobseekerProfileEdit = () => {
 
                 currently_in_school: userData.currently_in_school === true || userData.currently_in_school === 'true',
                 highest_education: userData.highest_education || '',
+                school_id: userData.school_id || null,
                 school_name: userData.school_name || '',
                 course_or_field: userData.course_or_field || '',
                 year_graduated: String(userData.year_graduated ?? '').trim(),
@@ -467,6 +472,18 @@ const JobseekerProfileEdit = () => {
     const handleChange = (e) => {
         const { name, value } = e.target
         setFormData(prev => ({ ...prev, [name]: value }))
+    }
+
+    // school_id and school_name always change together, exactly as the picker emitted them.
+    const handleSchoolChange = ({ school_id, school_name }) => {
+        setUnsavedSchoolName('')
+        setFormData(prev => ({ ...prev, school_id, school_name }))
+    }
+
+    const continueWithTypedSchool = () => {
+        const school_name = unsavedSchoolName
+        setUnsavedSchoolName('')
+        setFormData(prev => ({ ...prev, school_id: null, school_name }))
     }
 
     // --- Job type toggle ---
@@ -847,6 +864,9 @@ const JobseekerProfileEdit = () => {
                 unwrapArrayValue(formData.unemployment_reason),
                 formData.unemployment_reason_specify
             )
+
+            // school_id travels with the exact school_name the picker emitted (null for legacy text)
+            profileData.school_id = formData.school_id ?? null
 
             // Normalize boolean fields to strict true/false (guards against string coercion)
             profileData.currently_in_school = profileData.currently_in_school === true
@@ -1232,7 +1252,22 @@ const JobseekerProfileEdit = () => {
                                 </div>
                             </div>
 
-                            <FloatingLabelInput label="School or Institution" name="school_name" value={formData.school_name} onChange={handleChange} placeholder="e.g., University of the Philippines" required />
+                            <div>
+                                <label className="label">School or Institution <span className="text-red-500">*</span></label>
+                                <SchoolPicker
+                                    value={{ school_id: formData.school_id ?? null, school_name: formData.school_name || '' }}
+                                    defaultProvince={formData.province}
+                                    defaultCity={formData.city}
+                                    onChange={handleSchoolChange}
+                                    onSubmitError={setUnsavedSchoolName}
+                                />
+                                {unsavedSchoolName && (
+                                    <button type="button" onClick={continueWithTypedSchool}
+                                        className="mt-2 text-sm font-medium text-primary-600 underline hover:text-primary-700">
+                                        Continue with this name for now
+                                    </button>
+                                )}
+                            </div>
 
                             <AnimatedSection show={showCourseField}>
                                 <div className="mt-1">
