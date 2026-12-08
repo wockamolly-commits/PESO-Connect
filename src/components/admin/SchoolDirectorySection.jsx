@@ -1,0 +1,612 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { Loader2, Plus, Search } from 'lucide-react'
+import psgcData from '../../data/psgc.json'
+import { adminAddSchool, adminListSchools, adminReviewSchool } from '../../services/schoolService'
+
+const PAGE_SIZE = 20
+const SEARCH_DEBOUNCE_MS = 300
+const LOAD_FAILED = "We couldn't load schools. Please try again."
+const ACTION_FAILED = "We couldn't complete that. Please try again."
+
+const TABS = [
+    { id: 'pending', label: 'Pending review' },
+    { id: 'approved', label: 'Approved' },
+    { id: 'rejected', label: 'Rejected' },
+]
+
+const EMPTY_MESSAGES = {
+    pending: 'No schools waiting for review.',
+    approved: 'No approved schools match.',
+    rejected: 'No rejected schools match.',
+}
+
+const LEVELS = [
+    { value: 'basic', label: 'Basic education' },
+    { value: 'tertiary', label: 'College / University' },
+    { value: 'techvoc', label: 'Technical-vocational' },
+]
+
+const SOURCE_BADGES = {
+    ai_verified: { label: 'AI-verified', className: 'bg-emerald-500/15 text-emerald-300' },
+    user_submitted: { label: 'Submitted by jobseeker', className: 'bg-amber-500/15 text-amber-300' },
+    seed: { label: 'Official list', className: 'bg-sky-500/15 text-sky-300' },
+    admin: { label: 'Added by admin', className: 'bg-indigo-500/15 text-indigo-300' },
+}
+
+const inputClass = 'w-full px-3 py-2 bg-slate-900/80 border border-slate-800 rounded-lg text-sm text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none disabled:opacity-50'
+const labelClass = 'block text-xs font-medium text-slate-400 mb-1'
+const primaryButton = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-500 text-white hover:bg-indigo-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+const quietButton = 'px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+const dangerButton = 'px-3 py-1.5 rounded-lg text-sm font-medium border border-red-500/40 text-red-300 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+
+const provinceNames = psgcData.provinces.map((p) => p.name).sort((a, b) => a.localeCompare(b))
+
+function citiesFor(provinceName) {
+    const province = psgcData.provinces.find((p) => p.name === provinceName)
+    return province ? province.municipalities.map((m) => m.name).sort((a, b) => a.localeCompare(b)) : []
+}
+
+// Evidence is written by an automated checker and is untrusted: only plain
+// http(s) URLs become links; every other value is rendered as text.
+const isHttpUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value.trim())
+
+function readEvidence(evidence) {
+    const e = evidence && typeof evidence === 'object' && !Array.isArray(evidence) ? evidence : {}
+    const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+    const urls = [
+        ...(typeof e.source_url === 'string' ? [e.source_url] : []),
+        ...(Array.isArray(e.evidence_urls) ? e.evidence_urls.filter((u) => typeof u === 'string') : []),
+    ].map((u) => u.trim()).filter(Boolean)
+    return {
+        urls,
+        officialName: text(e.official_name),
+        reason: text(e.reason),
+        outcome: text(e.outcome),
+        confidence: typeof e.confidence === 'number' ? e.confidence : null,
+    }
+}
+
+function profilesLabel(count) {
+    const n = Number(count) || 0
+    return `${n} jobseeker ${n === 1 ? 'profile' : 'profiles'}`
+}
+
+const draftFrom = (school) => ({
+    name: school.name || '',
+    province: school.province || '',
+    city: school.city || '',
+    level: school.level || '',
+})
+
+function SourceBadge({ source }) {
+    const badge = SOURCE_BADGES[source]
+    if (!badge) return null
+    return <span className={`text-xs px-2 py-0.5 rounded-md font-medium ${badge.className}`}>{badge.label}</span>
+}
+
+function LocationFields({ idPrefix, draft, onChange, disabled }) {
+    // Keep a stored value that is not in the PSGC list selectable so an edit
+    // never silently changes it.
+    const provinces = provinceNames.includes(draft.province) || !draft.province ? provinceNames : [draft.province, ...provinceNames]
+    const known = citiesFor(draft.province)
+    const cities = known.includes(draft.city) || !draft.city ? known : [draft.city, ...known]
+    return (
+        <>
+            <div>
+                <label htmlFor={`${idPrefix}-name`} className={labelClass}>School name</label>
+                <input
+                    id={`${idPrefix}-name`}
+                    type="text"
+                    value={draft.name}
+                    maxLength={200}
+                    disabled={disabled}
+                    onChange={(e) => onChange({ name: e.target.value })}
+                    className={inputClass}
+                />
+            </div>
+            <div>
+                <label htmlFor={`${idPrefix}-province`} className={labelClass}>Province</label>
+                <select
+                    id={`${idPrefix}-province`}
+                    value={draft.province}
+                    disabled={disabled}
+                    onChange={(e) => onChange({ province: e.target.value, city: '' })}
+                    className={inputClass}
+                >
+                    <option value="">Select province</option>
+                    {provinces.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+            </div>
+            <div>
+                <label htmlFor={`${idPrefix}-city`} className={labelClass}>City / municipality</label>
+                <select
+                    id={`${idPrefix}-city`}
+                    value={draft.city}
+                    disabled={disabled || !draft.province}
+                    onChange={(e) => onChange({ city: e.target.value })}
+                    className={inputClass}
+                >
+                    <option value="">Select city / municipality</option>
+                    {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+            </div>
+            <div>
+                <label htmlFor={`${idPrefix}-level`} className={labelClass}>Level</label>
+                <select
+                    id={`${idPrefix}-level`}
+                    value={draft.level}
+                    disabled={disabled}
+                    onChange={(e) => onChange({ level: e.target.value })}
+                    className={inputClass}
+                >
+                    <option value="">Not specified</option>
+                    {LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+                </select>
+            </div>
+        </>
+    )
+}
+
+function ConfirmDialog({ title, children, confirmLabel, danger, busy, onConfirm, onCancel }) {
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <div role="dialog" aria-modal="true" aria-labelledby="school-confirm-title" className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6">
+                <h3 id="school-confirm-title" className="text-lg font-semibold text-white mb-2">{title}</h3>
+                <div className="text-sm text-slate-300 mb-5">{children}</div>
+                <div className="flex justify-end gap-2">
+                    <button type="button" className={quietButton} disabled={busy} onClick={onCancel}>Cancel</button>
+                    <button type="button" className={danger ? dangerButton : primaryButton} disabled={busy} onClick={onConfirm}>
+                        {confirmLabel}
+                    </button>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+function MergePicker({ school, disabled, onContinue, onCancel }) {
+    const [search, setSearch] = useState('')
+    const [results, setResults] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState(null)
+    const [selectedId, setSelectedId] = useState(null)
+    const requestRef = useRef(0)
+
+    useEffect(() => {
+        const requestId = ++requestRef.current
+        const timer = setTimeout(async () => {
+            setLoading(true)
+            setError(null)
+            try {
+                const rows = await adminListSchools({ status: 'approved', search: search.trim(), limit: 10, offset: 0 })
+                if (requestRef.current !== requestId) return
+                setResults(rows.filter((r) => r.id !== school.id))
+            } catch (err) {
+                if (requestRef.current !== requestId) return
+                setError(err?.userFacing ? err.message : LOAD_FAILED)
+            } finally {
+                if (requestRef.current === requestId) setLoading(false)
+            }
+        }, search ? SEARCH_DEBOUNCE_MS : 0)
+        return () => clearTimeout(timer)
+    }, [search, school.id])
+
+    const selected = results.find((r) => r.id === selectedId) || null
+    const searchId = `merge-search-${school.id}`
+
+    return (
+        <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+            <label htmlFor={searchId} className={labelClass}>Search approved schools</label>
+            <input
+                id={searchId}
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Type part of the school name or city"
+                className={inputClass}
+            />
+            <div className="mt-3 min-h-[2rem]" aria-live="polite">
+                {loading && <p className="text-sm text-slate-500">Searching...</p>}
+                {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+                {!loading && !error && results.length === 0 && (
+                    <p className="text-sm text-slate-500">No approved schools match.</p>
+                )}
+                {!error && results.length > 0 && (
+                    <ul className="space-y-1" role="radiogroup" aria-label="Approved schools">
+                        {results.map((r) => (
+                            <li key={r.id}>
+                                <label className="flex items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-800/60 cursor-pointer">
+                                    <input
+                                        type="radio"
+                                        name={`merge-target-${school.id}`}
+                                        checked={selectedId === r.id}
+                                        onChange={() => setSelectedId(r.id)}
+                                        className="mt-1"
+                                    />
+                                    <span className="text-sm text-slate-200">
+                                        {r.name}
+                                        <span className="block text-xs text-slate-500">{r.city}, {r.province}</span>
+                                    </span>
+                                </label>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+            <div className="mt-3 flex gap-2">
+                <button type="button" className={primaryButton} disabled={disabled || !selected} onClick={() => onContinue(selected)}>
+                    Merge into selected school
+                </button>
+                <button type="button" className={quietButton} disabled={disabled} onClick={onCancel}>Cancel</button>
+            </div>
+        </div>
+    )
+}
+
+function SchoolRow({ school, tab, busy, error, onAction }) {
+    const evidence = useMemo(() => readEvidence(school.evidence), [school.evidence])
+    const [draft, setDraft] = useState(null)
+    const [merging, setMerging] = useState(false)
+    const editable = tab !== 'rejected'
+    const levelLabel = LEVELS.find((l) => l.value === school.level)?.label
+    const suggestion = evidence.officialName && evidence.officialName !== (draft?.name ?? school.name)
+        ? evidence.officialName
+        : null
+    const idPrefix = `school-${school.id}`
+
+    const patch = (changes) => setDraft((prev) => ({ ...(prev || draftFrom(school)), ...changes }))
+    const draftFields = draft && {
+        name: draft.name.trim() || null,
+        province: draft.province || null,
+        city: draft.city || null,
+        level: draft.level || null,
+    }
+
+    return (
+        <li className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-white break-words">{school.name}</h3>
+                    <p className="text-sm text-slate-400">
+                        {school.city}, {school.province}{levelLabel ? ` · ${levelLabel}` : ''}
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <SourceBadge source={school.source} />
+                    <span className="text-xs text-slate-500">{profilesLabel(school.linked_profiles)} linked</span>
+                </div>
+            </div>
+
+            {(evidence.reason || evidence.officialName || evidence.urls.length > 0) && (
+                <div className="mt-3 rounded-lg bg-slate-950/50 p-3 text-sm text-slate-300 space-y-1">
+                    {evidence.officialName && (
+                        <p>
+                            <span className="text-slate-500">Checker suggests: </span>{evidence.officialName}
+                            {evidence.confidence !== null && (
+                                <span className="text-slate-500"> ({Math.round(evidence.confidence * 100)}% confidence)</span>
+                            )}
+                        </p>
+                    )}
+                    {evidence.reason && <p>{evidence.reason}</p>}
+                    {evidence.urls.length > 0 && (
+                        <ul className="space-y-0.5">
+                            {evidence.urls.map((url, i) => (
+                                <li key={`${i}-${url}`} className="break-all">
+                                    {isHttpUrl(url)
+                                        ? <a href={url.trim()} target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:underline">{url}</a>
+                                        : <span>{url}</span>}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+
+            {draft && (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <LocationFields idPrefix={idPrefix} draft={draft} onChange={patch} disabled={busy} />
+                </div>
+            )}
+
+            {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+
+            {editable && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                    {suggestion && (
+                        <button type="button" className={quietButton} disabled={busy} onClick={() => patch({ name: suggestion })}>
+                            Use suggested name
+                        </button>
+                    )}
+                    {tab === 'pending' && (
+                        <button
+                            type="button"
+                            className={primaryButton}
+                            disabled={busy}
+                            onClick={() => onAction(school, { action: 'approve', ...(draftFields || {}) })}
+                        >
+                            Approve
+                        </button>
+                    )}
+                    {draft ? (
+                        <>
+                            {tab === 'approved' && (
+                                <button
+                                    type="button"
+                                    className={primaryButton}
+                                    disabled={busy}
+                                    onClick={() => onAction(school, { action: 'update', ...draftFields })}
+                                >
+                                    Save changes
+                                </button>
+                            )}
+                            <button type="button" className={quietButton} disabled={busy} onClick={() => setDraft(null)}>
+                                Discard edits
+                            </button>
+                        </>
+                    ) : (
+                        <button type="button" className={quietButton} disabled={busy} onClick={() => setDraft(draftFrom(school))}>
+                            Edit details
+                        </button>
+                    )}
+                    <button type="button" className={quietButton} disabled={busy} onClick={() => setMerging((m) => !m)}>
+                        Merge
+                    </button>
+                    <button type="button" className={dangerButton} disabled={busy} onClick={() => onAction(school, { action: 'reject' }, true)}>
+                        Reject
+                    </button>
+                </div>
+            )}
+
+            {editable && merging && (
+                <MergePicker
+                    school={school}
+                    disabled={busy}
+                    onCancel={() => setMerging(false)}
+                    onContinue={(target) => onAction(school, { action: 'merge', mergeInto: target.id }, true, target)}
+                />
+            )}
+        </li>
+    )
+}
+
+function AddSchoolForm({ onAdded, onClose }) {
+    const [draft, setDraft] = useState({ name: '', province: '', city: '', level: '' })
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState(null)
+    const ready = draft.name.trim() && draft.province && draft.city
+
+    const submit = async (event) => {
+        event.preventDefault()
+        if (!ready || busy) return
+        setBusy(true)
+        setError(null)
+        try {
+            await adminAddSchool({
+                name: draft.name.trim(),
+                province: draft.province,
+                city: draft.city,
+                level: draft.level || null,
+            })
+            toast.success('School added to the directory.')
+            onAdded()
+        } catch (err) {
+            setError(err?.userFacing ? err.message : ACTION_FAILED)
+            setBusy(false)
+        }
+    }
+
+    return (
+        <form aria-label="Add school" onSubmit={submit} className="mb-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+            <h3 className="text-base font-semibold text-white mb-1">Add school</h3>
+            <p className="text-sm text-slate-400 mb-4">The school is approved immediately and appears for jobseekers right away.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+                <LocationFields idPrefix="add-school" draft={draft} onChange={(c) => setDraft((p) => ({ ...p, ...c }))} disabled={busy} />
+            </div>
+            {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+            <div className="mt-4 flex gap-2">
+                <button type="submit" className={primaryButton} disabled={!ready || busy}>Add to directory</button>
+                <button type="button" className={quietButton} disabled={busy} onClick={onClose}>Cancel</button>
+            </div>
+        </form>
+    )
+}
+
+const SchoolDirectorySection = ({ onChanged }) => {
+    const [tab, setTab] = useState('pending')
+    const [searchInput, setSearchInput] = useState('')
+    const [search, setSearch] = useState('')
+    const [page, setPage] = useState(0)
+    const [rows, setRows] = useState([])
+    const [total, setTotal] = useState(0)
+    const [loading, setLoading] = useState(true)
+    const [loadError, setLoadError] = useState(null)
+    const [busyId, setBusyId] = useState(null)
+    const [rowErrors, setRowErrors] = useState({})
+    const [confirm, setConfirm] = useState(null)
+    const [showAdd, setShowAdd] = useState(false)
+    const requestRef = useRef(0)
+
+    useEffect(() => {
+        const timer = setTimeout(() => { setSearch(searchInput.trim()); setPage(0) }, SEARCH_DEBOUNCE_MS)
+        return () => clearTimeout(timer)
+    }, [searchInput])
+
+    const load = useCallback(async () => {
+        const requestId = ++requestRef.current
+        setLoading(true)
+        setLoadError(null)
+        try {
+            const data = await adminListSchools({ status: tab, search, limit: PAGE_SIZE, offset: page * PAGE_SIZE })
+            if (requestRef.current !== requestId) return
+            setRows(data)
+            setTotal(data[0]?.total_count != null ? Number(data[0].total_count) : data.length)
+        } catch (err) {
+            if (requestRef.current !== requestId) return
+            setRows([])
+            setLoadError(err?.userFacing ? err.message : LOAD_FAILED)
+        } finally {
+            if (requestRef.current === requestId) setLoading(false)
+        }
+    }, [tab, search, page])
+
+    useEffect(() => { load() }, [load])
+
+    const runAction = async (school, { action, ...fields }, target) => {
+        setBusyId(school.id)
+        setRowErrors((prev) => ({ ...prev, [school.id]: null }))
+        try {
+            await adminReviewSchool({ schoolId: school.id, action, ...fields })
+            const verb = { approve: 'approved', update: 'updated', merge: `merged into ${target?.name ?? 'the selected school'}`, reject: 'rejected' }[action]
+            toast.success(`${school.name} ${verb}.`)
+            setConfirm(null)
+            await load()
+            onChanged?.()
+        } catch (err) {
+            setConfirm(null)
+            setRowErrors((prev) => ({ ...prev, [school.id]: err?.userFacing ? err.message : ACTION_FAILED }))
+        } finally {
+            setBusyId(null)
+        }
+    }
+
+    const handleAction = (school, request, needsConfirm = false, target = null) => {
+        if (needsConfirm) {
+            setConfirm({ school, request, target })
+            return
+        }
+        runAction(school, request, target)
+    }
+
+    const switchTab = (id) => { setTab(id); setPage(0) }
+    const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
+    const busy = busyId !== null
+
+    return (
+        <div className="animate-fade-in">
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 className="text-2xl font-bold text-white mb-1">Schools</h2>
+                    <p className="text-slate-400 text-sm">Review schools jobseekers submitted and keep the directory accurate.</p>
+                </div>
+                <button type="button" className={primaryButton} onClick={() => setShowAdd((s) => !s)} aria-expanded={showAdd}>
+                    <Plus className="inline w-4 h-4 mr-1 -mt-0.5" aria-hidden="true" />Add school
+                </button>
+            </div>
+
+            {showAdd && (
+                <AddSchoolForm
+                    onClose={() => setShowAdd(false)}
+                    onAdded={() => { setShowAdd(false); load(); onChanged?.() }}
+                />
+            )}
+
+            <div role="tablist" aria-label="School status" className="flex items-center gap-2 mb-4 flex-wrap">
+                {TABS.map((t) => (
+                    <button
+                        key={t.id}
+                        role="tab"
+                        type="button"
+                        aria-selected={tab === t.id}
+                        onClick={() => switchTab(t.id)}
+                        className={`px-4 py-2 rounded-xl text-sm font-medium border transition-all ${tab === t.id
+                            ? 'border-indigo-500/40 bg-indigo-500/10 text-indigo-300'
+                            : 'border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'}`}
+                    >
+                        {t.label}
+                    </button>
+                ))}
+            </div>
+
+            <div className="relative mb-6">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" aria-hidden="true" />
+                <input
+                    type="text"
+                    aria-label="Search schools"
+                    placeholder="Search by school name, city or province..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm"
+                />
+            </div>
+
+            <div aria-live="polite">
+                {loading && rows.length === 0 && !loadError && (
+                    <div className="flex items-center gap-2 py-12 justify-center text-slate-400 text-sm">
+                        <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> Loading schools...
+                    </div>
+                )}
+                {loadError && (
+                    <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300 flex items-center justify-between gap-3">
+                        <span>{loadError}</span>
+                        <button type="button" className={quietButton} onClick={load}>Try again</button>
+                    </div>
+                )}
+                {!loading && !loadError && rows.length === 0 && (
+                    <p className="py-12 text-center text-slate-500 text-sm">{EMPTY_MESSAGES[tab]}</p>
+                )}
+            </div>
+
+            {rows.length > 0 && (
+                <ul className="space-y-4">
+                    {rows.map((school) => (
+                        <SchoolRow
+                            key={school.id}
+                            school={school}
+                            tab={tab}
+                            busy={busy}
+                            error={rowErrors[school.id]}
+                            onAction={handleAction}
+                        />
+                    ))}
+                </ul>
+            )}
+
+            {total > PAGE_SIZE && (
+                <div className="mt-6 flex items-center justify-between text-sm text-slate-400">
+                    <span>Page {page + 1} of {pageCount} ({total} schools)</span>
+                    <div className="flex gap-2">
+                        <button type="button" className={quietButton} disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)}>Previous</button>
+                        <button type="button" className={quietButton} disabled={page + 1 >= pageCount || loading} onClick={() => setPage((p) => p + 1)}>Next</button>
+                    </div>
+                </div>
+            )}
+
+            {confirm?.request.action === 'reject' && (
+                <ConfirmDialog
+                    title="Reject this school?"
+                    confirmLabel="Reject school"
+                    danger
+                    busy={busy}
+                    onCancel={() => setConfirm(null)}
+                    onConfirm={() => runAction(confirm.school, confirm.request)}
+                >
+                    <p>
+                        {confirm.school.name} will be rejected and removed from the school list. The {profilesLabel(confirm.school.linked_profiles)} linked
+                        to it keep the school name they typed but are no longer linked to a school.
+                    </p>
+                </ConfirmDialog>
+            )}
+
+            {confirm?.request.action === 'merge' && (
+                <ConfirmDialog
+                    title="Merge these schools?"
+                    confirmLabel="Merge schools"
+                    danger
+                    busy={busy}
+                    onCancel={() => setConfirm(null)}
+                    onConfirm={() => runAction(confirm.school, confirm.request, confirm.target)}
+                >
+                    <p>
+                        {profilesLabel(confirm.school.linked_profiles)} will be moved from {confirm.school.name} to {confirm.target?.name}, and
+                        their school name will change to {confirm.target?.name}. {confirm.school.name} will then be rejected and cannot be
+                        approved again.
+                    </p>
+                </ConfirmDialog>
+            )}
+        </div>
+    )
+}
+
+export { SchoolDirectorySection }
+export default SchoolDirectorySection

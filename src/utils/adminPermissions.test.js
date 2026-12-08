@@ -256,3 +256,30 @@ describe('granular overview permissions', () => {
         expect(getVisibleAdminSections(jsOverview)).toContain('overview')
     })
 })
+
+describe('school permissions', () => {
+    it('are in the full permission list and map to their sections', () => {
+        expect(ALL_PERMISSIONS).toContain('view_school_hiring')
+        expect(ALL_PERMISSIONS).toContain('manage_schools')
+        expect(SECTION_PERMISSIONS.school_hiring).toBe('view_school_hiring')
+        expect(SECTION_PERMISSIONS.schools).toBe('manage_schools')
+    })
+
+    it('a sub-admin with only manage_schools sees schools but not school_hiring', () => {
+        const row = { admin_level: 'sub-admin', permissions: ['manage_schools'] }
+        const visible = getVisibleAdminSections(row)
+        expect(visible).toContain('schools')
+        expect(visible).not.toContain('school_hiring')
+    })
+
+    it('a sub-admin without the new permissions sees neither section', () => {
+        const visible = getVisibleAdminSections(subAdminReadOnly)
+        expect(visible).not.toContain('schools')
+        expect(visible).not.toContain('school_hiring')
+    })
+
+    it('have human labels', () => {
+        expect(getPermissionLabel('view_school_hiring')).toBe('View school hiring analytics')
+        expect(getPermissionLabel('manage_schools')).toBe('Manage schools')
+    })
+})

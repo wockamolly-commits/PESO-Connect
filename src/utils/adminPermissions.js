@@ -23,6 +23,8 @@ export const ALL_PERMISSIONS = [
     'reverify_employer_profiles',
     'view_skill_insights',
     'manage_job_fairs',
+    'view_school_hiring',
+    'manage_schools',
     'manage_admins',
     'manage_system_settings',
     'delete_users',
@@ -53,6 +55,8 @@ export const SECTION_PERMISSIONS = {
     jobseeker_export: 'export_jobseekers',
     skill_insights: 'view_skill_insights',
     job_fairs: 'manage_job_fairs',
+    school_hiring: 'view_school_hiring',
+    schools: 'manage_schools',
     admin_management: 'manage_admins',
 }
 
@@ -113,6 +117,17 @@ export const hasAdminPermission = (adminAccess, permission) => {
     return adminAccess.permissions.includes(permission)
 }
 
+// Explicit labels; every other key is humanized from its snake_case name.
+const PERMISSION_LABELS = {
+    view_school_hiring: 'View school hiring analytics',
+    manage_schools: 'Manage schools',
+}
+
+// The School Hiring page ships in a later task. Until its component is rendered
+// in pages/admin/Dashboard.jsx, the sidebar hides the item so it cannot lead to
+// a blank section. Flip to true in the same change that renders the page.
+export const SCHOOL_HIRING_ENABLED = false
+
 /**
  * Converts a permission key to a human-readable label.
  * e.g. 'manage_system_settings' → 'Manage System Settings'
@@ -120,7 +135,7 @@ export const hasAdminPermission = (adminAccess, permission) => {
  * @param {string} permission - One of ALL_PERMISSIONS.
  */
 export const getPermissionLabel = (permission) =>
-    permission
+    PERMISSION_LABELS[permission] ?? permission
         .split('_')
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join(' ')

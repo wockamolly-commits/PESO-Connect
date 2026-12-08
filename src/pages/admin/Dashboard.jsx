@@ -33,7 +33,8 @@ import {
     RejectModal,
     DeleteUserModal,
     EMPTY_FILTERS,
-    JobFairManagementSection
+    JobFairManagementSection,
+    SchoolDirectorySection
 } from '../../components/admin'
 import {
     ADMIN_DIRECTORY_PAGE_SIZE,
@@ -41,6 +42,7 @@ import {
 } from '../../services/adminUserDirectoryService'
 import { getVerificationMetadata } from '../../utils/verificationUtils'
 import { useAdminNotifications } from '../../hooks/useAdminNotifications'
+import { adminListSchools } from '../../services/schoolService'
 
 const getNotificationTargetUserId = (notification) => {
     if (notification?.metadata?.user_id) return notification.metadata.user_id
@@ -193,6 +195,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const [documentViewer, setDocumentViewer] = useState(null)
     const [sidebarOpen, setSidebarOpen] = useState(true)
     const [reverificationQueue, setReverificationQueue] = useState([])
+    const [pendingSchoolCount, setPendingSchoolCount] = useState(0)
     const [sectionRows, setSectionRows] = useState({
         employers: [],
         jobseekers: [],
@@ -228,6 +231,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const sectionRequestSeq = useRef({ employers: 0, jobseekers: 0, users: 0 })
 
     const isSuper = adminAccess?.admin_level === 'admin'
+    const canManageSchools = hasAdminPermission(adminAccess, 'manage_schools')
     const canViewEmployers = hasAdminPermission(adminAccess, 'view_employers')
     const canViewJobseekers = hasAdminPermission(adminAccess, 'view_jobseekers')
     const canViewEmployerCounts = canViewEmployers || hasAdminPermission(adminAccess, 'view_employer_overview') || hasAdminPermission(adminAccess, 'view_overall_overview')
@@ -314,6 +318,21 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
         if (!['employers', 'jobseekers', 'users'].includes(activeSection)) return
         loadSectionData(activeSection)
     }, [activeSection, activeTab, filters.role, filters.verificationStatus, searchQuery, sortOrder, loadSectionData])
+
+    // Pending-schools badge. Best effort: a failure leaves the badge hidden.
+    const refreshPendingSchoolCount = useCallback(async () => {
+        if (!canManageSchools) return
+        try {
+            const rows = await adminListSchools({ status: 'pending', search: '', limit: 1, offset: 0 })
+            setPendingSchoolCount(Number(rows[0]?.total_count ?? 0))
+        } catch {
+            // Keep the previous count; the badge is informational only.
+        }
+    }, [canManageSchools])
+
+    useEffect(() => {
+        refreshPendingSchoolCount()
+    }, [refreshPendingSchoolCount])
 
     useEffect(() => {
         if (!adminAccess) return
@@ -823,6 +842,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const filteredUsers = sectionRows.users
     const displayedJobseekers = sectionRows.jobseekers
     const sectionBadges = {
+        schools: canManageSchools ? pendingSchoolCount : 0,
         reverification: reverificationQueue.filter((item) => allowedReverificationRoles.includes(item.roleLabel)).length,
     }
 
@@ -1006,6 +1026,16 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                             ? <JobFairManagementSection />
                             : renderUnauthorized('Job Fairs')
                     )}
+
+                    {activeSection === 'schools' && (
+                        canManageSchools
+                            ? <SchoolDirectorySection onChanged={refreshPendingSchoolCount} />
+                            : renderUnauthorized('Schools')
+                    )}
+
+                    {/* school_hiring: the next task renders the School Hiring page here, gated by
+                        hasAdminPermission(adminAccess, 'view_school_hiring'), and flips
+                        SCHOOL_HIRING_ENABLED in src/utils/adminPermissions.js. */}
 
                     {activeSection === 'admin_management' && (
                         hasAdminPermission(adminAccess, 'manage_admins')

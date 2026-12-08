@@ -57,3 +57,73 @@ export async function requestSchoolVerification(schoolId) {
     // Verification is best-effort; an admin can review the school later.
   }
 }
+
+// --- PESO admin (manage_schools permission, enforced server-side) ---------
+
+const ADMIN_FAILED = "We couldn't complete that. Please try again."
+
+const ADMIN_ERROR_MESSAGES = [
+  ['school_already_exists', 'A school with this name already exists in that city. Merge into it instead.'],
+  ['school_already_rejected', 'This school was already rejected.'],
+  ['school_was_merged', 'This school was merged into another school and cannot be approved again.'],
+  ['merge_target_required', 'Choose the approved school to merge into.'],
+  ['merge_target_not_approved', 'You can only merge into an approved school.'],
+  ['cannot_merge_into_self', 'A school cannot be merged into itself.'],
+  ['school_rejected', 'A rejected school cannot be edited or merged.'],
+  ['school_name_too_short', 'Please enter the full name of the school.'],
+  ['school_name_too_long', 'That school name is too long.'],
+  ['school_location_required', 'Choose a province and city.'],
+  ['school_not_found', 'That school no longer exists. Reload the list.'],
+]
+
+function adminError(error) {
+  const raw = String(error?.message ?? '')
+  const known = ADMIN_ERROR_MESSAGES.find(([code]) => raw.includes(code))
+  let message = known ? known[1] : ADMIN_FAILED
+  if (!known && error?.code === '23505') message = ADMIN_ERROR_MESSAGES[0][1]
+  if (error?.code === '42501') message = "You don't have permission to manage schools."
+  return userFacingError(message)
+}
+
+/**
+ * Schools for review. status: 'pending' | 'approved' | 'rejected' | 'all'.
+ * Rows carry total_count (the full match count) for pagination.
+ */
+export async function adminListSchools({ status = 'pending', search = '', limit = 50, offset = 0 } = {}) {
+  const { data, error } = await supabase.rpc('admin_list_schools', {
+    p_status: status,
+    p_search: search,
+    p_limit: limit,
+    p_offset: offset,
+  })
+  if (error) throw adminError(error)
+  return data ?? []
+}
+
+/** action: 'approve' | 'update' | 'merge' | 'reject'. Omitted fields keep their stored value. */
+export async function adminReviewSchool({
+  schoolId, action, name = null, province = null, city = null, level = null, mergeInto = null,
+}) {
+  const { error } = await supabase.rpc('admin_review_school', {
+    p_school_id: schoolId,
+    p_action: action,
+    p_name: name,
+    p_province: province,
+    p_city: city,
+    p_level: level,
+    p_merge_into: mergeInto,
+  })
+  if (error) throw adminError(error)
+}
+
+/** Adds an approved school straight into the directory; resolves to its id. */
+export async function adminAddSchool({ name, province, city, level }) {
+  const { data, error } = await supabase.rpc('admin_add_school', {
+    p_name: name,
+    p_province: province,
+    p_city: city,
+    p_level: level,
+  })
+  if (error) throw adminError(error)
+  return data
+}

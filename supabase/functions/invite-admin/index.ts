@@ -37,6 +37,7 @@ const ALL_DELEGATABLE_PERMISSIONS = [
   'view_jobseekers', 'approve_jobseekers', 'reject_jobseekers', 'view_users',
   'export_jobseekers', 'reverify_profiles', 'reverify_jobseeker_profiles',
   'reverify_employer_profiles', 'view_skill_insights', 'delete_users',
+  'view_school_hiring', 'manage_schools',
 ]
 
 Deno.serve(async (req) => {

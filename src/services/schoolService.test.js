@@ -5,7 +5,10 @@ vi.mock('../config/supabase', () => ({
 }))
 
 import { supabase } from '../config/supabase'
-import { listSchools, getSchool, submitSchool, requestSchoolVerification } from './schoolService'
+import {
+  listSchools, getSchool, submitSchool, requestSchoolVerification,
+  adminListSchools, adminReviewSchool, adminAddSchool,
+} from './schoolService'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -91,5 +94,79 @@ describe('requestSchoolVerification', () => {
   it('resolves when invoke throws synchronously', async () => {
     supabase.functions.invoke.mockImplementation(() => { throw new Error('sync') })
     await expect(requestSchoolVerification('s2')).resolves.toBeUndefined()
+  })
+})
+
+describe('adminListSchools', () => {
+  it('calls admin_list_schools with the exact parameter names', async () => {
+    const rows = [{ id: 's1', total_count: 1 }]
+    supabase.rpc.mockResolvedValue({ data: rows, error: null })
+    await expect(adminListSchools({ status: 'pending', search: 'abc', limit: 10, offset: 20 })).resolves.toEqual(rows)
+    expect(supabase.rpc).toHaveBeenCalledWith('admin_list_schools', {
+      p_status: 'pending', p_search: 'abc', p_limit: 10, p_offset: 20,
+    })
+  })
+
+  it('uses defaults and returns [] when there is no data', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: null })
+    await expect(adminListSchools({ status: 'approved' })).resolves.toEqual([])
+    expect(supabase.rpc).toHaveBeenCalledWith('admin_list_schools', {
+      p_status: 'approved', p_search: '', p_limit: 50, p_offset: 0,
+    })
+  })
+
+  it('throws a readable permission error for 42501', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'insufficient_privilege' } })
+    await expect(adminListSchools({ status: 'pending' })).rejects.toThrow("You don't have permission to manage schools.")
+  })
+})
+
+describe('adminReviewSchool', () => {
+  it('sends every parameter, defaulting the optional ones to null', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: null })
+    await adminReviewSchool({ schoolId: 's1', action: 'approve' })
+    expect(supabase.rpc).toHaveBeenCalledWith('admin_review_school', {
+      p_school_id: 's1', p_action: 'approve', p_name: null, p_province: null,
+      p_city: null, p_level: null, p_merge_into: null,
+    })
+  })
+
+  it('passes edited fields and the merge target', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: null })
+    await adminReviewSchool({
+      schoolId: 's1', action: 'merge', name: 'N', province: 'P', city: 'C', level: 'basic', mergeInto: 's2',
+    })
+    expect(supabase.rpc).toHaveBeenCalledWith('admin_review_school', {
+      p_school_id: 's1', p_action: 'merge', p_name: 'N', p_province: 'P',
+      p_city: 'C', p_level: 'basic', p_merge_into: 's2',
+    })
+  })
+
+  it.each([
+    [{ code: '23505', message: 'school_already_exists: x' }, 'A school with this name already exists in that city. Merge into it instead.'],
+    [{ code: '22023', message: 'school_already_rejected' }, 'This school was already rejected.'],
+    [{ code: '22023', message: 'school_was_merged: x' }, 'This school was merged into another school and cannot be approved again.'],
+    [{ code: '22023', message: 'merge_target_required' }, 'Choose the approved school to merge into.'],
+    [{ code: '42501', message: 'insufficient_privilege' }, "You don't have permission to manage schools."],
+    [{ code: 'XX000', message: 'kaboom' }, "We couldn't complete that. Please try again."],
+  ])('maps %j to a readable message', async (error, message) => {
+    supabase.rpc.mockResolvedValue({ data: null, error })
+    await expect(adminReviewSchool({ schoolId: 's1', action: 'approve' })).rejects.toThrow(message)
+  })
+})
+
+describe('adminAddSchool', () => {
+  it('calls admin_add_school and returns the new id', async () => {
+    supabase.rpc.mockResolvedValue({ data: 'new-id', error: null })
+    await expect(adminAddSchool({ name: 'N', province: 'P', city: 'C', level: 'tertiary' })).resolves.toBe('new-id')
+    expect(supabase.rpc).toHaveBeenCalledWith('admin_add_school', {
+      p_name: 'N', p_province: 'P', p_city: 'C', p_level: 'tertiary',
+    })
+  })
+
+  it('maps a duplicate to the readable message', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'school_already_exists' } })
+    await expect(adminAddSchool({ name: 'N', province: 'P', city: 'C', level: 'basic' }))
+      .rejects.toThrow('A school with this name already exists in that city. Merge into it instead.')
   })
 })
