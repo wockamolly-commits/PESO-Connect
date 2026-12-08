@@ -6,7 +6,9 @@ import {
   buildJudgementPrompt,
   buildSearchQuery,
   decideVerification,
+  filterResultUrls,
   parseJudgement,
+  shouldSkipRecheck,
   type SearchResult,
 } from '../_shared/schoolVerification.ts'
 
@@ -18,11 +20,17 @@ const COHERE_MODEL = 'command-a-03-2025'
 const EXTERNAL_TIMEOUT_MS = 10_000
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+/** POST/parse under one 10 s abort: the timer also covers reading the body. */
+async function fetchJson(url: string, init: RequestInit): Promise<{ status: number; body: any }> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), EXTERNAL_TIMEOUT_MS)
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    const res = await fetch(url, { ...init, signal: controller.signal })
+    if (res.status !== 200) {
+      await res.body?.cancel().catch(() => {})
+      return { status: res.status, body: null }
+    }
+    return { status: 200, body: await res.json() }
   } finally {
     clearTimeout(timer)
   }
@@ -53,7 +61,7 @@ Deno.serve(async (req) => {
 
   const { data: school, error: loadError } = await supabase
     .from('schools')
-    .select('id, name, province, city, status, submitted_by, evidence')
+    .select('id, name, province, city, status, submitted_by, evidence, merged_into')
     .eq('id', schoolId)
     .maybeSingle()
   if (loadError) return jsonResponse({ error: 'Could not load school' }, { status: 500 })
@@ -64,8 +72,13 @@ Deno.serve(async (req) => {
 
   // Already decided: report the current state, call no external API.
   if (school.status !== 'pending') {
-    return jsonResponse({ status: school.status === 'approved' ? 'approved' : 'pending' })
+    if (school.status === 'approved') return jsonResponse({ status: 'approved' })
+    if (school.status === 'rejected' && school.merged_into) return jsonResponse({ status: 'merged' })
+    return jsonResponse({ status: 'pending' })
   }
+
+  // Re-check limit: one paid check per row per 24 h (missing-key outcomes excepted).
+  if (shouldSkipRecheck(school.evidence)) return jsonResponse({ status: 'pending' })
 
   // Fail closed: every outcome that is not a verified approval ends here.
   // Evidence is only written while the row is still pending; no other column changes.
@@ -119,13 +132,13 @@ Deno.serve(async (req) => {
     // One search.
     let results: SearchResult[] = []
     try {
-      const res = await fetchWithTimeout(TAVILY_API_URL, {
+      const res = await fetchJson(TAVILY_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tavilyKey}` },
         body: JSON.stringify({ query: buildSearchQuery(submitted), max_results: 5, search_depth: 'basic' }),
       })
       if (res.status !== 200) return await pending(`search_http_${res.status}`)
-      const payload = await res.json()
+      const payload = res.body
       results = (Array.isArray(payload?.results) ? payload.results : [])
         .filter((r: unknown) => r && typeof r === 'object')
         .map((r: Record<string, unknown>) => ({
@@ -141,7 +154,7 @@ Deno.serve(async (req) => {
     // One LLM call, mirroring ai-json (model, json_object, temperature 0).
     let content = ''
     try {
-      const res = await fetchWithTimeout(COHERE_API_URL, {
+      const res = await fetchJson(COHERE_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cohereKey}` },
         body: JSON.stringify({
@@ -159,7 +172,7 @@ Deno.serve(async (req) => {
         }),
       })
       if (res.status !== 200) return await pending(`llm_http_${res.status}`)
-      const payload = await res.json()
+      const payload = res.body
       content = String(payload?.message?.content?.[0]?.text ?? '')
     } catch {
       return await pending('llm_failed')
@@ -173,7 +186,7 @@ Deno.serve(async (req) => {
       return await pending(decision.reason, {
         officialName: judgement.official_name,
         confidence: judgement.confidence,
-        evidenceUrls: judgement.evidence_urls,
+        evidenceUrls: filterResultUrls(judgement.evidence_urls, results),
       })
     }
 
