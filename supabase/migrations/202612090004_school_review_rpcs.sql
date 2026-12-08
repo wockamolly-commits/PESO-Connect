@@ -8,8 +8,12 @@
 --    (public.school_name_norm) differs. Case/punctuation-only edits by the
 --    jobseeker no longer count, and a system correction made through the RPCs
 --    below never sends a verified jobseeker back to the re-verification queue.
--- 2. school_relink_profiles       - internal; sets the bypass flag only around
---                                   its own profile UPDATE and resets it right after.
+-- 2. trg_jobseeker_profiles_school_link - keeps jobseeker_profiles.school_id
+--                                   consistent with school_name (clears a link whose
+--                                   school does not match the typed name).
+--    school_relink_profiles       - internal; sets the bypass flag only around
+--                                   its own profile UPDATE and resets it right after,
+--                                   and only for profiles whose text matched the school.
 -- 3. school_apply_verification    - AI verifier (service_role only).
 -- 4. admin_list_schools / admin_review_school / admin_add_school
 --                                 - PESO admins with manage_schools.
@@ -85,31 +89,84 @@ begin
 end;
 $function$;
 
--- 2. Internal: point every profile linked to p_from at p_to and copy p_to's
---    name into school_name. With p_from = p_to this just re-syncs the name
---    after a rename. The bypass flag is set only around the UPDATE and reset
---    straight after, so it cannot leak into other statements.
-CREATE OR REPLACE FUNCTION public.school_relink_profiles(p_from uuid, p_to uuid)
-RETURNS void
+-- 2a. Link consistency: school_name is the display copy of the linked school.
+--     Unless a system RPC is running (bypass flag), a school_id whose school is
+--     missing, rejected, or whose normalised name differs from the profile's
+--     school_name is cleared. It never raises (older clients that only write
+--     school_name keep working) and never touches
+--     profile_modified_since_verification: the two re-verification triggers
+--     keep sole responsibility for that. It reads only school_id/school_name and
+--     writes only school_id, which neither of those triggers reads or writes, so
+--     the firing order of the three BEFORE triggers does not matter.
+CREATE OR REPLACE FUNCTION public.jobseeker_profiles_school_link_guard()
+RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  IF current_setting('peso.school_system_update', true) IS DISTINCT FROM '1'
+     AND NEW.school_id IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM public.schools s
+       WHERE s.id = NEW.school_id
+         AND s.status <> 'rejected'
+         AND s.name_norm = public.school_name_norm(NEW.school_name)
+     ) THEN
+    NEW.school_id := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.jobseeker_profiles_school_link_guard() FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_jobseeker_profiles_school_link ON public.jobseeker_profiles;
+CREATE TRIGGER trg_jobseeker_profiles_school_link
+  BEFORE INSERT OR UPDATE OF school_id, school_name ON public.jobseeker_profiles
+  FOR EACH ROW EXECUTE FUNCTION public.jobseeker_profiles_school_link_guard();
+
+-- 2b. Internal: move profiles linked to p_from over to p_to, copying p_to's
+--     name into school_name (p_from = p_to re-syncs after a rename).
+--     p_from_norm is the source school's normalised name BEFORE the change:
+--     only profiles whose text matched it get the bypassed rename. Any other
+--     profile linked to p_from (stale or forged link) just loses the link and
+--     keeps its own school_name, without the bypass. The flag is set only
+--     around the UPDATE and reset straight after.
+DROP FUNCTION IF EXISTS public.school_relink_profiles(uuid, uuid);
+CREATE OR REPLACE FUNCTION public.school_relink_profiles(p_from uuid, p_to uuid, p_from_norm text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_name text;
+BEGIN
+  SELECT s.name INTO v_name FROM public.schools s WHERE s.id = p_to;
+
+  UPDATE public.jobseeker_profiles jp
+     SET school_id = NULL
+   WHERE jp.school_id = p_from
+     AND public.school_name_norm(jp.school_name) IS DISTINCT FROM p_from_norm;
+
   PERFORM set_config('peso.school_system_update', '1', true);
   UPDATE public.jobseeker_profiles jp
      SET school_id = p_to,
-         school_name = (SELECT s.name FROM public.schools s WHERE s.id = p_to)
-   WHERE jp.school_id = p_from;
+         school_name = v_name
+   WHERE jp.school_id = p_from
+     AND (jp.school_id IS DISTINCT FROM p_to OR jp.school_name IS DISTINCT FROM v_name);
   PERFORM set_config('peso.school_system_update', '', true);
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.school_relink_profiles(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.school_relink_profiles(uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
 
 -- 3. AI verifier: approve a pending school under its official name, or merge
 --    it into an approved school that already has that name.
 --    Returns 'approved', 'merged', or 'unchanged' (row was not pending).
+--    Rows involved are locked in id order (FOR UPDATE) so concurrent
+--    merges/rejects cannot interleave with the relink.
 CREATE OR REPLACE FUNCTION public.school_apply_verification(
   p_school_id     uuid,
   p_official_name text,
@@ -126,12 +183,12 @@ DECLARE
   v_name   text := btrim(coalesce(p_official_name, ''));
   v_norm   text;
   v_other  public.schools%ROWTYPE;
+  v_again  public.schools%ROWTYPE;
 BEGIN
-  SELECT * INTO v_school FROM public.schools WHERE id = p_school_id FOR UPDATE;
+  SELECT * INTO v_school FROM public.schools WHERE id = p_school_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'school_not_found' USING errcode = 'P0002';
   END IF;
-
   IF v_school.status <> 'pending' THEN
     RETURN 'unchanged';
   END IF;
@@ -150,24 +207,48 @@ BEGIN
     AND s.name_norm = v_norm AND s.province = v_school.province AND s.city = v_school.city
     AND s.status <> 'rejected';
 
-  IF FOUND THEN
+  -- lock source (and the other row, if any) in id order, then re-check
+  PERFORM 1 FROM public.schools
+   WHERE id IN (p_school_id, coalesce(v_other.id, p_school_id))
+   ORDER BY id FOR UPDATE;
+
+  SELECT * INTO v_school FROM public.schools WHERE id = p_school_id;
+  IF v_school.status <> 'pending' THEN
+    RETURN 'unchanged';
+  END IF;
+  SELECT * INTO v_again
+  FROM public.schools s
+  WHERE s.id <> p_school_id
+    AND s.name_norm = v_norm AND s.province = v_school.province AND s.city = v_school.city
+    AND s.status <> 'rejected';
+  IF v_again.id IS DISTINCT FROM v_other.id OR v_again.status IS DISTINCT FROM v_other.status THEN
+    RAISE EXCEPTION 'school_changed_retry: the directory changed during verification' USING errcode = '40001';
+  END IF;
+
+  IF v_other.id IS NOT NULL THEN
     IF v_other.status <> 'approved' THEN
       -- another pending row already holds this name: leave both for an admin to merge
       RAISE EXCEPTION 'school_already_exists: another pending school has this name; merge them in the admin review'
         USING errcode = '23505';
     END IF;
-    PERFORM public.school_relink_profiles(p_school_id, v_other.id);
+    PERFORM public.school_relink_profiles(p_school_id, v_other.id, v_school.name_norm);
     UPDATE public.schools
        SET status = 'rejected', merged_into = v_other.id, updated_at = now()
      WHERE id = p_school_id;
+    UPDATE public.schools SET merged_into = v_other.id WHERE merged_into = p_school_id;
     RETURN 'merged';
   END IF;
 
-  UPDATE public.schools
-     SET name = v_name, status = 'approved', source = 'ai_verified',
-         evidence = p_evidence, updated_at = now()
-   WHERE id = p_school_id;
-  PERFORM public.school_relink_profiles(p_school_id, p_school_id);
+  BEGIN
+    UPDATE public.schools
+       SET name = v_name, status = 'approved', source = 'ai_verified',
+           evidence = p_evidence, updated_at = now()
+     WHERE id = p_school_id;
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'school_already_exists: a school with this name already exists - merge into it instead'
+      USING errcode = '23505';
+  END;
+  PERFORM public.school_relink_profiles(p_school_id, p_school_id, v_school.name_norm);
   RETURN 'approved';
 END;
 $$;
@@ -175,7 +256,8 @@ $$;
 REVOKE ALL ON FUNCTION public.school_apply_verification(uuid, text, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.school_apply_verification(uuid, text, jsonb) TO service_role;
 
--- 4. Admin list
+-- 4. Admin list. LIKE wildcards in the search are escaped; limit is clamped
+--    to 1..200 and offset to >= 0.
 CREATE OR REPLACE FUNCTION public.admin_list_schools(
   p_status text,
   p_search text,
@@ -202,10 +284,19 @@ STABLE
 SET search_path = public
 AS $$
 #variable_conflict use_column
+DECLARE
+  v_search text := btrim(coalesce(p_search, ''));
+  v_pat    text;
+  v_norm   text;
 BEGIN
   IF NOT public.has_admin_permission(auth.uid(), 'manage_schools') THEN
     RAISE EXCEPTION 'insufficient_privilege: manage_schools permission required'
       USING errcode = '42501';
+  END IF;
+
+  IF v_search <> '' THEN
+    v_pat := '%' || replace(replace(replace(v_search, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+    v_norm := public.school_name_norm(v_search);
   END IF;
 
   RETURN QUERY
@@ -215,13 +306,13 @@ BEGIN
          count(*) OVER ()
   FROM public.schools s
   WHERE (p_status IS NULL OR p_status IN ('', 'all') OR s.status = p_status)
-    AND (p_search IS NULL OR btrim(p_search) = ''
-         OR s.name ILIKE '%' || btrim(p_search) || '%'
-         OR s.name_norm LIKE '%' || public.school_name_norm(p_search) || '%'
-         OR s.city ILIKE '%' || btrim(p_search) || '%'
-         OR s.province ILIKE '%' || btrim(p_search) || '%')
+    AND (v_search = ''
+         OR s.name ILIKE v_pat
+         OR (v_norm <> '' AND s.name_norm LIKE '%' || v_norm || '%')
+         OR s.city ILIKE v_pat
+         OR s.province ILIKE v_pat)
   ORDER BY s.created_at DESC, s.name
-  LIMIT greatest(coalesce(p_limit, 50), 1)
+  LIMIT least(greatest(coalesce(p_limit, 50), 1), 200)
   OFFSET greatest(coalesce(p_offset, 0), 0);
 END;
 $$;
@@ -230,6 +321,8 @@ REVOKE ALL ON FUNCTION public.admin_list_schools(text, text, int, int) FROM PUBL
 GRANT EXECUTE ON FUNCTION public.admin_list_schools(text, text, int, int) TO authenticated, service_role;
 
 -- 5. Admin review: approve | update | merge | reject
+--    merge locks source and target in id order, so concurrent merges
+--    (A into B and B into A) serialise and the second sees the first's result.
 CREATE OR REPLACE FUNCTION public.admin_review_school(
   p_school_id  uuid,
   p_action     text,
@@ -263,14 +356,23 @@ BEGIN
     RAISE EXCEPTION 'invalid_action: %', coalesce(p_action, 'null') USING errcode = '22023';
   END IF;
 
-  SELECT * INTO v_school FROM public.schools WHERE id = p_school_id FOR UPDATE;
+  IF p_action = 'merge' AND p_merge_into IS NOT NULL THEN
+    PERFORM 1 FROM public.schools WHERE id IN (p_school_id, p_merge_into) ORDER BY id FOR UPDATE;
+  ELSE
+    PERFORM 1 FROM public.schools WHERE id = p_school_id FOR UPDATE;
+  END IF;
+  SELECT * INTO v_school FROM public.schools WHERE id = p_school_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'school_not_found' USING errcode = 'P0002';
   END IF;
 
   IF p_action IN ('approve', 'update') THEN
-    IF p_action = 'update' AND v_school.status = 'rejected' THEN
-      RAISE EXCEPTION 'school_rejected: a rejected school cannot be edited' USING errcode = '22023';
+    IF v_school.status = 'rejected' THEN
+      IF p_action = 'update' THEN
+        RAISE EXCEPTION 'school_rejected: a rejected school cannot be edited' USING errcode = '22023';
+      ELSIF v_school.merged_into IS NOT NULL THEN
+        RAISE EXCEPTION 'school_was_merged: this school was merged into another; it cannot be approved again' USING errcode = '22023';
+      END IF;
     END IF;
 
     v_name     := coalesce(nullif(btrim(coalesce(p_name, '')), ''), v_school.name);
@@ -291,7 +393,6 @@ BEGIN
              status = CASE WHEN p_action = 'approve' THEN 'approved' ELSE status END,
              source = CASE WHEN p_action = 'approve' AND source NOT IN ('ai_verified', 'seed')
                            THEN 'admin' ELSE source END,
-             merged_into = CASE WHEN p_action = 'approve' THEN NULL ELSE merged_into END,
              reviewed_by = v_uid, updated_at = now()
        WHERE id = p_school_id;
     EXCEPTION WHEN unique_violation THEN
@@ -300,7 +401,7 @@ BEGIN
     END;
 
     IF v_name IS DISTINCT FROM v_school.name THEN
-      PERFORM public.school_relink_profiles(p_school_id, p_school_id);
+      PERFORM public.school_relink_profiles(p_school_id, p_school_id, v_school.name_norm);
     END IF;
 
   ELSIF p_action = 'merge' THEN
@@ -318,17 +419,21 @@ BEGIN
       RAISE EXCEPTION 'merge_target_not_approved' USING errcode = '22023';
     END IF;
 
-    PERFORM public.school_relink_profiles(p_school_id, p_merge_into);
+    PERFORM public.school_relink_profiles(p_school_id, p_merge_into, v_school.name_norm);
     UPDATE public.schools
        SET status = 'rejected', merged_into = p_merge_into,
            reviewed_by = v_uid, updated_at = now()
      WHERE id = p_school_id;
+    -- schools already merged into this one now point at the final target
+    UPDATE public.schools SET merged_into = p_merge_into WHERE merged_into = p_school_id;
 
   ELSE -- reject: profiles keep their typed school_name, only the link is cleared
+    IF v_school.status = 'rejected' THEN
+      RAISE EXCEPTION 'school_already_rejected' USING errcode = '22023';
+    END IF;
     UPDATE public.jobseeker_profiles SET school_id = NULL WHERE school_id = p_school_id;
     UPDATE public.schools
-       SET status = 'rejected', merged_into = NULL,
-           reviewed_by = v_uid, updated_at = now()
+       SET status = 'rejected', reviewed_by = v_uid, updated_at = now()
      WHERE id = p_school_id;
   END IF;
 END;

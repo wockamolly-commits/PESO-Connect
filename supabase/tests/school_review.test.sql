@@ -8,14 +8,16 @@ INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-00000000b101', 'js101@test.local'),
   ('00000000-0000-0000-0000-00000000b102', 'js102@test.local'),
   ('00000000-0000-0000-0000-00000000b103', 'js103@test.local'),
-  ('00000000-0000-0000-0000-00000000b104', 'js104@test.local');
+  ('00000000-0000-0000-0000-00000000b104', 'js104@test.local'),
+  ('00000000-0000-0000-0000-00000000b105', 'js105@test.local');
 INSERT INTO public.users (id, email, role, subtype, name, is_verified) VALUES
   ('00000000-0000-0000-0000-00000000a001', 'rev@test.local',    'admin', NULL, 'Reviewer', false),
   ('00000000-0000-0000-0000-00000000a002', 'noperm@test.local', 'admin', NULL, 'No Perm',  false),
   ('00000000-0000-0000-0000-00000000b101', 'js101@test.local', 'user', 'jobseeker', 'Js 101', true),
   ('00000000-0000-0000-0000-00000000b102', 'js102@test.local', 'user', 'jobseeker', 'Js 102', true),
   ('00000000-0000-0000-0000-00000000b103', 'js103@test.local', 'user', 'jobseeker', 'Js 103', true),
-  ('00000000-0000-0000-0000-00000000b104', 'js104@test.local', 'user', 'jobseeker', 'Js 104', true);
+  ('00000000-0000-0000-0000-00000000b104', 'js104@test.local', 'user', 'jobseeker', 'Js 104', true),
+  ('00000000-0000-0000-0000-00000000b105', 'js105@test.local', 'user', 'jobseeker', 'Js 105', true);
 INSERT INTO public.admin_access (user_id, admin_level, permissions) VALUES
   ('00000000-0000-0000-0000-00000000a001', 'sub-admin', ARRAY['manage_schools']),
   ('00000000-0000-0000-0000-00000000a002', 'sub-admin', ARRAY[]::text[]);
@@ -28,7 +30,12 @@ INSERT INTO public.schools (id, name, province, city, level, status, source) VAL
   ('00000000-0000-0000-0000-0000000005a5', 'Dupe Target College', 'Negros Occidental', 'San Carlos City', 'tertiary', 'approved', 'seed'),
   ('00000000-0000-0000-0000-0000000005a6', 'Dupe Typo College',   'Negros Occidental', 'San Carlos City', 'tertiary', 'pending',  'user_submitted'),
   ('00000000-0000-0000-0000-0000000005a7', 'Verifier Typo',       'Negros Occidental', 'San Carlos City', 'tertiary', 'pending',  'user_submitted'),
-  ('00000000-0000-0000-0000-0000000005a8', 'Admin Approve Typo',  'Negros Occidental', 'San Carlos City', 'tertiary', 'pending',  'user_submitted');
+  ('00000000-0000-0000-0000-0000000005a8', 'Admin Approve Typo',  'Negros Occidental', 'San Carlos City', 'tertiary', 'pending',  'user_submitted'),
+  ('00000000-0000-0000-0000-0000000005a9', 'Pending Twin',         'Negros Occidental', 'San Carlos City', 'tertiary', 'pending',  'user_submitted'),
+  ('00000000-0000-0000-0000-0000000005aa', 'Pending Twin Typo',    'Negros Occidental', 'San Carlos City', 'tertiary', 'pending',  'user_submitted'),
+  ('00000000-0000-0000-0000-0000000005ab', 'Harvard University',   'Negros Occidental', 'San Carlos City', 'tertiary', 'pending',  'user_submitted'),
+  ('00000000-0000-0000-0000-0000000005ac', 'Rename Me College',    'Negros Occidental', 'San Carlos City', 'tertiary', 'pending',  'user_submitted'),
+  ('00000000-0000-0000-0000-0000000005ad', 'Plain Text School',    'Negros Occidental', 'San Carlos City', 'tertiary', 'approved', 'seed');
 
 INSERT INTO public.jobseeker_profiles
   (id, surname, first_name, school_name, province, city, did_not_graduate, currently_in_school,
@@ -40,7 +47,9 @@ INSERT INTO public.jobseeker_profiles
   ('00000000-0000-0000-0000-00000000b103', 'Three', 'Js', 'Typed Nonsense',     'Negros Occidental', 'San Carlos City', false, true,
    '00000000-0000-0000-0000-0000000005a4', true, 'verified', false),
   ('00000000-0000-0000-0000-00000000b104', 'Four',  'Js', 'Verifier Typo',      'Negros Occidental', 'San Carlos City', false, true,
-   '00000000-0000-0000-0000-0000000005a7', true, 'verified', false);
+   '00000000-0000-0000-0000-0000000005a7', true, 'verified', false),
+  ('00000000-0000-0000-0000-00000000b105', 'Five',  'Js', 'Local High School',  'Negros Occidental', 'San Carlos City', false, true,
+   NULL, true, 'verified', false);
 
 -- Helper: current profile flag
 CREATE FUNCTION pg_temp.flag(p uuid) RETURNS boolean LANGUAGE sql AS $$
@@ -62,8 +71,8 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.school_apply_verification(uuid,text,jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role must execute school_apply_verification';
   END IF;
-  IF has_function_privilege('authenticated', 'public.school_relink_profiles(uuid,uuid)', 'EXECUTE')
-     OR has_function_privilege('service_role', 'public.school_relink_profiles(uuid,uuid)', 'EXECUTE') THEN
+  IF has_function_privilege('authenticated', 'public.school_relink_profiles(uuid,uuid,text)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.school_relink_profiles(uuid,uuid,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'school_relink_profiles must not be granted to clients';
   END IF;
 END $$;
@@ -230,6 +239,102 @@ BEGIN
    WHERE id = '00000000-0000-0000-0000-00000000b101';
 END $$;
 
+-- 2c. School-link consistency (trg_jobseeker_profiles_school_link) and the
+--     part-(a) guard in school_relink_profiles. Profile b105 is a verified
+--     jobseeker.
+CREATE FUNCTION pg_temp.reset105(p_name text, p_sid uuid) RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  ALTER TABLE public.jobseeker_profiles DISABLE TRIGGER trg_jobseeker_reverification;
+  ALTER TABLE public.jobseeker_profiles DISABLE TRIGGER trg_jobseeker_profiles_reverification_guard;
+  UPDATE public.jobseeker_profiles
+     SET school_name = p_name, school_id = p_sid, profile_modified_since_verification = false
+   WHERE id = '00000000-0000-0000-0000-00000000b105';
+  ALTER TABLE public.jobseeker_profiles ENABLE TRIGGER trg_jobseeker_reverification;
+  ALTER TABLE public.jobseeker_profiles ENABLE TRIGGER trg_jobseeker_profiles_reverification_guard;
+END $f$;
+
+CREATE FUNCTION pg_temp.sid105() RETURNS uuid LANGUAGE sql AS $f$
+  SELECT school_id FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000b105'
+$f$;
+CREATE FUNCTION pg_temp.name105() RETURNS text LANGUAGE sql AS $f$
+  SELECT school_name FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000b105'
+$f$;
+
+-- (i) exploit: pointing school_id at an unrelated pending school is cleared at once
+DO $$
+BEGIN
+  PERFORM pg_temp.reset105('Local High School', NULL);
+  UPDATE public.jobseeker_profiles SET school_id = '00000000-0000-0000-0000-0000000005ab'
+   WHERE id = '00000000-0000-0000-0000-00000000b105';
+  IF pg_temp.sid105() IS NOT NULL THEN
+    RAISE EXCEPTION '(i) mismatched school_id must be cleared immediately, got %', pg_temp.sid105();
+  END IF;
+  IF pg_temp.flag('00000000-0000-0000-0000-00000000b105') OR pg_temp.name105() <> 'Local High School' THEN
+    RAISE EXCEPTION '(i) clearing the link must not flag or change school_name';
+  END IF;
+END $$;
+
+-- (ii) part (a) on its own: with the link trigger off, a forged link survives the
+--      write but verification must not rename the profile or bypass the flag
+DO $$
+BEGIN
+  PERFORM pg_temp.reset105('Local High School', NULL);
+  ALTER TABLE public.jobseeker_profiles DISABLE TRIGGER trg_jobseeker_profiles_school_link;
+  UPDATE public.jobseeker_profiles SET school_id = '00000000-0000-0000-0000-0000000005ab'
+   WHERE id = '00000000-0000-0000-0000-00000000b105';
+  IF pg_temp.sid105() IS DISTINCT FROM '00000000-0000-0000-0000-0000000005ab' THEN
+    RAISE EXCEPTION '(ii) premise: forged link should exist while trigger is off';
+  END IF;
+  PERFORM public.school_apply_verification('00000000-0000-0000-0000-0000000005ab', 'Harvard University Official', NULL);
+  ALTER TABLE public.jobseeker_profiles ENABLE TRIGGER trg_jobseeker_profiles_school_link;
+  IF pg_temp.name105() <> 'Local High School' OR pg_temp.sid105() IS NOT NULL
+     OR pg_temp.flag('00000000-0000-0000-0000-00000000b105') THEN
+    RAISE EXCEPTION '(ii) forged link: name %, school_id %, flag %', pg_temp.name105(), pg_temp.sid105(),
+      pg_temp.flag('00000000-0000-0000-0000-00000000b105');
+  END IF;
+END $$;
+
+-- (iii) legitimate: text equals the pending school's name, link kept, system rename silent
+DO $$
+BEGIN
+  PERFORM pg_temp.reset105('Rename Me College', NULL);
+  UPDATE public.jobseeker_profiles SET school_id = '00000000-0000-0000-0000-0000000005ac'
+   WHERE id = '00000000-0000-0000-0000-00000000b105';
+  IF pg_temp.sid105() IS DISTINCT FROM '00000000-0000-0000-0000-0000000005ac' THEN
+    RAISE EXCEPTION '(iii) consistent link must be kept';
+  END IF;
+  PERFORM public.school_apply_verification('00000000-0000-0000-0000-0000000005ac', 'Rename Me College Official', NULL);
+  IF pg_temp.name105() <> 'Rename Me College Official'
+     OR pg_temp.sid105() IS DISTINCT FROM '00000000-0000-0000-0000-0000000005ac'
+     OR pg_temp.flag('00000000-0000-0000-0000-00000000b105') THEN
+    RAISE EXCEPTION '(iii) system rename: name %, school_id %, flag %', pg_temp.name105(), pg_temp.sid105(),
+      pg_temp.flag('00000000-0000-0000-0000-00000000b105');
+  END IF;
+  IF coalesce(current_setting('peso.school_system_update', true), '') <> '' THEN
+    RAISE EXCEPTION 'bypass flag leaked after verification';
+  END IF;
+
+  -- (iv) the user types a different school: link cleared AND flagged
+  UPDATE public.jobseeker_profiles SET school_name = 'Something Else Entirely'
+   WHERE id = '00000000-0000-0000-0000-00000000b105';
+  IF pg_temp.sid105() IS NOT NULL OR NOT pg_temp.flag('00000000-0000-0000-0000-00000000b105') THEN
+    RAISE EXCEPTION '(iv) changing school_name must clear school_id (%) and flag (%)', pg_temp.sid105(),
+      pg_temp.flag('00000000-0000-0000-0000-00000000b105');
+  END IF;
+
+  -- (v) picking the official entry whose normalised name equals the existing text
+  PERFORM pg_temp.reset105('plain text school', NULL);
+  UPDATE public.jobseeker_profiles
+     SET school_id = '00000000-0000-0000-0000-0000000005ad', school_name = 'Plain Text School'
+   WHERE id = '00000000-0000-0000-0000-00000000b105';
+  IF pg_temp.sid105() IS DISTINCT FROM '00000000-0000-0000-0000-0000000005ad'
+     OR pg_temp.name105() <> 'Plain Text School'
+     OR pg_temp.flag('00000000-0000-0000-0000-00000000b105') THEN
+    RAISE EXCEPTION '(v) official spelling pick: school_id %, name %, flag %', pg_temp.sid105(), pg_temp.name105(),
+      pg_temp.flag('00000000-0000-0000-0000-00000000b105');
+  END IF;
+END $$;
+
 -- 3. Admin RPCs require manage_schools (42501)
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000a002","role":"authenticated"}';
@@ -247,6 +352,24 @@ BEGIN
       RAISE EXCEPTION 'expected 42501 for: %', stmt;
     EXCEPTION WHEN insufficient_privilege THEN
       NULL;
+    END;
+  END LOOP;
+END $$;
+-- a plain jobseeker with no admin_access row
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000b101","role":"authenticated"}';
+DO $$
+DECLARE
+  stmt text;
+BEGIN
+  FOREACH stmt IN ARRAY ARRAY[
+    $q$select * from public.admin_list_schools('pending', null)$q$,
+    $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a4', 'reject')$q$,
+    $q$select public.admin_add_school('Nope College', 'Negros Occidental', 'San Carlos City', 'tertiary')$q$
+  ] LOOP
+    BEGIN
+      EXECUTE stmt;
+      RAISE EXCEPTION 'expected 42501 for jobseeker: %', stmt;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
   END LOOP;
 END $$;
@@ -279,6 +402,9 @@ BEGIN
   IF p.school_id <> '00000000-0000-0000-0000-0000000005a3' OR p.school_name <> 'Merge Target'
      OR p.profile_modified_since_verification THEN
     RAISE EXCEPTION 'merge did not relink the profile silently: %', p;
+  END IF;
+  IF coalesce(current_setting('peso.school_system_update', true), '') <> '' THEN
+    RAISE EXCEPTION 'bypass flag leaked after merge';
   END IF;
 END $$;
 
@@ -321,6 +447,9 @@ BEGIN
        <> 'CPSU Don Jose Vicente Villaruz Campus' THEN
     RAISE EXCEPTION 'admin rename did not sync linked profile school_name';
   END IF;
+  IF coalesce(current_setting('peso.school_system_update', true), '') <> '' THEN
+    RAISE EXCEPTION 'bypass flag leaked after admin rename';
+  END IF;
 END $$;
 
 -- 4d. approving/renaming onto an existing school gives school_already_exists / 23505
@@ -346,25 +475,34 @@ BEGIN
   END;
 END $$;
 
--- 4e. invalid requests
+-- 4e. invalid requests: each statement must fail with its own specific error
 DO $$
 DECLARE
-  stmt text;
-BEGIN
-  FOREACH stmt IN ARRAY ARRAY[
+  stmts text[] := ARRAY[
     $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a6', 'explode')$q$,
     $q$select public.admin_review_school('00000000-0000-0000-0000-0000000fffff', 'approve')$q$,
     $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a6', 'merge', p_merge_into => '00000000-0000-0000-0000-0000000005a6')$q$,
     $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a6', 'merge', p_merge_into => '00000000-0000-0000-0000-0000000005a4')$q$,
-    $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a6', 'merge')$q$
-  ] LOOP
+    $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a6', 'merge')$q$,
+    $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a6', 'update', p_name => 'dupe target COLLEGE')$q$,
+    $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a4', 'reject')$q$,
+    $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a2', 'approve')$q$,
+    $q$select public.admin_review_school('00000000-0000-0000-0000-0000000005a4', 'update', p_name => 'Edited Rejected')$q$
+  ];
+  prefixes text[] := ARRAY['invalid_action', 'school_not_found', 'cannot_merge_into_self',
+    'merge_target_not_approved', 'merge_target_required', 'school_already_exists',
+    'school_already_rejected', 'school_was_merged', 'school_rejected'];
+  codes text[] := ARRAY['22023', 'P0002', '22023', '22023', '22023', '23505', '22023', '22023', '22023'];
+  i int;
+BEGIN
+  FOR i IN 1 .. array_length(stmts, 1) LOOP
     BEGIN
-      EXECUTE stmt;
-      RAISE EXCEPTION 'expected an error for: %', stmt;
+      EXECUTE stmts[i];
+      RAISE EXCEPTION 'NOERROR: expected % for: %', prefixes[i], stmts[i];
     EXCEPTION WHEN OTHERS THEN
-      IF SQLERRM LIKE 'expected an error%' THEN RAISE; END IF;
-      IF SQLERRM !~ '^(invalid_action|school_not_found|cannot_merge_into_self|merge_target_not_approved|merge_target_required)' THEN
-        RAISE EXCEPTION 'unclear error for %: % / %', stmt, SQLSTATE, SQLERRM;
+      IF SQLERRM LIKE 'NOERROR:%' THEN RAISE; END IF;
+      IF left(SQLERRM, length(prefixes[i])) <> prefixes[i] OR SQLSTATE <> codes[i] THEN
+        RAISE EXCEPTION 'for %: expected % / %, got % / %', stmts[i], prefixes[i], codes[i], SQLSTATE, SQLERRM;
       END IF;
     END;
   END LOOP;
@@ -401,6 +539,59 @@ BEGIN
   IF n <> 1 OR total < 2 THEN RAISE EXCEPTION 'paging wrong: % rows, total %', n, total; END IF;
   IF EXISTS (SELECT 1 FROM public.admin_list_schools('pending', NULL) WHERE status <> 'pending') THEN
     RAISE EXCEPTION 'status filter leaked other statuses';
+  END IF;
+END $$;
+
+-- 4g. list: wildcards are literal, blank search = no filter, limit/offset clamped
+DO $$
+DECLARE n int;
+BEGIN
+  SELECT count(*) INTO n FROM public.admin_list_schools('all', '%');
+  IF n <> 0 THEN RAISE EXCEPTION 'search for a literal percent matched % rows', n; END IF;
+  SELECT count(*) INTO n FROM public.admin_list_schools('all', '_____');
+  IF n <> 0 THEN RAISE EXCEPTION 'search for underscores matched % rows', n; END IF;
+  SELECT count(*) INTO n FROM public.admin_list_schools('all', '   ', 1000, -5);
+  IF n < 5 THEN RAISE EXCEPTION 'blank search should not filter, got % rows', n; END IF;
+  SELECT count(*) INTO n FROM public.admin_list_schools('all', NULL, 0, 0);
+  IF n <> 1 THEN RAISE EXCEPTION 'limit 0 should clamp to 1, got % rows', n; END IF;
+END $$;
+
+-- 4h. verification: pending-vs-pending name collision is 23505
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.school_apply_verification('00000000-0000-0000-0000-0000000005aa', 'pending TWIN', NULL);
+    RAISE EXCEPTION 'NOERROR: pending-vs-pending should be rejected';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOERROR:%' THEN RAISE; END IF;
+    IF SQLSTATE <> '23505' OR SQLERRM NOT LIKE 'school_already_exists%' THEN
+      RAISE EXCEPTION 'expected school_already_exists/23505, got % / %', SQLSTATE, SQLERRM;
+    END IF;
+  END;
+END $$;
+RESET ROLE;
+
+-- 4i. merge chain: A -> B already (a2 -> a3); merging B into C repoints A at C
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000a001","role":"authenticated"}';
+SELECT public.admin_review_school('00000000-0000-0000-0000-0000000005a3', 'merge',
+  p_merge_into => current_setting('test.new_id')::uuid);
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT merged_into FROM public.schools WHERE id = '00000000-0000-0000-0000-0000000005a2') <> current_setting('test.new_id')::uuid THEN
+    RAISE EXCEPTION 'merge chain left a stale merged_into pointer';
+  END IF;
+  IF (SELECT school_id FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000b102') <> current_setting('test.new_id')::uuid
+     OR (SELECT school_name FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000b102') <> 'Brand New Institute'
+     OR pg_temp.flag('00000000-0000-0000-0000-00000000b102') THEN
+    RAISE EXCEPTION 'chain merge did not relink profiles silently';
+  END IF;
+  -- merged history survives a rejected row: it cannot be rejected again or revived
+  IF (SELECT status FROM public.schools WHERE id = '00000000-0000-0000-0000-0000000005a3') <> 'rejected' THEN
+    RAISE EXCEPTION 'merged row should be rejected';
   END IF;
 END $$;
 
