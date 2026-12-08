@@ -7,7 +7,7 @@ vi.mock('../config/supabase', () => ({
 import { supabase } from '../config/supabase'
 import {
   listSchools, getSchool, submitSchool, requestSchoolVerification,
-  adminListSchools, adminReviewSchool, adminAddSchool,
+  adminListSchools, adminReviewSchool, adminAddSchool, getSchoolHiringStats,
 } from './schoolService'
 
 beforeEach(() => {
@@ -168,5 +168,45 @@ describe('adminAddSchool', () => {
     supabase.rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'school_already_exists' } })
     await expect(adminAddSchool({ name: 'N', province: 'P', city: 'C', level: 'basic' }))
       .rejects.toThrow('A school with this name already exists in that city. Merge into it instead.')
+  })
+})
+
+describe('getSchoolHiringStats', () => {
+  it('calls get_school_hiring_stats with p_graduates_only and coerces numbers', async () => {
+    supabase.rpc.mockResolvedValue({
+      data: [{
+        resident_group: 'san_carlos', school_id: 's1', school_name: 'A', school_city: 'X',
+        hires: '4', people: '3', breakdown: [{ job_title: null, employer_name: 'E', hires: '2' }],
+      }],
+      error: null,
+    })
+    const rows = await getSchoolHiringStats({ graduatesOnly: true })
+    expect(supabase.rpc).toHaveBeenCalledWith('get_school_hiring_stats', { p_graduates_only: true })
+    expect(rows).toEqual([{
+      resident_group: 'san_carlos', school_id: 's1', school_name: 'A', school_city: 'X',
+      hires: 4, people: 3, breakdown: [{ job_title: null, employer_name: 'E', hires: 2 }],
+    }])
+  })
+
+  it('defaults to all hires, tolerates null data and a missing breakdown', async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: null })
+    await expect(getSchoolHiringStats()).resolves.toEqual([])
+    expect(supabase.rpc).toHaveBeenCalledWith('get_school_hiring_stats', { p_graduates_only: false })
+    supabase.rpc.mockResolvedValueOnce({ data: [{ resident_group: 'outside', school_id: null, school_name: 'Unverified school', school_city: null, hires: 1, people: 1, breakdown: null }], error: null })
+    const rows = await getSchoolHiringStats()
+    expect(rows[0].breakdown).toEqual([])
+  })
+
+  it('throws a permission error for SQLSTATE 42501', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'insufficient_privilege' } })
+    await expect(getSchoolHiringStats()).rejects.toMatchObject({
+      message: "You don't have permission to view school hiring analytics.",
+      userFacing: true,
+    })
+  })
+
+  it('throws the RPC message on other errors', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
+    await expect(getSchoolHiringStats()).rejects.toThrow('boom')
   })
 })

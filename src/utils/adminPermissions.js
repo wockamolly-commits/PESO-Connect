@@ -123,10 +123,9 @@ const PERMISSION_LABELS = {
     manage_schools: 'Manage schools',
 }
 
-// The School Hiring page ships in a later task. Until its component is rendered
-// in pages/admin/Dashboard.jsx, the sidebar hides the item so it cannot lead to
-// a blank section. Flip to true in the same change that renders the page.
-export const SCHOOL_HIRING_ENABLED = false
+// The sidebar shows the School Hiring item only while this is true; it is rendered
+// in pages/admin/Dashboard.jsx.
+export const SCHOOL_HIRING_ENABLED = true
 
 /**
  * Converts a permission key to a human-readable label.

@@ -12,6 +12,7 @@ import {
 import { insertNotification } from '../../services/notificationService'
 import { Shield, Loader2, Lock } from 'lucide-react'
 import SkillInsights from './SkillInsights'
+import SchoolHiring from './SchoolHiring'
 import {
     hasAdminPermission,
     getVisibleAdminSections,
@@ -1033,9 +1034,14 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                             : renderUnauthorized('Schools')
                     )}
 
-                    {/* school_hiring: the next task renders the School Hiring page here, gated by
-                        hasAdminPermission(adminAccess, 'view_school_hiring'), and flips
-                        SCHOOL_HIRING_ENABLED in src/utils/adminPermissions.js. */}
+                    {activeSection === 'school_hiring' && (
+                        hasAdminPermission(adminAccess, 'view_school_hiring')
+                            ? <SchoolHiring
+                                canManageSchools={canManageSchools}
+                                onOpenSchools={() => handleSectionChange('schools')}
+                            />
+                            : renderUnauthorized('School Hiring')
+                    )}
 
                     {activeSection === 'admin_management' && (
                         hasAdminPermission(adminAccess, 'manage_admins')

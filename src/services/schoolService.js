@@ -127,3 +127,35 @@ export async function adminAddSchool({ name, province, city, level }) {
   if (error) throw adminError(error)
   return data
 }
+
+// --- School hiring analytics (view_school_hiring permission, enforced server-side) ---
+
+/**
+ * Hires per school, grouped by residence ('san_carlos' | 'outside'). Rows are
+ * returned as the database computed them; the only change is that bigint
+ * columns (which may arrive as numeric strings) become numbers.
+ */
+export async function getSchoolHiringStats({ graduatesOnly = false } = {}) {
+  const { data, error } = await supabase.rpc('get_school_hiring_stats', {
+    p_graduates_only: Boolean(graduatesOnly),
+  })
+  if (error) {
+    if (error.code === '42501') {
+      throw userFacingError("You don't have permission to view school hiring analytics.")
+    }
+    throw new Error(error.message || 'Failed to load school hiring statistics')
+  }
+  return (data ?? []).map(row => ({
+    resident_group: row.resident_group,
+    school_id: row.school_id ?? null,
+    school_name: row.school_name,
+    school_city: row.school_city ?? null,
+    hires: Number(row.hires) || 0,
+    people: Number(row.people) || 0,
+    breakdown: (Array.isArray(row.breakdown) ? row.breakdown : []).map(b => ({
+      job_title: b.job_title ?? null,
+      employer_name: b.employer_name ?? null,
+      hires: Number(b.hires) || 0,
+    })),
+  }))
+}
