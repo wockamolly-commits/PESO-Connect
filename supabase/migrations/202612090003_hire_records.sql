@@ -26,8 +26,9 @@ CREATE INDEX IF NOT EXISTS hire_records_hired_at_idx  ON public.hire_records (hi
 ALTER TABLE public.hire_records ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.hire_records FROM PUBLIC, anon, authenticated;
 
--- Record / reverse a hire when applications.status changes. Never blocks the
--- employer's status update: any internal failure is downgraded to a warning.
+-- Record / reverse a hire when applications.status changes. Null-tolerant for
+-- ordinary data; genuine database errors propagate so the status change and its
+-- hire record commit or fail together.
 CREATE OR REPLACE FUNCTION public.applications_record_hire()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -39,7 +40,6 @@ DECLARE
   v_title       text;
   v_emp_name    text;
 BEGIN
-  BEGIN
     IF new.status = 'hired' THEN
       SELECT jp.employer_id,
              coalesce(new.job_title, jp.title),
@@ -68,9 +68,6 @@ BEGIN
          SET reversed_at = now()
        WHERE application_id = new.id AND reversed_at IS NULL;
     END IF;
-  EXCEPTION WHEN OTHERS THEN
-    RAISE WARNING 'applications_record_hire failed for application %: % (%)', new.id, SQLERRM, SQLSTATE;
-  END;
   RETURN new;
 END;
 $$;
@@ -90,9 +87,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  BEGIN
     UPDATE public.hire_records
-       SET snap_school_id           = old.school_id,
+       SET snap_school_id           = coalesce(old.school_id, snap_school_id),
            snap_school_name         = old.school_name,
            snap_province            = old.province,
            snap_city                = old.city,
@@ -100,9 +96,6 @@ BEGIN
            snap_currently_in_school = old.currently_in_school,
            snapshot_at              = now()
      WHERE jobseeker_id = old.id;
-  EXCEPTION WHEN OTHERS THEN
-    RAISE WARNING 'jobseeker_profiles_hire_snapshot failed for %: % (%)', old.id, SQLERRM, SQLSTATE;
-  END;
   RETURN old;
 END;
 $$;
@@ -114,17 +107,35 @@ CREATE TRIGGER trg_jobseeker_profiles_hire_snapshot
   BEFORE DELETE ON public.jobseeker_profiles
   FOR EACH ROW EXECUTE FUNCTION public.jobseeker_profiles_hire_snapshot();
 
--- Backfill: one record per currently hired application (idempotent).
-INSERT INTO public.hire_records (application_id, job_id, jobseeker_id, employer_id, job_title, employer_name, hired_at)
-SELECT a.id, a.job_id, a.user_id, jp.employer_id,
-       coalesce(a.job_title, jp.title),
-       coalesce(nullif(ep.company_name, ''), nullif(jp.employer_name, ''), nullif(u.name, '')),
-       coalesce((SELECT max(h.changed_at) FROM public.application_status_history h
-                  WHERE h.application_id = a.id AND h.status = 'hired'),
-                a.updated_at, now())
-  FROM public.applications a
-  LEFT JOIN public.job_postings jp ON jp.id = a.job_id
-  LEFT JOIN public.employer_profiles ep ON ep.id = jp.employer_id
-  LEFT JOIN public.users u ON u.id = jp.employer_id
- WHERE a.status = 'hired'
-ON CONFLICT (application_id) DO NOTHING;
+-- Insert a record for every hired application that has none (idempotent).
+CREATE OR REPLACE FUNCTION public.reconcile_hire_records()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE n integer;
+BEGIN
+  INSERT INTO public.hire_records (application_id, job_id, jobseeker_id, employer_id, job_title, employer_name, hired_at)
+  SELECT a.id, a.job_id, a.user_id, jp.employer_id,
+         coalesce(a.job_title, jp.title),
+         coalesce(nullif(ep.company_name, ''), nullif(jp.employer_name, ''), nullif(u.name, '')),
+         coalesce((SELECT max(h.changed_at) FROM public.application_status_history h
+                    WHERE h.application_id = a.id AND h.status = 'hired'),
+                  a.updated_at, now())
+    FROM public.applications a
+    LEFT JOIN public.job_postings jp ON jp.id = a.job_id
+    LEFT JOIN public.employer_profiles ep ON ep.id = jp.employer_id
+    LEFT JOIN public.users u ON u.id = jp.employer_id
+   WHERE a.status = 'hired'
+  ON CONFLICT (application_id) DO NOTHING;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.reconcile_hire_records() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reconcile_hire_records() TO service_role;
+
+-- Backfill
+SELECT public.reconcile_hire_records();

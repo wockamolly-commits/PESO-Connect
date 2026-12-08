@@ -40,8 +40,37 @@ BEGIN
 END $$;
 
 -- 1. Hire -> exactly 1 record, not reversed; vacancy guard unaffected (still 5)
+CREATE TEMP TABLE _vac_before AS
+  SELECT vacancies, status FROM public.job_postings WHERE id = '00000000-0000-0000-0000-0000000000c1';
 UPDATE public.applications SET status = 'hired'
  WHERE id = '00000000-0000-0000-0000-0000000000d1';
+-- Existing guard (BEFORE INSERT only) neither decrements vacancies nor closes the job on a status
+-- update, so the expected outcome is vacancies = 5, status = 'open', unchanged by the hire trigger.
+DO $$
+DECLARE v integer; st text;
+BEGIN
+  SELECT vacancies, status INTO v, st FROM public.job_postings WHERE id = '00000000-0000-0000-0000-0000000000c1';
+  IF v IS DISTINCT FROM 5 OR st IS DISTINCT FROM 'open'
+     OR (SELECT (vacancies, status) FROM _vac_before) IS DISTINCT FROM ROW(5, 'open'::text) THEN
+    RAISE EXCEPTION 'vacancy outcome changed by hire: before/after = %, (%,%), expected 5/open', (SELECT row(vacancies,status) FROM _vac_before), v, st;
+  END IF;
+END $$;
+-- Guard trigger still exists and still rejects inserts into a job with no vacancies
+INSERT INTO public.job_postings (id, employer_id, employer_name, title, status, vacancies) VALUES
+  ('00000000-0000-0000-0000-0000000000c9', '00000000-0000-0000-0000-00000000e001', 'Acme Corp', 'Full Job', 'open', 0);
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_applications_guard_vacancies' AND NOT tgisinternal) THEN
+    RAISE EXCEPTION 'vacancy guard trigger missing';
+  END IF;
+  BEGIN
+    INSERT INTO public.applications (job_id, user_id, status)
+    VALUES ('00000000-0000-0000-0000-0000000000c9', '00000000-0000-0000-0000-00000000b002', 'pending');
+    RAISE EXCEPTION 'guard did not block insert into job with 0 vacancies';
+  EXCEPTION WHEN check_violation THEN
+    NULL; -- expected: job_full / job_closed (23514)
+  END;
+END $$;
 DO $$
 DECLARE r public.hire_records;
 BEGIN
@@ -86,6 +115,8 @@ BEGIN
 END $$;
 
 -- 3b. Trigger firing again on an active record keeps original hired_at
+UPDATE public.hire_records SET hired_at = hired_at - interval '1 day'
+ WHERE application_id = '00000000-0000-0000-0000-0000000000d1';
 DO $$
 DECLARE h1 timestamptz; h2 timestamptz;
 BEGIN
@@ -95,7 +126,7 @@ BEGIN
   IF h1 IS DISTINCT FROM h2 THEN RAISE EXCEPTION 'active record must keep original hired_at'; END IF;
 END $$;
 
--- 4. Insert directly as hired works; missing employer profile and null title do not block
+-- 4. (finding 6) Employer-path update succeeds for ordinary missing data: no employer profile, null title
 DELETE FROM public.employer_profiles WHERE id = '00000000-0000-0000-0000-00000000e001';
 UPDATE public.applications SET status = 'hired' WHERE id = '00000000-0000-0000-0000-0000000000d2';
 DO $$
@@ -156,6 +187,12 @@ INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-00000000b003
 INSERT INTO public.users (id, email, role, subtype, name) VALUES ('00000000-0000-0000-0000-00000000b003', 'js3@test.local', 'user', 'jobseeker', 'Js Three');
 INSERT INTO public.applications (id, job_id, user_id, status) VALUES
   ('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-00000000b003', 'hired');
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.hire_records WHERE application_id = '00000000-0000-0000-0000-0000000000d3') THEN
+    RAISE EXCEPTION 'insert as hired must create a record via the trigger';
+  END IF;
+END $$;
 DELETE FROM public.hire_records WHERE application_id = '00000000-0000-0000-0000-0000000000d3';
 INSERT INTO public.application_status_history (application_id, status, changed_at)
 VALUES ('00000000-0000-0000-0000-0000000000d3', 'hired', now() - interval '3 days');
@@ -163,37 +200,16 @@ VALUES ('00000000-0000-0000-0000-0000000000d3', 'hired', now() - interval '3 day
 DO $$
 DECLARE n1 integer; n2 integer;
 BEGIN
-  INSERT INTO public.hire_records (application_id, job_id, jobseeker_id, employer_id, job_title, employer_name, hired_at)
-  SELECT a.id, a.job_id, a.user_id, jp.employer_id,
-         coalesce(a.job_title, jp.title),
-         coalesce(nullif(ep.company_name, ''), nullif(jp.employer_name, ''), nullif(u.name, '')),
-         coalesce((SELECT max(h.changed_at) FROM public.application_status_history h
-                    WHERE h.application_id = a.id AND h.status = 'hired'),
-                  a.updated_at, now())
-    FROM public.applications a
-    LEFT JOIN public.job_postings jp ON jp.id = a.job_id
-    LEFT JOIN public.employer_profiles ep ON ep.id = jp.employer_id
-    LEFT JOIN public.users u ON u.id = jp.employer_id
-   WHERE a.status = 'hired'
-  ON CONFLICT (application_id) DO NOTHING;
-  GET DIAGNOSTICS n1 = ROW_COUNT;
-  INSERT INTO public.hire_records (application_id, job_id, jobseeker_id, employer_id, job_title, employer_name, hired_at)
-  SELECT a.id, a.job_id, a.user_id, jp.employer_id,
-         coalesce(a.job_title, jp.title),
-         coalesce(nullif(ep.company_name, ''), nullif(jp.employer_name, ''), nullif(u.name, '')),
-         coalesce((SELECT max(h.changed_at) FROM public.application_status_history h
-                    WHERE h.application_id = a.id AND h.status = 'hired'),
-                  a.updated_at, now())
-    FROM public.applications a
-    LEFT JOIN public.job_postings jp ON jp.id = a.job_id
-    LEFT JOIN public.employer_profiles ep ON ep.id = jp.employer_id
-    LEFT JOIN public.users u ON u.id = jp.employer_id
-   WHERE a.status = 'hired'
-  ON CONFLICT (application_id) DO NOTHING;
-  GET DIAGNOSTICS n2 = ROW_COUNT;
-  IF n1 <> 1 OR n2 <> 0 THEN RAISE EXCEPTION 'backfill not idempotent: first %, second %', n1, n2; END IF;
+  n1 := public.reconcile_hire_records();
+  n2 := public.reconcile_hire_records();
+  IF n1 <> 1 OR n2 <> 0 THEN RAISE EXCEPTION 'reconcile not idempotent: first %, second %', n1, n2; END IF;
   IF (SELECT hired_at FROM public.hire_records WHERE application_id = '00000000-0000-0000-0000-0000000000d3') > now() - interval '2 days' THEN
-    RAISE EXCEPTION 'backfill hired_at should come from status history';
+    RAISE EXCEPTION 'reconcile hired_at should come from status history';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.reconcile_hire_records()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.reconcile_hire_records()', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.reconcile_hire_records()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'reconcile_hire_records privileges wrong';
   END IF;
 END $$;
 
