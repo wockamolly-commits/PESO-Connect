@@ -9,8 +9,48 @@ const SOURCE_META = {
   ai_deep_scan:  { label: 'AI Deep Scan',    icon: Sparkles,   color: 'text-pink-400',    bg: 'bg-pink-500/10',    border: 'border-pink-500/20' },
 }
 
-const GAP_THRESHOLD = 50 // gap_ratio below this = "high demand, low supply"
-const getInsightKey = ({ skill_name, category }) => `${category}:${skill_name}`
+const GAP_THRESHOLD = 50 // supply at or below this % of demand = skill gap
+const MAX_ROWS = 200     // upper bound enforced by get_skill_gap_insights
+const getInsightKey = ({ skill_name }) => skill_name.trim().toLowerCase()
+
+// The RPC returns one row per (category, skill). The page reports city-wide
+// figures, so merge rows for the same skill: demand adds up across categories,
+// while supply is already city-wide (identical on every row for that skill).
+export function mergeInsightsBySkill(rows) {
+  const bySkill = new Map()
+  for (const row of rows || []) {
+    const key = getInsightKey(row)
+    const demand = Number(row.demand_count) || 0
+    const supply = Number(row.supply_count) || 0
+    const existing = bySkill.get(key)
+    if (existing) {
+      existing.demand_count += demand
+      existing.supply_count = Math.max(existing.supply_count, supply)
+    } else {
+      bySkill.set(key, { skill_name: row.skill_name.trim(), demand_count: demand, supply_count: supply })
+    }
+  }
+  return [...bySkill.values()]
+    .map(s => ({
+      ...s,
+      gap_ratio: s.demand_count > 0 ? Math.round((s.supply_count / s.demand_count) * 1000) / 10 : 0,
+    }))
+    .sort((a, b) =>
+      b.demand_count - a.demand_count ||
+      a.gap_ratio - b.gap_ratio ||
+      a.skill_name.localeCompare(b.skill_name))
+}
+
+// A gap is any skill nobody verified can supply, or a skill wanted by at least
+// two postings where supply covers half of demand or less.
+export function findSkillGaps(skills) {
+  return skills
+    .filter(s => s.supply_count === 0 || (s.demand_count >= 2 && s.gap_ratio <= GAP_THRESHOLD))
+    .sort((a, b) =>
+      a.gap_ratio - b.gap_ratio ||
+      b.demand_count - a.demand_count ||
+      a.skill_name.localeCompare(b.skill_name))
+}
 
 function StatCard({ icon: Icon, label, value, sub, color = 'text-indigo-400', bg = 'bg-indigo-500/10' }) {
   return (
@@ -46,6 +86,7 @@ export default function SkillInsights() {
   const [sourceStats, setSourceStats] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [refreshFailed, setRefreshFailed] = useState(false)
 
   const fetchData = async () => {
     setLoading(true)
@@ -53,15 +94,21 @@ export default function SkillInsights() {
     try {
       // Refresh the materialized demand view first so the UI reflects the
       // latest open job postings, not a potentially stale snapshot.
-      await supabase.rpc('refresh_skill_demand_by_category')
+      // supabase-js resolves with { error } instead of throwing, so check it:
+      // a failed refresh means the numbers below may be a stale snapshot.
+      const refreshRes = await supabase.rpc('refresh_skill_demand_by_category')
+      if (refreshRes.error) {
+        console.warn('[SkillInsights] demand refresh failed:', refreshRes.error.message)
+      }
+      setRefreshFailed(Boolean(refreshRes.error))
 
       const [insightRes, sourceRes] = await Promise.all([
-        supabase.rpc('get_skill_gap_insights', { p_limit: 30 }),
+        supabase.rpc('get_skill_gap_insights', { p_limit: MAX_ROWS }),
         supabase.rpc('get_telemetry_source_stats'),
       ])
       if (insightRes.error) throw insightRes.error
       if (sourceRes.error) throw sourceRes.error
-      setInsights(insightRes.data || [])
+      setInsights(mergeInsightsBySkill(insightRes.data))
       setSourceStats(sourceRes.data || [])
     } catch (err) {
       setError(err.message || 'Failed to load skill insights')
@@ -94,7 +141,7 @@ export default function SkillInsights() {
   }
 
   const top10 = insights.slice(0, 10)
-  const gapSkills = insights.filter(s => s.demand_count >= 2 && Number(s.gap_ratio) < GAP_THRESHOLD)
+  const gapSkills = findSkillGaps(insights)
   const totalAccepted = sourceStats.reduce((sum, s) => sum + Number(s.total_accepted), 0)
 
   return (
@@ -118,13 +165,20 @@ export default function SkillInsights() {
         </button>
       </div>
 
+      {refreshFailed && (
+        <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-sm">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+          Demand data could not be refreshed, so the figures below may be out of date.
+        </div>
+      )}
+
       {/* Summary stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           icon={BarChart2}
           label="Skills tracked (demand)"
           value={insights.length}
-          sub="from open job postings"
+          sub="from postings accepting applications"
           color="text-indigo-400"
           bg="bg-indigo-500/10"
         />
@@ -132,7 +186,7 @@ export default function SkillInsights() {
           icon={AlertTriangle}
           label="Skill gaps detected"
           value={gapSkills.length}
-          sub={`supply < ${GAP_THRESHOLD}% of demand`}
+          sub={`no supply, or ≤ ${GAP_THRESHOLD}% of demand`}
           color="text-amber-400"
           bg="bg-amber-500/10"
         />
@@ -155,7 +209,7 @@ export default function SkillInsights() {
             <span className="ml-auto text-xs text-slate-500">Top 10 by employer demand</span>
           </div>
           {top10.length === 0 ? (
-            <p className="text-slate-500 text-sm text-center py-8">No demand data yet. Ensure job postings have requirements and the materialized view is refreshed.</p>
+            <p className="text-slate-500 text-sm text-center py-8">No postings are accepting applications right now. Demand only counts open jobs with vacancies and a deadline that has not passed.</p>
           ) : (
             <ol className="space-y-2">
               {top10.map((s, i) => (
@@ -188,12 +242,14 @@ export default function SkillInsights() {
           <div className="flex items-center gap-2 mb-4">
             <AlertTriangle className="w-5 h-5 text-amber-400" />
             <h3 className="text-base font-semibold text-white">Skill Gap Warnings</h3>
-            <span className="ml-auto text-xs text-slate-500">High demand, low supply</span>
+            <span className="ml-auto text-xs text-slate-500">
+              {gapSkills.length > 10 ? `Showing 10 of ${gapSkills.length}` : 'Demand outstrips supply'}
+            </span>
           </div>
           {gapSkills.length === 0 ? (
             <p className="text-slate-500 text-sm text-center py-8">
               {insights.length === 0
-                ? 'No data yet — run the SQL migration and ensure job postings exist.'
+                ? 'Nothing to compare yet — no postings are currently accepting applications.'
                 : 'No significant gaps detected. Supply is keeping up with demand.'}
             </p>
           ) : (
