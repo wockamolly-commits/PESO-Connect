@@ -147,7 +147,7 @@ const SetupPasswordModal = ({ onClose }) => {
                         disabled={loading}
                         className="w-full mt-3 text-slate-500 hover:text-slate-300 text-sm font-medium transition-colors"
                     >
-                        I'll do this later
+                        I&apos;ll do this later
                     </button>
                 </form>
             </div>

@@ -31,6 +31,11 @@ vi.mock('../services/emailService', () => ({
     sendNewApplicantEmail: vi.fn(),
 }))
 
+// Keep the deadline in the future relative to whenever the suite runs. A fixed
+// date turns these into time bombs: once it passes, the page shows "The
+// application deadline has passed" instead of the apply form under test.
+const futureDeadline = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
 const baseJob = {
     id: 'job-1',
     title: 'Junior Full Stack Developer',
@@ -38,7 +43,7 @@ const baseJob = {
     location: 'San Carlos City',
     salary_range: 'PHP 35,000 - 45,000',
     created_at: '2026-04-19T00:00:00Z',
-    deadline: '2026-05-20',
+    deadline: futureDeadline,
     requirements: ['React', 'API Development'],
     preferred_skills: ['TypeScript'],
     filter_mode: 'strict',
