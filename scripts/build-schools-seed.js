@@ -4,8 +4,10 @@
  *   node scripts/build-schools-seed.js
  *
  * Reads:  supabase/seed/schools_negros.json, supabase/seed/schools_tertiary_ph.json
+ *         supabase/seed/legacy_school_map.json (validated against the seed rows)
  * Writes: supabase/migrations/202612090006_seed_schools_negros.sql
  *         supabase/migrations/202612090007_seed_schools_tertiary_ph.sql
+ *         supabase/migrations/202612090008_map_legacy_schools.sql
  *
  * Before generating SQL it applies the display-name rules in scripts/lib/schoolNames.js
  * to the JSON (idempotent) and rewrites the JSON, so the JSON always holds final names.
@@ -18,6 +20,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeSchoolName } from '../src/utils/schoolName.js'
 import { findMangledAcronyms, transformRows } from './lib/schoolNames.js'
+import { buildMappingSql, validateLegacyMap } from './lib/legacySchoolMap.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CHUNK = 500
@@ -68,6 +71,7 @@ ON CONFLICT (name_norm, province, city) WHERE status <> 'rejected' DO NOTHING;
 
 const overrides = JSON.parse(readFileSync(resolve(root, 'supabase/seed/school_name_overrides.json'), 'utf8'))
 
+const allRows = []
 for (const t of targets) {
   const input = JSON.parse(readFileSync(resolve(root, t.json), 'utf8'))
   const { rows: transformed, stats, dropped } = transformRows(input, overrides)
@@ -81,4 +85,11 @@ for (const t of targets) {
   const { sql, count } = buildSql(rows, t.json, t.label)
   writeFileSync(resolve(root, t.sql), sql, 'utf8')
   console.log(`${t.sql}: ${count} rows`)
+  allRows.push(...rows)
 }
+
+const legacyMap = JSON.parse(readFileSync(resolve(root, 'supabase/seed/legacy_school_map.json'), 'utf8'))
+validateLegacyMap(legacyMap, allRows)
+const mapping = buildMappingSql(legacyMap)
+writeFileSync(resolve(root, 'supabase/migrations/202612090008_map_legacy_schools.sql'), mapping.sql, 'utf8')
+console.log(`supabase/migrations/202612090008_map_legacy_schools.sql: ${mapping.count} links, ${legacyMap.length - mapping.count} left unverified`)
