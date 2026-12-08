@@ -1,0 +1,68 @@
+# SQL tests (local database only)
+
+SQL tests run against a local Supabase Postgres that mirrors the production
+`public` schema. Never run them against production.
+
+`supabase/migrations` is not a complete history (the first migration assumes
+`public.users` already exists), so the local stack is NOT built from it. Instead
+the production schema (no data) is dumped read-only and loaded into the stack.
+
+## One-time setup
+
+Docker Desktop must be running. Pick a dump path outside the repo
+(for example `$TMPDIR/prod_schema.sql`); never commit the dump.
+
+1. Dump the production schema only (read-only, no data):
+
+   ```bash
+   npx supabase db dump --linked --schema public -f "<dump-path>/prod_schema.sql"
+   ```
+
+2. Start the local stack. `supabase start` applies everything in
+   `supabase/migrations`, which fails on the incomplete history. Move that folder
+   aside for the first start, then put it back:
+
+   ```bash
+   mv supabase/migrations ../migrations_aside
+   npx supabase start
+   mv ../migrations_aside supabase/migrations
+   ```
+
+   The command prints the local DB URL
+   (`postgresql://postgres:postgres@127.0.0.1:54322/postgres`). The DB container
+   is `supabase_db_PESO-Connect`.
+
+3. Load the dump into a clean `public` schema. `psql` is not installed on the
+   host, so run it inside the DB container:
+
+   ```bash
+   P="docker exec -i supabase_db_PESO-Connect psql -U postgres -d postgres"
+   echo 'drop schema public cascade; create schema public; grant usage on schema public to postgres, anon, authenticated, service_role; grant all on schema public to postgres, service_role;' | $P -v ON_ERROR_STOP=1
+   $P < "<dump-path>/prod_schema.sql"
+   ```
+
+4. Verify (expects `3`):
+
+   ```bash
+   echo "select count(*) from pg_trigger where tgrelid='public.jobseeker_profiles'::regclass and not tgisinternal" | $P -At
+   ```
+
+## Running tests
+
+Run each `*.sql` test with `psql -v ON_ERROR_STOP=1 -f`; each file wraps itself
+in `BEGIN; ... ROLLBACK;` and fails via `RAISE EXCEPTION`. With the container
+form (the file is piped in on stdin):
+
+```bash
+docker exec -i supabase_db_PESO-Connect psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/<file>.sql
+```
+
+## Stopping the stack
+
+```bash
+npx supabase stop
+```
+
+To start again later, `npx supabase start` fails on the migrations folder in the
+same way; repeat step 2 (the loaded database persists in the Docker volume, so
+steps 1 and 3 are only needed to refresh the schema).
