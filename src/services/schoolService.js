@@ -14,6 +14,11 @@ function messageForSubmitError(error) {
   return match ? match[1] : SAVE_FAILED
 }
 
+// Marks errors whose message is safe to show to the user as-is.
+function userFacingError(message) {
+  return Object.assign(new Error(message), { userFacing: true })
+}
+
 /** Approved schools for a province/city, ordered by name. */
 export async function listSchools(province, city) {
   const { data, error } = await supabase.rpc('list_schools', {
@@ -38,9 +43,9 @@ export async function submitSchool({ name, province, city }) {
     p_province: province,
     p_city: city,
   })
-  if (error) throw new Error(messageForSubmitError(error))
+  if (error) throw userFacingError(messageForSubmitError(error))
   const row = data?.[0]
-  if (!row) throw new Error(SAVE_FAILED)
+  if (!row) throw userFacingError(SAVE_FAILED)
   return row
 }
 

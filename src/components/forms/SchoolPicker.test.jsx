@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
@@ -68,9 +68,9 @@ describe('SchoolPicker', () => {
     renderPicker()
     await user.selectOptions(screen.getByLabelText(/city/i), 'Bacolod City')
     await screen.findByRole('option', { name: 'Bacolod School' })
-    resolveFirst(SCHOOLS)
-    await Promise.resolve()
+    await act(async () => { resolveFirst(SCHOOLS) })
     expect(screen.queryByRole('option', { name: 'Negros Occidental High School' })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Bacolod School' })).toBeInTheDocument()
   })
 
   it('filters the list as the user types, case-insensitively', async () => {
@@ -96,7 +96,7 @@ describe('SchoolPicker', () => {
     const user = userEvent.setup()
     submitSchool.mockResolvedValue({ id: 'new1', name: 'Tanon College', status: 'pending' })
     const { onChange } = renderPicker()
-    await user.click(await screen.findByRole('option', { name: /my school isn't listed/i }))
+    await user.click(await screen.findByRole('button', { name: /my school isn't listed/i }))
     await user.type(screen.getByLabelText(/name of your school/i), 'tanon college')
     await user.click(screen.getByRole('button', { name: /confirm/i }))
     await waitFor(() => expect(onChange).toHaveBeenCalledWith({ school_id: 'new1', school_name: 'Tanon College' }))
@@ -113,7 +113,7 @@ describe('SchoolPicker', () => {
     const user = userEvent.setup()
     submitSchool.mockResolvedValue({ id: 's1', name: 'Negros Occidental High School', status: 'approved' })
     const { onChange } = renderPicker()
-    await user.click(await screen.findByRole('option', { name: /my school isn't listed/i }))
+    await user.click(await screen.findByRole('button', { name: /my school isn't listed/i }))
     await user.type(screen.getByLabelText(/name of your school/i), 'negros occidental high school')
     await user.click(screen.getByRole('button', { name: /confirm/i }))
     await waitFor(() => expect(onChange).toHaveBeenCalledWith({
@@ -126,9 +126,9 @@ describe('SchoolPicker', () => {
 
   it('shows the submit error and leaves the previous value', async () => {
     const user = userEvent.setup()
-    submitSchool.mockRejectedValue(new Error('That school name is too long.'))
+    submitSchool.mockRejectedValue(Object.assign(new Error('That school name is too long.'), { userFacing: true }))
     const { onChange } = renderPicker({ value: { school_id: 's1', school_name: 'Negros Occidental High School' } })
-    await user.click(await screen.findByRole('option', { name: /my school isn't listed/i }))
+    await user.click(await screen.findByRole('button', { name: /my school isn't listed/i }))
     await user.type(screen.getByLabelText(/name of your school/i), 'Something')
     await user.click(screen.getByRole('button', { name: /confirm/i }))
     expect(await screen.findByText('That school name is too long.')).toBeInTheDocument()
@@ -162,7 +162,7 @@ describe('SchoolPicker', () => {
     listSchools.mockRejectedValueOnce(new Error('x'))
     renderPicker()
     expect(await screen.findByText("We couldn't load schools for this city.")).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /my school isn't listed/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /my school isn't listed/i })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /retry/i }))
     await screen.findByRole('option', { name: 'Negros Occidental High School' })
     expect(listSchools).toHaveBeenCalledTimes(2)
@@ -174,5 +174,132 @@ describe('SchoolPicker', () => {
     const err = screen.getByText('School is required')
     expect(list.getAttribute('aria-describedby')).toContain(err.id)
     expect(within(document.body).getByLabelText(/search schools/i)).toBeInTheDocument()
+  })
+
+  it('keeps the chosen province when a saved school exists, without another lookup', async () => {
+    const user = userEvent.setup()
+    renderPicker({ value: { school_id: 's1', school_name: 'Negros Occidental High School' } })
+    await screen.findByRole('option', { name: 'Negros Occidental High School' })
+    await user.selectOptions(screen.getByLabelText(/province/i), 'Cebu')
+    expect(screen.getByLabelText(/province/i)).toHaveValue('Cebu')
+    expect(screen.getByLabelText(/city/i)).toHaveValue('')
+    await user.selectOptions(screen.getByLabelText(/province/i), 'Negros Occidental')
+    await user.selectOptions(screen.getByLabelText(/city/i), '')
+    expect(screen.getByLabelText(/city/i)).toHaveValue('')
+    expect(getSchool).not.toHaveBeenCalled()
+  })
+
+  it('follows defaults that arrive after mount until the user interacts', async () => {
+    const user = userEvent.setup()
+    const { rerender, onChange } = renderPicker({ defaultProvince: undefined, defaultCity: undefined })
+    expect(screen.getByLabelText(/city/i)).toHaveValue('')
+    rerender(<SchoolPicker value={{ school_id: null, school_name: '' }} defaultProvince="Negros Occidental" defaultCity="Bacolod City" onChange={onChange} />)
+    await waitFor(() => expect(screen.getByLabelText(/city/i)).toHaveValue('Bacolod City'))
+    await screen.findByRole('option', { name: 'Negros Occidental High School' })
+    await user.selectOptions(screen.getByLabelText(/city/i), 'San Carlos City')
+    rerender(<SchoolPicker value={{ school_id: null, school_name: '' }} defaultProvince="Negros Occidental" defaultCity="Bago City" onChange={onChange} />)
+    expect(screen.getByLabelText(/city/i)).toHaveValue('San Carlos City')
+  })
+
+  it('looks up the location of a school_id that arrives after mount', async () => {
+    getSchool.mockResolvedValue({ id: 's1', name: 'X', province: 'Negros Occidental', city: 'Bacolod City', status: 'approved' })
+    const { rerender, onChange } = renderPicker({ defaultProvince: undefined, defaultCity: undefined })
+    expect(getSchool).not.toHaveBeenCalled()
+    rerender(<SchoolPicker value={{ school_id: 's1', school_name: 'X' }} onChange={onChange} />)
+    await waitFor(() => expect(screen.getByLabelText(/city/i)).toHaveValue('Bacolod City'))
+    expect(getSchool).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the not-listed button while loading', async () => {
+    listSchools.mockImplementation(() => new Promise(() => {}))
+    renderPicker()
+    expect(await screen.findByText(/loading schools/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /my school isn't listed/i })).toBeInTheDocument()
+  })
+
+  it('supports keyboard navigation and selection in the list', async () => {
+    const user = userEvent.setup()
+    const { onChange } = renderPicker()
+    const first = await screen.findByRole('option', { name: 'Negros Occidental High School' })
+    const second = screen.getByRole('option', { name: 'Carlos Hilado Memorial State University' })
+    expect(first).toHaveAttribute('tabindex', '0')
+    expect(second).toHaveAttribute('tabindex', '-1')
+    first.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(second).toHaveFocus()
+    await user.keyboard('{Home}')
+    expect(first).toHaveFocus()
+    await user.keyboard('{End}')
+    expect(second).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onChange).toHaveBeenCalledWith({ school_id: 's2', school_name: 'Carlos Hilado Memorial State University' })
+  })
+
+  it('opens the not-listed form from the keyboard', async () => {
+    const user = userEvent.setup()
+    renderPicker()
+    const button = await screen.findByRole('button', { name: /my school isn't listed/i })
+    button.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByLabelText(/name of your school/i)).toBeInTheDocument()
+  })
+
+  it('does not submit a surrounding form on Enter, and Enter confirms the typed school', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn((e) => e.preventDefault())
+    submitSchool.mockResolvedValue({ id: 'new1', name: 'Tanon College', status: 'pending' })
+    const onChange = vi.fn()
+    render(
+      <form onSubmit={onSubmit}>
+        <SchoolPicker value={{ school_id: null, school_name: '' }} defaultProvince="Negros Occidental" defaultCity="San Carlos City" onChange={onChange} />
+      </form>
+    )
+    await screen.findByRole('option', { name: 'Negros Occidental High School' })
+    await user.type(screen.getByLabelText(/search schools/i), 'hilado{Enter}')
+    expect(onChange).toHaveBeenCalledWith({ school_id: 's2', school_name: 'Carlos Hilado Memorial State University' })
+    await user.click(screen.getByRole('button', { name: /my school isn't listed/i }))
+    await user.type(screen.getByLabelText(/name of your school/i), 'Tanon College{Enter}')
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ school_id: 'new1', school_name: 'Tanon College' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('does nothing on Enter in search when several schools match', async () => {
+    const user = userEvent.setup()
+    const { onChange } = renderPicker()
+    await screen.findByRole('option', { name: 'Negros Occidental High School' })
+    await user.type(screen.getByLabelText(/search schools/i), 'o{Enter}')
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('ignores picks while a submission is in flight', async () => {
+    const user = userEvent.setup()
+    let resolveSubmit
+    submitSchool.mockImplementation(() => new Promise((r) => { resolveSubmit = r }))
+    const { onChange } = renderPicker()
+    await user.click(await screen.findByRole('button', { name: /my school isn't listed/i }))
+    await user.type(screen.getByLabelText(/name of your school/i), 'Tanon College')
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+    await user.click(screen.getByRole('option', { name: 'Carlos Hilado Memorial State University' }))
+    expect(onChange).not.toHaveBeenCalled()
+    await act(async () => { resolveSubmit({ id: 'new1', name: 'Tanon College', status: 'pending' }) })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith({ school_id: 'new1', school_name: 'Tanon College' })
+  })
+
+  it('shows a generic message for non-service errors', async () => {
+    const user = userEvent.setup()
+    submitSchool.mockRejectedValue(new TypeError('x is undefined'))
+    renderPicker()
+    await user.click(await screen.findByRole('button', { name: /my school isn't listed/i }))
+    await user.type(screen.getByLabelText(/name of your school/i), 'Tanon College')
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+    expect(await screen.findByText("We couldn't save your school right now. Please try again.")).toBeInTheDocument()
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
+  })
+
+  it('associates the error with the city select when no city is chosen', () => {
+    renderPicker({ defaultCity: undefined, error: 'School is required' })
+    const err = screen.getByText('School is required')
+    expect(screen.getByLabelText(/city/i).getAttribute('aria-describedby')).toContain(err.id)
   })
 })

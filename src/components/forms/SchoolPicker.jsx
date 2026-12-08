@@ -90,6 +90,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
   const [loadState, setLoadState] = useState('idle') // idle | loading | error | ready
   const [reloadToken, setReloadToken] = useState(0)
   const [search, setSearch] = useState('')
+  const [activeIndex, setActiveIndex] = useState(0)
   const [manualMode, setManualMode] = useState(false)
   const [typedName, setTypedName] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -97,21 +98,38 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
   const [notice, setNotice] = useState('')
 
   const requestRef = useRef(0)
+  const optionRefs = useRef([])
+  // Once the user touches the province/city selectors their choice is never overridden.
+  const touchedRef = useRef(false)
+  // The school id we already resolved (or emitted), so getSchool runs once per id.
+  const resolvedSchoolRef = useRef(null)
 
-  // With a saved school but no usable default location, derive it from the school itself.
-  const needsSchoolLocation = Boolean(schoolId) && !location.city
+  // Follow late-arriving defaults until the user interacts with the selectors.
   useEffect(() => {
-    if (!needsSchoolLocation) return undefined
+    if (touchedRef.current) return
+    const resolved = resolveLocation(defaultProvince, defaultCity)
+    if (!resolved.city) return
+    setLocation((prev) => (
+      prev.province === resolved.province && prev.city === resolved.city ? prev : resolved
+    ))
+  }, [defaultProvince, defaultCity])
+
+  // A saved school with no usable default location: look up its own location once.
+  const hasUsableDefault = Boolean(resolveLocation(defaultProvince, defaultCity).city)
+  useEffect(() => {
+    if (!schoolId || hasUsableDefault || touchedRef.current) return undefined
+    if (resolvedSchoolRef.current === schoolId) return undefined
+    resolvedSchoolRef.current = schoolId
     let cancelled = false
     getSchool(schoolId)
       .then((school) => {
-        if (cancelled || !school) return
+        if (cancelled || !school || touchedRef.current) return
         const resolved = resolveLocation(school.province, school.city)
         if (resolved.city) setLocation(resolved)
       })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [needsSchoolLocation, schoolId])
+  }, [schoolId, hasUsableDefault])
 
   // Load the school list for the selected city; ignore stale responses.
   useEffect(() => {
@@ -153,31 +171,60 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
 
   const resetTransient = useCallback(() => {
     setSearch('')
+    setActiveIndex(0)
     setManualMode(false)
     setTypedName('')
     setSubmitError('')
   }, [])
 
   const handleProvinceChange = (e) => {
+    touchedRef.current = true
     setLocation({ province: e.target.value, city: '' })
     resetTransient()
   }
 
   const handleCityChange = (e) => {
+    touchedRef.current = true
     setLocation((prev) => ({ ...prev, city: e.target.value }))
     resetTransient()
   }
 
   const pickSchool = (school) => {
+    if (submitting) return
     setNotice('')
     resetTransient()
+    resolvedSchoolRef.current = school.id
     onChange({ school_id: school.id, school_name: school.name })
   }
 
-  const handleOptionKeyDown = (e, action) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+  const focusOption = (index) => {
+    setActiveIndex(index)
+    optionRefs.current[index]?.focus()
+  }
+
+  const handleOptionKeyDown = (e, school, index) => {
+    const last = filteredSchools.length - 1
+    switch (e.key) {
+      case 'ArrowDown': e.preventDefault(); focusOption(Math.min(index + 1, last)); break
+      case 'ArrowUp': e.preventDefault(); focusOption(Math.max(index - 1, 0)); break
+      case 'Home': e.preventDefault(); focusOption(0); break
+      case 'End': e.preventDefault(); focusOption(last); break
+      case 'Enter':
+      case ' ':
+        e.preventDefault()
+        pickSchool(school)
+        break
+      default:
+    }
+  }
+
+  const handleSearchKeyDown = (e) => {
+    if (e.key === 'Enter') {
       e.preventDefault()
-      action()
+      if (filteredSchools.length === 1) pickSchool(filteredSchools[0])
+    } else if (e.key === 'ArrowDown' && filteredSchools.length > 0) {
+      e.preventDefault()
+      focusOption(0)
     }
   }
 
@@ -202,12 +249,20 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
         throw new Error(SAVE_FAILED)
       }
       resetTransient()
+      resolvedSchoolRef.current = row.id
       // Both fields always come from the same RPC row.
       onChange({ school_id: row.id, school_name: row.name })
     } catch (err) {
-      setSubmitError(err?.message || SAVE_FAILED)
+      setSubmitError(err?.userFacing && err.message ? err.message : SAVE_FAILED)
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleManualKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      confirmManual()
     }
   }
 
@@ -216,6 +271,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
   const optionClass = (selected) => `px-4 py-2 text-sm cursor-pointer hover:bg-primary-50 focus:bg-primary-50 focus:outline-none transition-colors ${
     selected ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700'
   }`
+  const tabbableIndex = Math.min(activeIndex, Math.max(filteredSchools.length - 1, 0))
 
   return (
     <div className="space-y-3">
@@ -229,7 +285,15 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
         </div>
         <div>
           <label htmlFor={ids.city} className="block text-xs font-medium text-gray-600 mb-1">City / Municipality</label>
-          <select id={ids.city} value={city} onChange={handleCityChange} disabled={!province} className={selectClass(false)}>
+          <select
+            id={ids.city}
+            value={city}
+            onChange={handleCityChange}
+            disabled={!province}
+            aria-invalid={error && !city ? 'true' : undefined}
+            aria-describedby={!city ? describedBy : undefined}
+            className={selectClass(Boolean(error) && !city)}
+          >
             <option value="">Select city or municipality</option>
             {cityNames.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
@@ -260,7 +324,8 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
             id={ids.search}
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setActiveIndex(0) }}
+            onKeyDown={handleSearchKeyDown}
             placeholder="Type to search..."
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={describedBy}
@@ -292,14 +357,16 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
               aria-describedby={describedBy}
               className="mt-2 max-h-60 overflow-y-auto rounded-xl border-2 border-gray-200 bg-white"
             >
-              {filteredSchools.map((school) => (
+              {filteredSchools.map((school, index) => (
                 <li
                   key={school.id}
+                  ref={(el) => { optionRefs.current[index] = el }}
                   role="option"
                   aria-selected={school.id === schoolId}
-                  tabIndex={0}
+                  aria-disabled={submitting || undefined}
+                  tabIndex={index === tabbableIndex ? 0 : -1}
                   onClick={() => pickSchool(school)}
-                  onKeyDown={(e) => handleOptionKeyDown(e, () => pickSchool(school))}
+                  onKeyDown={(e) => handleOptionKeyDown(e, school, index)}
                   className={optionClass(school.id === schoolId)}
                 >
                   {school.name}
@@ -308,23 +375,20 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
               {loadState === 'ready' && filteredSchools.length === 0 && (
                 <li role="presentation" className="px-4 py-3 text-sm text-gray-500 text-center">No schools match</li>
               )}
-              <li
-                role="option"
-                aria-selected={manualMode}
-                tabIndex={0}
-                onClick={openManual}
-                onKeyDown={(e) => handleOptionKeyDown(e, openManual)}
-                className={`${optionClass(manualMode)} border-t border-gray-100 font-medium`}
-              >
-                {NOT_LISTED_LABEL}
-              </li>
             </ul>
           )}
+
+          <button
+            type="button"
+            onClick={openManual}
+            aria-expanded={manualMode}
+            className="mt-2 text-sm font-medium text-primary-600 underline hover:text-primary-700"
+          >
+            {NOT_LISTED_LABEL}
+          </button>
         </div>
       ) : (
-        <div>
-          <p className="text-sm text-gray-500">Choose a province and city to see schools.</p>
-        </div>
+        <p className="text-sm text-gray-500">Choose a province and city to see schools.</p>
       )}
 
       {manualMode && (
@@ -335,6 +399,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error }) 
             type="text"
             value={typedName}
             onChange={(e) => setTypedName(e.target.value)}
+            onKeyDown={handleManualKeyDown}
             aria-invalid={submitError ? 'true' : undefined}
             aria-describedby={submitError ? ids.manualError : undefined}
             autoComplete="off"
