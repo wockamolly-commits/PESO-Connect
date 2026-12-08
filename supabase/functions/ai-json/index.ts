@@ -1,5 +1,9 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { handleCorsPreflightRequest, jsonResponse } from '../_shared/cors.ts'
 
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const COHERE_API_KEY = Deno.env.get('COHERE_API_KEY')!
 const COHERE_API_URL = 'https://api.cohere.com/v2/chat'
 const COHERE_MODEL = 'command-a-03-2025'
@@ -7,6 +11,16 @@ const COHERE_MODEL = 'command-a-03-2025'
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return handleCorsPreflightRequest()
   if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, { status: 405 })
+
+  // Require a signed-in user. verify_jwt alone is not enough: the public anon
+  // key is itself a valid JWT, so without this check anyone holding the site's
+  // public key could spend the Cohere quota.
+  try {
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    await getAuthenticatedUser(supabase, req)
+  } catch {
+    return jsonResponse({ error: 'Sign in to use AI features.' }, { status: 401 })
+  }
 
   try {
     if (!COHERE_API_KEY) {
@@ -55,7 +69,6 @@ Deno.serve(async (req) => {
     return jsonResponse({ content })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'AI request failed'
-    const status = message.includes('authorization') || message.includes('token') ? 401 : 500
-    return jsonResponse({ error: message }, { status })
+    return jsonResponse({ error: message }, { status: 500 })
   }
 })
