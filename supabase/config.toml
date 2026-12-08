@@ -368,6 +368,9 @@ verify_jwt = true
 [functions.ai-json]
 verify_jwt = true
 
+[functions.verify-school]
+verify_jwt = true
+
 [functions.suggest-job-skills]
 verify_jwt = false
 
