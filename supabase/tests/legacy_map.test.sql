@@ -52,14 +52,20 @@ INSERT INTO public.jobseeker_profiles
   ('00000000-0000-0000-0000-00000000c110', 'L', 'Ten',   'Central Philippines State University', 'Negros Occidental', 'San Carlos City', false, true, true, 'verified', false),
   ('00000000-0000-0000-0000-00000000c111', 'L', 'Eleven','University of Negros Occidental - Recoletos', 'Negros Occidental', 'Bacolod City', false, true, false, 'pending', false),
   ('00000000-0000-0000-0000-00000000c112', 'L', 'Twelve','Central Philippine State University - San Carlos Campus', 'Negros Occidental', 'San Carlos City', false, true, true, 'verified', false);
--- c105 starts linked (set directly: the guard keeps it because the text matches the school)
+-- Fixture fix-up with user triggers off: c105 starts linked, and every profile gets an
+-- explicit PAST updated_at so a bump by the migration is detectable (now() is constant
+-- inside one transaction, so a "now vs now" comparison could never fail).
+ALTER TABLE public.jobseeker_profiles DISABLE TRIGGER USER;
 UPDATE public.jobseeker_profiles SET school_id = (SELECT id FROM public.schools WHERE name = 'Tañon College' AND status = 'approved')
  WHERE id = '00000000-0000-0000-0000-00000000c105';
+UPDATE public.jobseeker_profiles SET updated_at = '2020-01-01 00:00:00+00'
+ WHERE id::text LIKE '00000000-0000-0000-0000-00000000c1%';
+ALTER TABLE public.jobseeker_profiles ENABLE TRIGGER USER;
 
--- Snapshot of every fixture profile before mapping
+-- Snapshot of every fixture profile (whole row) before mapping
 CREATE TEMP TABLE before_snap AS
-  SELECT id, school_id, school_name, profile_modified_since_verification AS flag, updated_at
-  FROM public.jobseeker_profiles WHERE id::text LIKE '00000000-0000-0000-0000-00000000c1%';
+  SELECT id, to_jsonb(p) AS j FROM public.jobseeker_profiles p
+  WHERE id::text LIKE '00000000-0000-0000-0000-00000000c1%';
 
 -- Run the mapping
 \i /tmp/map_legacy_schools.sql
@@ -127,25 +133,44 @@ BEGIN
   END IF;
 END $$;
 
--- 2. Everything else is byte-for-byte untouched, with no log row
+-- 2. Unverified profiles: whole row identical (to_jsonb), no log row.
+--    Linked profiles: the only keys that differ are school_id, school_name and updated_at
+--    (the guard trigger bumps it), and updated_at really moved forward from the past value.
 DO $$
-DECLARE r record;
+DECLARE r record; k text;
 BEGIN
   FOR r IN
-    SELECT b.id FROM before_snap b JOIN public.jobseeker_profiles p USING (id)
-    WHERE b.id NOT IN ('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000c102', '00000000-0000-0000-0000-00000000c111', '00000000-0000-0000-0000-00000000c112')
-      AND (b.school_id IS DISTINCT FROM p.school_id OR b.school_name IS DISTINCT FROM p.school_name
-           OR b.flag IS DISTINCT FROM p.profile_modified_since_verification OR b.updated_at IS DISTINCT FROM p.updated_at)
+    SELECT b.id, b.j AS jb, to_jsonb(p) AS ja FROM before_snap b JOIN public.jobseeker_profiles p USING (id)
   LOOP
-    RAISE EXCEPTION 'profile % must not be touched by the mapping', r.id;
+    IF r.id IN ('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000c102',
+                '00000000-0000-0000-0000-00000000c111', '00000000-0000-0000-0000-00000000c112') THEN
+      FOR k IN SELECT key FROM jsonb_each(r.ja) WHERE r.ja -> key IS DISTINCT FROM r.jb -> key LOOP
+        IF k NOT IN ('school_id', 'school_name', 'updated_at') THEN
+          RAISE EXCEPTION 'linked profile % had unexpected column changed: %', r.id, k;
+        END IF;
+      END LOOP;
+      IF r.ja -> 'school_id' = r.jb -> 'school_id' OR r.ja -> 'school_name' = r.jb -> 'school_name' THEN
+        RAISE EXCEPTION 'linked profile % school_id/school_name did not change', r.id;
+      END IF;
+      IF (r.ja ->> 'updated_at')::timestamptz <= (r.jb ->> 'updated_at')::timestamptz THEN
+        RAISE EXCEPTION 'linked profile % updated_at did not move forward', r.id;
+      END IF;
+    ELSIF r.ja IS DISTINCT FROM r.jb THEN
+      RAISE EXCEPTION 'profile % must not be touched by the mapping: % vs %', r.id, r.jb, r.ja;
+    END IF;
   END LOOP;
-  IF EXISTS (SELECT 1 FROM public.school_legacy_map_log
-             WHERE profile_id NOT IN ('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000c102', '00000000-0000-0000-0000-00000000c111', '00000000-0000-0000-0000-00000000c112')
-               AND profile_id::text LIKE '00000000-0000-0000-0000-00000000c1%') THEN
-    RAISE EXCEPTION 'log rows written for profiles that were not mapped';
+  IF (SELECT count(*) FROM public.school_legacy_map_log WHERE profile_id::text LIKE '00000000-0000-0000-0000-00000000c1%') <> 4
+     OR EXISTS (SELECT 1 FROM public.school_legacy_map_log
+                WHERE profile_id::text LIKE '00000000-0000-0000-0000-00000000c1%'
+                  AND profile_id NOT IN ('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000c102',
+                                         '00000000-0000-0000-0000-00000000c111', '00000000-0000-0000-0000-00000000c112')) THEN
+    RAISE EXCEPTION 'log must hold exactly the 4 linked fixtures';
   END IF;
-  IF (SELECT count(*) FROM public.school_legacy_map_log WHERE profile_id::text LIKE '00000000-0000-0000-0000-00000000c1%') <> 4 THEN
-    RAISE EXCEPTION 'expected exactly 4 log rows for the fixtures';
+  -- the log keeps the previous updated_at
+  IF EXISTS (SELECT 1 FROM public.school_legacy_map_log
+             WHERE profile_id::text LIKE '00000000-0000-0000-0000-00000000c1%'
+               AND old_updated_at IS DISTINCT FROM '2020-01-01 00:00:00+00'::timestamptz) THEN
+    RAISE EXCEPTION 'old_updated_at not recorded';
   END IF;
   -- the bypass flag must not leak out of the migration
   IF coalesce(current_setting('peso.school_system_update', true), '') <> '' THEN
@@ -153,11 +178,12 @@ BEGIN
   END IF;
 END $$;
 
--- 3. Re-running changes nothing and adds no log rows
+-- 3. Re-running changes nothing: same whole rows and same physical tuples (ctid changes on any
+--    UPDATE, even one that writes identical values), same log rows.
 CREATE TEMP TABLE after_first AS
-  SELECT id, school_id, school_name, profile_modified_since_verification AS flag, updated_at
-  FROM public.jobseeker_profiles WHERE id::text LIKE '00000000-0000-0000-0000-00000000c1%';
-CREATE TEMP TABLE log_first AS SELECT * FROM public.school_legacy_map_log;
+  SELECT id, ctid AS tid, to_jsonb(p) AS j FROM public.jobseeker_profiles p
+  WHERE id::text LIKE '00000000-0000-0000-0000-00000000c1%';
+CREATE TEMP TABLE log_first AS SELECT *, ctid AS tid FROM public.school_legacy_map_log;
 
 \i /tmp/map_legacy_schools.sql
 
@@ -165,29 +191,43 @@ DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM after_first a JOIN public.jobseeker_profiles p USING (id)
-    WHERE a.school_id IS DISTINCT FROM p.school_id OR a.school_name IS DISTINCT FROM p.school_name
-       OR a.flag IS DISTINCT FROM p.profile_modified_since_verification OR a.updated_at IS DISTINCT FROM p.updated_at
+    WHERE a.tid <> p.ctid OR a.j IS DISTINCT FROM to_jsonb(p)
   ) THEN
     RAISE EXCEPTION 're-running the mapping changed a profile';
   END IF;
   IF (SELECT count(*) FROM public.school_legacy_map_log) <> (SELECT count(*) FROM log_first)
      OR EXISTS (SELECT 1 FROM public.school_legacy_map_log l JOIN log_first f USING (profile_id)
-                WHERE l.old_school_name IS DISTINCT FROM f.old_school_name OR l.mapped_at IS DISTINCT FROM f.mapped_at) THEN
+                WHERE l.ctid <> f.tid OR to_jsonb(l) IS DISTINCT FROM (to_jsonb(f) - 'tid')) THEN
     RAISE EXCEPTION 're-running the mapping changed the log';
   END IF;
 END $$;
 
--- 4. Reversible from the log: restoring c102 gives back the original text
+-- 4. The documented revert is guarded. c101's owner has since chosen another school: it must
+--    NOT be reset; c102 still points at the migration's school and is restored from the log.
+UPDATE public.jobseeker_profiles SET school_name = 'Tañon College'
+ WHERE id = '00000000-0000-0000-0000-00000000c101';
+UPDATE public.jobseeker_profiles
+   SET school_id = (SELECT id FROM public.schools WHERE name = 'Tañon College' AND status = 'approved')
+ WHERE id = '00000000-0000-0000-0000-00000000c101';
+
+SELECT set_config('peso.school_system_update', '1', false);
+UPDATE public.jobseeker_profiles
+   SET school_id = NULL, school_name = l.old_school_name
+  FROM public.school_legacy_map_log l
+ WHERE l.profile_id = jobseeker_profiles.id
+   AND jobseeker_profiles.school_id = l.new_school_id;
+SELECT set_config('peso.school_system_update', '', false);
+
 DO $$
-DECLARE v text;
+DECLARE v text; sid uuid;
 BEGIN
-  PERFORM set_config('peso.school_system_update', '1', true);
-  UPDATE public.jobseeker_profiles jp SET school_id = NULL, school_name = l.old_school_name
-    FROM public.school_legacy_map_log l WHERE l.profile_id = jp.id AND jp.id = '00000000-0000-0000-0000-00000000c102';
-  PERFORM set_config('peso.school_system_update', '', true);
-  SELECT school_name INTO v FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c102';
-  IF v <> '  Central Philippine State University - San Carlos Campus ' THEN
-    RAISE EXCEPTION 'revert did not restore the original text: [%]', v;
+  SELECT school_name, school_id INTO v, sid FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c102';
+  IF v <> '  Central Philippine State University - San Carlos Campus ' OR sid IS NOT NULL THEN
+    RAISE EXCEPTION 'revert did not restore c102: [%] %', v, sid;
+  END IF;
+  SELECT school_name, school_id INTO v, sid FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c101';
+  IF v <> 'Tañon College' OR sid IS NULL THEN
+    RAISE EXCEPTION 'revert reset a profile whose owner chose another school: [%] %', v, sid;
   END IF;
 END $$;
 

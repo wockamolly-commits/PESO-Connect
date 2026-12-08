@@ -17,7 +17,7 @@ describe('legacy_school_map.json', () => {
     expect(new Set(map.map((e) => e.typed)).size).toBe(map.length)
     for (const e of map) {
       const keys = Object.keys(e).sort()
-      expect(keys).toEqual(e.action === 'link' ? ['action', 'city', 'name', 'province', 'typed'] : ['action', 'reason', 'typed'])
+      expect(keys).toEqual(e.action === 'link' ? ['action', 'city', 'name', ...(e.note ? ['note'] : []), 'province', 'typed'] : ['action', 'reason', 'typed'])
     }
   })
 
@@ -37,6 +37,19 @@ describe('legacy_school_map.json', () => {
   it('names the campus before linking a multi-campus institution', () => {
     expect(map.find((e) => e.typed === 'Central Philippines State University').action).toBe('unverified')
     expect(map.find((e) => e.typed === 'Central Philippine State University').action).toBe('unverified')
+    const upv = map.find((e) => e.typed === 'University of the Philippines Visayas')
+    expect(upv.action).toBe('unverified')
+    expect(upv.reason).toMatch(/Miagao/)
+    expect(upv.reason).toMatch(/Tacloban/)
+    for (const t of ['Caraga State University', 'Carlos Hilado Memorial State University', 'West Visayas State University']) {
+      expect(map.find((e) => e.typed === t).action).toBe('unverified')
+    }
+  })
+
+  it('keeps Diliman as a link with its reason recorded', () => {
+    const d = map.find((e) => e.typed === 'University of the Philippines Diliman')
+    expect(d).toMatchObject({ action: 'link', city: 'Quezon City' })
+    expect(d.note).toMatch(/itself the campus/)
     expect(map.find((e) => e.typed === 'Central Philippine State University - San Carlos Campus')).toMatchObject({
       action: 'link',
       name: 'Central Philippines State University - San Carlos Campus',
@@ -67,6 +80,11 @@ describe('validateLegacyMap', () => {
   it('rejects an unverified entry that carries a target', () => {
     expect(() => validateLegacyMap([{ ...unver, name: 'X' }], seed)).toThrow(/target/)
   })
+  it('rejects values containing a dollar-quote delimiter', () => {
+    expect(() => validateLegacyMap([{ ...unver, reason: 'x $legacy_map$ y' }], seed)).toThrow(/dollar-quote/)
+    expect(() => validateLegacyMap([{ ...unver, typed: 'a $$ b' }], seed)).toThrow(/dollar-quote/)
+    expect(() => validateLegacyMap([{ ...link, note: 'n $legacy_map$' }], seed)).toThrow(/dollar-quote/)
+  })
   it('rejects an untrimmed or empty typed value', () => {
     expect(() => validateLegacyMap([{ ...unver, typed: ' x' }], seed)).toThrow(/trimmed/)
     expect(() => validateLegacyMap([{ ...unver, typed: '' }], seed)).toThrow(/typed/)
@@ -78,17 +96,27 @@ describe('buildMappingSql', () => {
     const a = buildMappingSql(map)
     expect(buildMappingSql(map).sql).toBe(a.sql)
     expect(a.count).toBe(map.filter((e) => e.action === 'link').length)
-    expect(a.sql.match(/^DO \$\$/gm)).toHaveLength(a.count)
+    expect(a.sql.match(/^DO \$legacy_map\$$/gm)).toHaveLength(a.count)
+    expect(a.sql.match(/^END \$legacy_map\$;$/gm)).toHaveLength(a.count)
+    expect(a.sql).not.toMatch(/BEGIN;|COMMIT;/)
     for (const e of map.filter((x) => x.action === 'unverified')) expect(a.sql).not.toContain(`trim(jp.school_name) = '${e.typed.replace(/'/g, "''")}'`)
   })
   it('writes the log before the update, under the bypass flag, and resets it', () => {
     const { sql: full } = buildMappingSql([link])
-    const sql = full.slice(full.indexOf('DO $'))
+    const sql = full.slice(full.indexOf('DO $legacy_map$'))
     expect(sql.indexOf('INSERT INTO public.school_legacy_map_log')).toBeLessThan(sql.indexOf('UPDATE public.jobseeker_profiles'))
     expect(sql).toContain("set_config('peso.school_system_update', '1', true)")
     expect(sql).toContain("set_config('peso.school_system_update', '', true)")
-    expect(sql).toContain('jp.school_id IS NULL')
+    expect(sql).toContain('FOR UPDATE')
+    expect(sql.split("school_id IS NULL AND trim(jp.school_name) = 'Tañon College'")).toHaveLength(3)
+    expect(sql).toContain('old_updated_at')
     expect(sql).toContain("s.status = 'approved'")
+  })
+  it('documents a guarded revert that sets the bypass flag', () => {
+    const { sql } = buildMappingSql([link])
+    expect(sql).toContain('AND jobseeker_profiles.school_id = l.new_school_id')
+    expect(sql).toContain("SELECT set_config('peso.school_system_update', '1', false)")
+    expect(sql).toContain('restores school_name from the log')
   })
   it('escapes quotes in typed values and names', () => {
     const { sql } = buildMappingSql([{ typed: "O'Brien Hall", action: 'link', name: "O'Brien Hall", province: 'P', city: 'C' }])

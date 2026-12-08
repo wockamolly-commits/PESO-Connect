@@ -143,14 +143,13 @@
     "action": "link",
     "name": "University of the Philippines-Diliman",
     "province": "Metro Manila",
-    "city": "Quezon City"
+    "city": "Quezon City",
+    "note": "Kept as a link on purpose: Diliman is itself the campus; the Pampanga and Olongapo City extension rows carry their own names."
   },
   {
     "typed": "University of the Philippines Visayas",
-    "action": "link",
-    "name": "University of The Philippines-Visayas",
-    "province": "Iloilo",
-    "city": "Miagao"
+    "action": "unverified",
+    "reason": "No campus named; the directory holds two rows for this institution: University of The Philippines-Visayas (Miagao, Iloilo) and University of the Philippines in the Visayas Tacloban College (Tacloban City, Leyte)."
   },
   {
     "typed": "West Visayas State University",

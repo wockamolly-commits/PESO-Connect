@@ -3,25 +3,42 @@
 -- DO NOT EDIT BY HAND: edit the JSON and re-run the script.
 --
 -- Links existing jobseeker profiles to directory schools where the typed
--- school_name matches a directory school with certainty (9 entries).
+-- school_name matches a directory school with certainty (8 entries).
 -- Everything else is left untouched for an admin to review.
 --
 -- Per entry, only profiles with school_id IS NULL and trim(school_name) equal to
--- the typed text (case-sensitive) are touched. The log row (original stored text)
--- is written first, then school_id and school_name (the official name) are set in
--- one UPDATE with the transaction-local bypass peso.school_system_update, so
--- profile_modified_since_verification is not changed. If the target school is
--- missing or not approved the entry does nothing. Idempotent: school_id is set
--- after the first run and the log is unique per profile.
+-- the typed text (case-sensitive) are touched. Candidates are locked (FOR UPDATE),
+-- the log row (original school_name and updated_at) is written first, then
+-- school_id and school_name (the official name) are set in one UPDATE that
+-- re-asserts the match. The transaction-local bypass peso.school_system_update
+-- keeps profile_modified_since_verification unchanged. If the target school is
+-- missing or not approved the entry does nothing.
 --
--- Revert one profile:  UPDATE public.jobseeker_profiles SET school_id = NULL,
---   school_name = l.old_school_name FROM public.school_legacy_map_log l
---   WHERE l.profile_id = jobseeker_profiles.id  (with the bypass flag set).
+-- Side effect: jobseeker_profiles_reverification_guard sets updated_at = now() on
+-- every UPDATE, so a linked profile's updated_at moves forward. The previous value
+-- is kept in school_legacy_map_log.old_updated_at.
+--
+-- Each DO block is independent and idempotent (school_id is set after the first
+-- run; the log is unique per profile), so the file is safe to run again whether or
+-- not the migration runner wraps it in one transaction. No BEGIN/COMMIT here.
+--
+-- Revert (only profiles still pointing at the school this migration set):
+--   SELECT set_config('peso.school_system_update', '1', false);
+--   UPDATE public.jobseeker_profiles
+--      SET school_id = NULL, school_name = l.old_school_name
+--     FROM public.school_legacy_map_log l
+--    WHERE l.profile_id = jobseeker_profiles.id
+--      AND jobseeker_profiles.school_id = l.new_school_id;
+--   SELECT set_config('peso.school_system_update', '', false);
+-- This restores school_name from the log. updated_at cannot be restored by the
+-- UPDATE (the guard trigger overwrites it with now()); old_updated_at is kept for
+-- the record and can be re-applied with the guard trigger disabled.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS public.school_legacy_map_log (
   profile_id      uuid        NOT NULL,
   old_school_name text,
+  old_updated_at  timestamptz,
   new_school_id   uuid        NOT NULL REFERENCES public.schools(id),
   mapped_at       timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT school_legacy_map_log_profile_uniq UNIQUE (profile_id)
@@ -30,7 +47,7 @@ ALTER TABLE public.school_legacy_map_log ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.school_legacy_map_log FROM PUBLIC, anon, authenticated;
 
 -- University of Negros Occidental - Recoletos -> University of Negros Occidental-Recoletos (Bacolod City, Negros Occidental)
-DO $$
+DO $legacy_map$
 DECLARE
   v_school uuid;
   v_name   text;
@@ -46,23 +63,27 @@ BEGIN
   END IF;
 
   PERFORM set_config('peso.school_system_update', '1', true);
-  WITH hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, new_school_id)
-    SELECT jp.id, jp.school_name, v_school
+  WITH cand AS (
+    SELECT jp.id, jp.school_name, jp.updated_at
     FROM public.jobseeker_profiles jp
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'University of Negros Occidental - Recoletos'
+    FOR UPDATE
+  ), hit AS (
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
+    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
     ON CONFLICT (profile_id) DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
      SET school_id = v_school, school_name = v_name
     FROM hit
-   WHERE jp.id = hit.profile_id;
+   WHERE jp.id = hit.profile_id
+     AND jp.school_id IS NULL AND trim(jp.school_name) = 'University of Negros Occidental - Recoletos';
   PERFORM set_config('peso.school_system_update', '', true);
-END $$;
+END $legacy_map$;
 
 -- Binalatongan Community College -> Binalatongan Community College (San Carlos City, Pangasinan)
-DO $$
+DO $legacy_map$
 DECLARE
   v_school uuid;
   v_name   text;
@@ -78,23 +99,27 @@ BEGIN
   END IF;
 
   PERFORM set_config('peso.school_system_update', '1', true);
-  WITH hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, new_school_id)
-    SELECT jp.id, jp.school_name, v_school
+  WITH cand AS (
+    SELECT jp.id, jp.school_name, jp.updated_at
     FROM public.jobseeker_profiles jp
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'Binalatongan Community College'
+    FOR UPDATE
+  ), hit AS (
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
+    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
     ON CONFLICT (profile_id) DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
      SET school_id = v_school, school_name = v_name
     FROM hit
-   WHERE jp.id = hit.profile_id;
+   WHERE jp.id = hit.profile_id
+     AND jp.school_id IS NULL AND trim(jp.school_name) = 'Binalatongan Community College';
   PERFORM set_config('peso.school_system_update', '', true);
-END $$;
+END $legacy_map$;
 
 -- Central Philippine State University - San Carlos Campus -> Central Philippines State University - San Carlos Campus (San Carlos City, Negros Occidental)
-DO $$
+DO $legacy_map$
 DECLARE
   v_school uuid;
   v_name   text;
@@ -110,23 +135,27 @@ BEGIN
   END IF;
 
   PERFORM set_config('peso.school_system_update', '1', true);
-  WITH hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, new_school_id)
-    SELECT jp.id, jp.school_name, v_school
+  WITH cand AS (
+    SELECT jp.id, jp.school_name, jp.updated_at
     FROM public.jobseeker_profiles jp
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'Central Philippine State University - San Carlos Campus'
+    FOR UPDATE
+  ), hit AS (
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
+    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
     ON CONFLICT (profile_id) DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
      SET school_id = v_school, school_name = v_name
     FROM hit
-   WHERE jp.id = hit.profile_id;
+   WHERE jp.id = hit.profile_id
+     AND jp.school_id IS NULL AND trim(jp.school_name) = 'Central Philippine State University - San Carlos Campus';
   PERFORM set_config('peso.school_system_update', '', true);
-END $$;
+END $legacy_map$;
 
 -- Julio Ledesma National High School -> Julio Ledesma National High School (San Carlos City, Negros Occidental)
-DO $$
+DO $legacy_map$
 DECLARE
   v_school uuid;
   v_name   text;
@@ -142,23 +171,27 @@ BEGIN
   END IF;
 
   PERFORM set_config('peso.school_system_update', '1', true);
-  WITH hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, new_school_id)
-    SELECT jp.id, jp.school_name, v_school
+  WITH cand AS (
+    SELECT jp.id, jp.school_name, jp.updated_at
     FROM public.jobseeker_profiles jp
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'Julio Ledesma National High School'
+    FOR UPDATE
+  ), hit AS (
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
+    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
     ON CONFLICT (profile_id) DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
      SET school_id = v_school, school_name = v_name
     FROM hit
-   WHERE jp.id = hit.profile_id;
+   WHERE jp.id = hit.profile_id
+     AND jp.school_id IS NULL AND trim(jp.school_name) = 'Julio Ledesma National High School';
   PERFORM set_config('peso.school_system_update', '', true);
-END $$;
+END $legacy_map$;
 
 -- La Consolacion College - Bacolod -> La Consolacion College-Bacolod (Bacolod City, Negros Occidental)
-DO $$
+DO $legacy_map$
 DECLARE
   v_school uuid;
   v_name   text;
@@ -174,23 +207,27 @@ BEGIN
   END IF;
 
   PERFORM set_config('peso.school_system_update', '1', true);
-  WITH hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, new_school_id)
-    SELECT jp.id, jp.school_name, v_school
+  WITH cand AS (
+    SELECT jp.id, jp.school_name, jp.updated_at
     FROM public.jobseeker_profiles jp
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'La Consolacion College - Bacolod'
+    FOR UPDATE
+  ), hit AS (
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
+    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
     ON CONFLICT (profile_id) DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
      SET school_id = v_school, school_name = v_name
     FROM hit
-   WHERE jp.id = hit.profile_id;
+   WHERE jp.id = hit.profile_id
+     AND jp.school_id IS NULL AND trim(jp.school_name) = 'La Consolacion College - Bacolod';
   PERFORM set_config('peso.school_system_update', '', true);
-END $$;
+END $legacy_map$;
 
 -- St. Paul University Dumaguete -> St. Paul University Dumaguete (Dumaguete City, Negros Oriental)
-DO $$
+DO $legacy_map$
 DECLARE
   v_school uuid;
   v_name   text;
@@ -206,23 +243,27 @@ BEGIN
   END IF;
 
   PERFORM set_config('peso.school_system_update', '1', true);
-  WITH hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, new_school_id)
-    SELECT jp.id, jp.school_name, v_school
+  WITH cand AS (
+    SELECT jp.id, jp.school_name, jp.updated_at
     FROM public.jobseeker_profiles jp
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'St. Paul University Dumaguete'
+    FOR UPDATE
+  ), hit AS (
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
+    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
     ON CONFLICT (profile_id) DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
      SET school_id = v_school, school_name = v_name
     FROM hit
-   WHERE jp.id = hit.profile_id;
+   WHERE jp.id = hit.profile_id
+     AND jp.school_id IS NULL AND trim(jp.school_name) = 'St. Paul University Dumaguete';
   PERFORM set_config('peso.school_system_update', '', true);
-END $$;
+END $legacy_map$;
 
 -- Tañon College -> Tañon College (San Carlos City, Negros Occidental)
-DO $$
+DO $legacy_map$
 DECLARE
   v_school uuid;
   v_name   text;
@@ -238,23 +279,27 @@ BEGIN
   END IF;
 
   PERFORM set_config('peso.school_system_update', '1', true);
-  WITH hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, new_school_id)
-    SELECT jp.id, jp.school_name, v_school
+  WITH cand AS (
+    SELECT jp.id, jp.school_name, jp.updated_at
     FROM public.jobseeker_profiles jp
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'Tañon College'
+    FOR UPDATE
+  ), hit AS (
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
+    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
     ON CONFLICT (profile_id) DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
      SET school_id = v_school, school_name = v_name
     FROM hit
-   WHERE jp.id = hit.profile_id;
+   WHERE jp.id = hit.profile_id
+     AND jp.school_id IS NULL AND trim(jp.school_name) = 'Tañon College';
   PERFORM set_config('peso.school_system_update', '', true);
-END $$;
+END $legacy_map$;
 
 -- University of the Philippines Diliman -> University of the Philippines-Diliman (Quezon City, Metro Manila)
-DO $$
+DO $legacy_map$
 DECLARE
   v_school uuid;
   v_name   text;
@@ -270,49 +315,21 @@ BEGIN
   END IF;
 
   PERFORM set_config('peso.school_system_update', '1', true);
-  WITH hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, new_school_id)
-    SELECT jp.id, jp.school_name, v_school
+  WITH cand AS (
+    SELECT jp.id, jp.school_name, jp.updated_at
     FROM public.jobseeker_profiles jp
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'University of the Philippines Diliman'
+    FOR UPDATE
+  ), hit AS (
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
+    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
     ON CONFLICT (profile_id) DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
      SET school_id = v_school, school_name = v_name
     FROM hit
-   WHERE jp.id = hit.profile_id;
+   WHERE jp.id = hit.profile_id
+     AND jp.school_id IS NULL AND trim(jp.school_name) = 'University of the Philippines Diliman';
   PERFORM set_config('peso.school_system_update', '', true);
-END $$;
-
--- University of the Philippines Visayas -> University of The Philippines-Visayas (Miagao, Iloilo)
-DO $$
-DECLARE
-  v_school uuid;
-  v_name   text;
-BEGIN
-  SELECT s.id, s.name INTO v_school, v_name
-  FROM public.schools s
-  WHERE s.name_norm = public.school_name_norm('University of The Philippines-Visayas')
-    AND s.province = 'Iloilo'
-    AND s.city = 'Miagao'
-    AND s.status = 'approved';
-  IF v_school IS NULL THEN
-    RETURN;
-  END IF;
-
-  PERFORM set_config('peso.school_system_update', '1', true);
-  WITH hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, new_school_id)
-    SELECT jp.id, jp.school_name, v_school
-    FROM public.jobseeker_profiles jp
-    WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'University of the Philippines Visayas'
-    ON CONFLICT (profile_id) DO NOTHING
-    RETURNING profile_id
-  )
-  UPDATE public.jobseeker_profiles jp
-     SET school_id = v_school, school_name = v_name
-    FROM hit
-   WHERE jp.id = hit.profile_id;
-  PERFORM set_config('peso.school_system_update', '', true);
-END $$;
+END $legacy_map$;

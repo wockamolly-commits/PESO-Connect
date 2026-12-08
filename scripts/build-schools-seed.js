@@ -71,7 +71,9 @@ ON CONFLICT (name_norm, province, city) WHERE status <> 'rejected' DO NOTHING;
 
 const overrides = JSON.parse(readFileSync(resolve(root, 'supabase/seed/school_name_overrides.json'), 'utf8'))
 
+// Build everything in memory and validate it first; files are written only if all of it is valid.
 const allRows = []
+const outputs = []
 for (const t of targets) {
   const input = JSON.parse(readFileSync(resolve(root, t.json), 'utf8'))
   const { rows: transformed, stats, dropped } = transformRows(input, overrides)
@@ -79,17 +81,21 @@ for (const t of targets) {
   if (mangled.length) throw new Error(`Mangled acronyms in ${t.json}: ${mangled.join('; ')}`)
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
   const rows = transformed.sort((a, b) => cmp(a.province, b.province) || cmp(a.city, b.city) || cmp(a.name, b.name))
-  writeFileSync(resolve(root, t.json), `${JSON.stringify(rows, null, 2)}\n`, 'utf8')
   console.log(`${t.json}: ${input.length} -> ${rows.length} rows`, JSON.stringify(stats))
   for (const d of dropped) console.log(`  dropped (${d.why}): ${d.name} [${d.city}, ${d.province}]`)
   const { sql, count } = buildSql(rows, t.json, t.label)
-  writeFileSync(resolve(root, t.sql), sql, 'utf8')
+  outputs.push({ path: t.json, text: `${JSON.stringify(rows, null, 2)}
+` })
+  outputs.push({ path: t.sql, text: sql })
   console.log(`${t.sql}: ${count} rows`)
   allRows.push(...rows)
 }
 
+const MAPPING_SQL = 'supabase/migrations/202612090008_map_legacy_schools.sql'
 const legacyMap = JSON.parse(readFileSync(resolve(root, 'supabase/seed/legacy_school_map.json'), 'utf8'))
 validateLegacyMap(legacyMap, allRows)
 const mapping = buildMappingSql(legacyMap)
-writeFileSync(resolve(root, 'supabase/migrations/202612090008_map_legacy_schools.sql'), mapping.sql, 'utf8')
-console.log(`supabase/migrations/202612090008_map_legacy_schools.sql: ${mapping.count} links, ${legacyMap.length - mapping.count} left unverified`)
+outputs.push({ path: MAPPING_SQL, text: mapping.sql })
+
+for (const o of outputs) writeFileSync(resolve(root, o.path), o.text, 'utf8')
+console.log(`${MAPPING_SQL}: ${mapping.count} links, ${legacyMap.length - mapping.count} left unverified`)
