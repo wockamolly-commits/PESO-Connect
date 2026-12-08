@@ -146,14 +146,19 @@ BEGIN
     RAISE EXCEPTION 'not_authenticated' USING errcode = '28000';
   END IF;
 
-  IF char_length(v_name) < 3 THEN
-    RAISE EXCEPTION 'school_name_too_short' USING errcode = '22023';
+  IF char_length(v_name) > 200 THEN
+    RAISE EXCEPTION 'school_name_too_long' USING errcode = '22023';
   END IF;
   IF v_province = '' OR v_city = '' THEN
     RAISE EXCEPTION 'school_location_required' USING errcode = '22023';
   END IF;
 
+  -- Length is checked on the normalised name so punctuation-only names
+  -- ("...", "---") cannot collapse into one shared empty-name row.
   v_norm := public.school_name_norm(v_name);
+  IF char_length(v_norm) < 3 THEN
+    RAISE EXCEPTION 'school_name_too_short' USING errcode = '22023';
+  END IF;
 
   SELECT * INTO v_row
   FROM public.schools s
@@ -163,6 +168,10 @@ BEGIN
     RETURN QUERY SELECT v_row.id, v_row.name, v_row.status;
     RETURN;
   END IF;
+
+  -- Serialise this user's submissions so parallel calls cannot all pass the
+  -- count below before any of them inserts.
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_uid::text, 0));
 
   IF (SELECT count(*) FROM public.schools s
       WHERE s.submitted_by = v_uid

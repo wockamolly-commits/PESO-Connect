@@ -126,6 +126,46 @@ BEGIN
   END;
 END $$;
 
+-- 5b. Punctuation-only names normalise to '' and are rejected
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.submit_school('---', 'Negros Occidental', 'San Carlos City');
+    RAISE EXCEPTION 'punctuation-only name should have been rejected';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'school_name_too_short' THEN
+      RAISE EXCEPTION 'expected school_name_too_short, got %', SQLERRM;
+    END IF;
+  END;
+END $$;
+
+-- 5c. Names over 200 characters are rejected cleanly
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.submit_school(repeat('a', 201), 'Negros Occidental', 'San Carlos City');
+    RAISE EXCEPTION '201-character name should have been rejected';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'school_name_too_long' OR SQLSTATE <> '22023' THEN
+      RAISE EXCEPTION 'expected school_name_too_long/22023, got % / %', SQLSTATE, SQLERRM;
+    END IF;
+  END;
+END $$;
+
+-- 5d. A name of exactly 3 normalised characters is accepted (separate user so
+--     the limit test below still starts from zero for user 3333...)
+SET LOCAL request.jwt.claims = '{"sub":"55555555-5555-5555-5555-555555555555","role":"authenticated"}';
+DO $$
+BEGIN
+  IF public.school_name_norm('a-b') <> 'a b' THEN
+    RAISE EXCEPTION 'test premise wrong: a-b should normalise to 3 characters';
+  END IF;
+  IF (SELECT status FROM public.submit_school('a-b', 'Negros Occidental', 'Bacolod City')) <> 'pending' THEN
+    RAISE EXCEPTION '3-character normalised name should be accepted';
+  END IF;
+END $$;
+SET LOCAL request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+
 -- 6. Limit: 5 created schools in 24h; the 6th raises. Duplicates do not count.
 DO $$
 DECLARE
