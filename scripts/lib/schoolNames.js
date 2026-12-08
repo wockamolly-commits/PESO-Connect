@@ -48,8 +48,30 @@ const KEEP_UPPER = new Set([
 ])
 // Consonant-only words that are titles, not initialisms.
 const TITLE_WORDS = new Set(['MRS', 'SGT', 'CPL', 'CPT', 'BRGY', 'STS', 'MSGR', 'ENGR', 'ATTY', 'HON'])
-// Acronyms an official source spells out next to the long form (none needed so far).
-const ACRONYM_ALLOW = new Set([])
+// All-caps names that ARE the school's listed name, so they are not treated as opaque
+// initialisms. Each token is the name exactly as the official DepEd NIR directory lists it,
+// followed by a school-type phrase (or, for FSC, a religious-order suffix after a person's
+// name: "Fr. Gratian Murray, FSC Integrated School"). The value is the page it appears on.
+// CAC (La Carlota City) is deliberately NOT here: it stays dropped.
+export const ACRONYM_SOURCES = {
+  ABKASA: 'https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1', // ABKASA Elementary School, ABKASA National High School (Bacolod City)
+  ISLA: 'https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1', // ISLA Elementary School (Bacolod City)
+  FSC: 'https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1', // Fr. Gratian Murray, FSC Integrated School (Bacolod City)
+  NARRA: 'https://www.depednir.net/sdo_schools.php?division=16&show=all&page=1', // NARRA National High School (Bayawan City)
+  SAARBA: 'https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1', // SAARBA Elementary School (Manapla)
+  SONEDCO: 'https://www.depednir.net/sdo_schools.php?division=7&show=all&page=1', // SONEDCO Elementary School (Kabankalan City)
+  SESCO: 'https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1', // Raymundo Tupas SESCO Extn. (Sagay City)
+  TASOF: 'https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1', // Inocencio V. Ferrer SOF (TASOF) (Talisay City)
+  NAISHI: 'https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1', // Negros Occ. NAISHI (Hinigaran)
+}
+const ACRONYM_ALLOW = new Set(Object.keys(ACRONYM_SOURCES))
+
+// Provinces that really have a municipality of the same name (psgc.json lists each) and
+// where the CHED row names that municipality (CHED lists other campuses of the same
+// university under different municipalities, e.g. Naval). "Bulacan" is NOT here: the
+// town is Bulakan, and the source's "Bulacan" is the province name repeated, i.e. a
+// province-only placement.
+export const SAME_NAME_MUNICIPALITIES = new Set(['Biliran|Biliran', 'Romblon|Romblon', 'Siquijor|Siquijor'])
 const SMALL_WORDS = new Set(['of', 'and', 'de', 'del', 'the', 'for', 'in', 'sa', 'ng', 'at', 'la', 'y'])
 const BEFORE = '(?<![\\p{L}\\p{N}])'
 const AFTER = '(?![\\p{L}\\p{N}])'
@@ -135,6 +157,7 @@ export function expandAbbreviations(name) {
   }
   n = n.replace(L(`${BEFORE}E/S${AFTER}`), 'Elementary School')
   n = n.replace(L(`${BEFORE}Elem\\.?\\s*(?=School)`), 'Elementary ')
+  n = n.replace(L(`${BEFORE}Elem\\.?${AFTER}`), 'Elementary')
   n = n.replace(L(`${BEFORE}Extn\\.?${AFTER}`), 'Extension')
   n = n.replace(L(`${BEFORE}Ext\\.?${AFTER}`), 'Extension')
   n = n.replace(/\bEXT\.(?=\W|$)/g, 'Extension')
@@ -267,7 +290,11 @@ export function transformRows(rows, overrides = []) {
   const ov = new Map(overrides.map((o) => [`${o.province}|${o.city}|${o.from}`, o]))
   const out = new Map()
   for (const r of rows) {
-    if (normKey(r.city) === normKey(r.province)) { drop(r, 'city equals province', 'cityEqualsProvince'); continue }
+    // a city equal to the province is a province-only fallback unless that municipality really exists
+    if (normKey(r.city) === normKey(r.province) && !SAME_NAME_MUNICIPALITIES.has(`${r.province}|${r.city}`)) {
+      drop(r, 'city equals province (province-only fallback)', 'cityEqualsProvince')
+      continue
+    }
     const tidy = tidySpacing(r.name)
     const key = `${r.province}|${r.city}|`
     let row = { ...r }

@@ -7,6 +7,20 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
+    "name": "ABKASA Elementary School",
+    "province": "Negros Occidental",
+    "city": "Bacolod City",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
+  },
+  {
+    "name": "ABKASA National High School",
+    "province": "Negros Occidental",
+    "city": "Bacolod City",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
+  },
+  {
     "name": "AMA Computer College-Bacolod",
     "province": "Negros Occidental",
     "city": "Bacolod City",
@@ -350,6 +364,13 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
   },
   {
+    "name": "Fr. Gratian Murray, FSC Integrated School",
+    "province": "Negros Occidental",
+    "city": "Bacolod City",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
+  },
+  {
     "name": "Francisco R. Flores Elementary School",
     "province": "Negros Occidental",
     "city": "Bacolod City",
@@ -421,6 +442,13 @@
   },
   {
     "name": "Handumanan National High School",
+    "province": "Negros Occidental",
+    "city": "Bacolod City",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
+  },
+  {
+    "name": "ISLA Elementary School",
     "province": "Negros Occidental",
     "city": "Bacolod City",
     "level": "basic",
@@ -4151,6 +4179,13 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
   },
   {
+    "name": "Negros Occ. NAISHI",
+    "province": "Negros Occidental",
+    "city": "Hinigaran",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
+  },
+  {
     "name": "Pahilanga Elementary School",
     "province": "Negros Occidental",
     "city": "Hinigaran",
@@ -5474,6 +5509,13 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Kabankalan"
   },
   {
+    "name": "SONEDCO Elementary School",
+    "province": "Negros Occidental",
+    "city": "Kabankalan City",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=7&show=all&page=1"
+  },
+  {
     "name": "Sagumayon Elementary School",
     "province": "Negros Occidental",
     "city": "Kabankalan City",
@@ -6168,6 +6210,13 @@
   },
   {
     "name": "Punta Salong Elementary School",
+    "province": "Negros Occidental",
+    "city": "Manapla",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
+  },
+  {
+    "name": "SAARBA Elementary School",
     "province": "Negros Occidental",
     "city": "Manapla",
     "level": "basic",
@@ -7210,6 +7259,13 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
+    "name": "Raymundo Tupas SESCO Extension",
+    "province": "Negros Occidental",
+    "city": "Sagay City",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
+  },
+  {
     "name": "Raynor Mesa Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
@@ -7280,7 +7336,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Sherman Hill Integrated (Elem & Junior High School)",
+    "name": "Sherman Hill Integrated (Elementary & Junior High School)",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -8793,6 +8849,13 @@
   },
   {
     "name": "Efigenio Enrica Lizares MS",
+    "province": "Negros Occidental",
+    "city": "Talisay City",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
+  },
+  {
+    "name": "Inocencio V. Ferrer SOF (TASOF)",
     "province": "Negros Occidental",
     "city": "Talisay City",
     "level": "basic",
@@ -10858,6 +10921,13 @@
   },
   {
     "name": "Monsale Elementary School",
+    "province": "Negros Oriental",
+    "city": "Bayawan City",
+    "level": "basic",
+    "source_url": "https://www.depednir.net/sdo_schools.php?division=16&show=all&page=1"
+  },
+  {
+    "name": "NARRA National High School",
     "province": "Negros Oriental",
     "city": "Bayawan City",
     "level": "basic",

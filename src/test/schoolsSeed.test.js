@@ -4,7 +4,9 @@ import negros from '../../supabase/seed/schools_negros.json'
 import tertiary from '../../supabase/seed/schools_tertiary_ph.json'
 import { normalizeSchoolName } from '../utils/schoolName'
 import {
+  ACRONYM_SOURCES,
   LEFTOVER_ABBREVIATIONS,
+  SAME_NAME_MUNICIPALITIES,
   expandAbbreviations,
   findMangledAcronyms,
   fixCasing,
@@ -77,7 +79,8 @@ describe.each(suites)('%s', (_file, rows) => {
   })
 
   it('has no row whose city equals its province', () => {
-    expect(rows.filter((r) => normalizeSchoolName(r.city) === normalizeSchoolName(r.province)).map((r) => r.name)).toEqual([])
+    const same = rows.filter((r) => normalizeSchoolName(r.city) === normalizeSchoolName(r.province))
+    expect(same.filter((r) => !SAME_NAME_MUNICIPALITIES.has(`${r.province}|${r.city}`)).map((r) => r.name)).toEqual([])
   })
 
   it('has no malformed names', () => {
@@ -119,12 +122,15 @@ describe('schools_negros.json specifics', () => {
 
   it('has no unexpanded E/S, Elem or Extn, and a pinned set of leftover all-caps tokens', () => {
     const basic = negros.filter((r) => r.level === 'basic')
-    expect(basic.filter((r) => /E\/S|\bElem\.|\bElem\s*School|Extn/.test(r.name)).map((r) => r.name)).toEqual([])
+    expect(basic.filter((r) => /E\/S|\bElem\b|Extn/.test(r.name)).map((r) => r.name)).toEqual([])
     const tokens = new Set()
     for (const r of basic) for (const t of r.name.match(/[A-Z]{2,}/g) || []) tokens.add(t)
     // unlisted abbreviations kept as the source lists them (MES, CES, MS, MHS, FS, FIS, M/S), roman numerals,
     // SPED, and two-letter name parts; nothing else may slip in.
-    expect([...tokens].sort()).toEqual(['CES', 'FIS', 'FS', 'GK', 'II', 'III', 'JM', 'MES', 'MHS', 'MS', 'RT', 'SPED', 'SR'])
+    expect([...tokens].sort()).toEqual([
+      'ABKASA', 'CES', 'FIS', 'FS', 'FSC', 'GK', 'II', 'III', 'ISLA', 'JM', 'MES', 'MHS', 'MS',
+      'NAISHI', 'NARRA', 'RT', 'SAARBA', 'SESCO', 'SOF', 'SONEDCO', 'SPED', 'SR', 'TASOF',
+    ])
     expect(LEFTOVER_ABBREVIATIONS).toEqual(['CES', 'FIS', 'FS', 'M/S', 'MES', 'MHS', 'MS'])
   })
 
@@ -163,6 +169,10 @@ describe('school name rules (scripts/lib/schoolNames.js)', () => {
     expect(expandAbbreviations('Paghumayan Elem. School')).toBe('Paghumayan Elementary School')
     expect(expandAbbreviations('Bulanon Elem.School')).toBe('Bulanon Elementary School')
     expect(expandAbbreviations('Raymundo Tupas Extn.')).toBe('Raymundo Tupas Extension')
+    expect(expandAbbreviations('Sherman Hill Integrated (Elem & Junior High School)')).toBe(
+      'Sherman Hill Integrated (Elementary & Junior High School)'
+    )
+    expect(expandAbbreviations('Elementary School')).toBe('Elementary School')
   })
 
   it('rule 1 leaves unlisted abbreviations and words that merely contain them alone', () => {
@@ -280,6 +290,47 @@ describe('school name rules (scripts/lib/schoolNames.js)', () => {
     ])
     expect(out.stats.cityEqualsProvince).toBe(1)
     expect(out.stats.techvocPrefixDropped).toBe(1)
+  })
+
+  it('the acronym allow-list keeps exactly the listed all-caps names, each tied to its DepEd page, and CAC stays dropped', () => {
+    expect(Object.keys(ACRONYM_SOURCES).sort()).toEqual(['ABKASA', 'FSC', 'ISLA', 'NAISHI', 'NARRA', 'SAARBA', 'SESCO', 'SONEDCO', 'TASOF'])
+    for (const url of Object.values(ACRONYM_SOURCES)) expect(url).toMatch(/^https:\/\/www\.depednir\.net\/sdo_schools\.php\?division=\d+&/)
+    const row = (name) => ({ name, province: 'P', city: 'C', level: 'basic', source_url: 'https://a' })
+    const kept = [
+      'ABKASA Elementary School', 'ISLA Elementary School', 'NARRA National High School', 'SAARBA Elementary School',
+      'SONEDCO Elementary School', 'Raymundo Tupas SESCO Extn.', 'Negros Occ. NAISHI', 'Fr. Gratian Murray, FSC Integrated School',
+    ]
+    expect(transformRows(kept.map(row)).rows.map((r) => r.name)).toEqual([
+      'ABKASA Elementary School', 'ISLA Elementary School', 'NARRA National High School', 'SAARBA Elementary School',
+      'SONEDCO Elementary School', 'Raymundo Tupas SESCO Extension', 'Negros Occ. NAISHI', 'Fr. Gratian Murray, FSC Integrated School',
+    ])
+    expect(transformRows([row('CAC Malipayon Elementary School'), row('LCC SPED Integrated School')]).rows).toEqual([])
+  })
+
+  it('every kept allow-listed name carries the DepEd page it was listed on', () => {
+    for (const r of negros) {
+      for (const [token, url] of Object.entries(ACRONYM_SOURCES)) {
+        if (new RegExp(`(?<![A-Za-z])${token}(?![A-Za-z])`).test(r.name)) expect(r.source_url).toBe(url)
+      }
+    }
+  })
+
+  it('city equal to province: kept only for Biliran, Romblon and Siquijor, dropped as a province-only fallback otherwise', () => {
+    const base = { level: 'tertiary', source_url: 'https://a' }
+    const out = transformRows([
+      { ...base, name: 'Biliran Province State University-Biliran Campus', province: 'Biliran', city: 'Biliran' },
+      { ...base, name: 'Romblon State University-Romblon Campus', province: 'Romblon', city: 'Romblon' },
+      { ...base, name: 'BIT International College - Siquijor', province: 'Siquijor', city: 'Siquijor' },
+      { ...base, name: 'Bulacan State University-Meneses', province: 'Bulacan', city: 'Bulacan' },
+    ])
+    expect(out.rows.map((r) => r.province)).toEqual(['Biliran', 'Romblon', 'Siquijor'])
+    expect(out.dropped.map((d) => d.name)).toEqual(['Bulacan State University-Meneses'])
+    expect([...SAME_NAME_MUNICIPALITIES].sort()).toEqual(['Biliran|Biliran', 'Romblon|Romblon', 'Siquijor|Siquijor'])
+    const real = [...SAME_NAME_MUNICIPALITIES].every((k) => {
+      const [prov, mun] = k.split('|')
+      return psgc.provinces.some((p) => p.name === prov && p.municipalities.some((m) => m.name === mun))
+    })
+    expect(real).toBe(true)
   })
 
   it('rule 5 trims, collapses whitespace and title-cases ALL CAPS / all lower case', () => {

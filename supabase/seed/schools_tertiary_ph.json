@@ -1701,6 +1701,13 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
+    "name": "Biliran Province State University-Biliran Campus",
+    "province": "Biliran",
+    "city": "Biliran",
+    "level": "tertiary",
+    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
+  },
+  {
     "name": "Biliran Province State University-Main",
     "province": "Biliran",
     "city": "Naval",
@@ -13531,6 +13538,13 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
+    "name": "Romblon State University-Romblon Campus",
+    "province": "Romblon",
+    "city": "Romblon",
+    "level": "tertiary",
+    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
+  },
+  {
     "name": "Romblon State University-San Agustin Campus",
     "province": "Romblon",
     "city": "San Agustin",
@@ -13702,6 +13716,20 @@
     "name": "Siquijor State College",
     "province": "Siquijor",
     "city": "Larena",
+    "level": "tertiary",
+    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
+  },
+  {
+    "name": "BIT International College - Siquijor",
+    "province": "Siquijor",
+    "city": "Siquijor",
+    "level": "tertiary",
+    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
+  },
+  {
+    "name": "Quezon Memorial Institute of Siquijor",
+    "province": "Siquijor",
+    "city": "Siquijor",
     "level": "tertiary",
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
