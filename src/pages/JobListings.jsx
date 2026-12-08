@@ -421,7 +421,16 @@ const JobListings = () => {
                 ) : displayedJobs.length === 0 ? (
                     <div className="card text-center py-12">
                         <Briefcase className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                        <p className="text-gray-600">No jobs found matching your criteria</p>
+                        {searchTerm || categoryFilter || typeFilter || locationFilter || salaryMin || salaryMax ? (
+                            <p className="text-gray-600">No jobs found matching your criteria</p>
+                        ) : (
+                            <>
+                                <p className="text-gray-700 font-medium">No jobs are open for applications right now</p>
+                                <p className="text-sm text-gray-500 mt-1">
+                                    Postings are hidden once their application deadline passes. Please check back soon.
+                                </p>
+                            </>
+                        )}
                     </div>
                 ) : (
                     <div className="grid gap-4" role="list" aria-label="Job listings">
