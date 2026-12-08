@@ -15,7 +15,10 @@ export const buildAdminDirectoryParams = ({
     limit = ADMIN_DIRECTORY_PAGE_SIZE,
     offset = 0,
 } = {}) => ({
-    p_role: normalizeFilterValue(role),
+    // Send the literal 'all' rather than null for "no role filter". Older
+    // deployments of admin_search_users treat a null role as the empty string,
+    // which matches no rows; 'all' means "no filter" in every version.
+    p_role: normalizeFilterValue(role) ?? 'all',
     p_verification_status: normalizeFilterValue(verificationStatus),
     p_search: searchQuery?.trim() || null,
     p_sort_order: sortOrder === 'asc' ? 'asc' : 'desc',

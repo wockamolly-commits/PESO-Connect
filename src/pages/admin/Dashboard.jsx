@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { supabase } from '../../config/supabase'
@@ -218,6 +218,14 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
         jobseekers: false,
         users: false,
     })
+    const [sectionErrors, setSectionErrors] = useState({
+        employers: null,
+        jobseekers: null,
+        users: null,
+    })
+    // Latest request number per section, so a slow response to an earlier
+    // search/filter cannot overwrite the results of a newer one.
+    const sectionRequestSeq = useRef({ employers: 0, jobseekers: 0, users: 0 })
 
     const isSuper = adminAccess?.admin_level === 'admin'
     const canViewEmployers = hasAdminPermission(adminAccess, 'view_employers')
@@ -264,6 +272,9 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const loadSectionData = useCallback(async (section, { append = false, offset = 0 } = {}) => {
         const setLoadingState = append ? setSectionLoadingMore : setSectionLoading
 
+        const requestSeq = ++sectionRequestSeq.current[section]
+        const isStale = () => sectionRequestSeq.current[section] !== requestSeq
+
         setLoadingState(prev => ({ ...prev, [section]: true }))
 
         try {
@@ -276,6 +287,9 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                 offset: append ? offset : 0,
             })
 
+            if (isStale()) return
+
+            setSectionErrors(prev => ({ ...prev, [section]: null }))
             setSectionRows(prev => ({
                 ...prev,
                 [section]: append ? [...prev[section], ...rows] : rows,
@@ -284,6 +298,13 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
             setSectionHasMore(prev => ({ ...prev, [section]: hasMore }))
         } catch (error) {
             console.error(`Error fetching ${section}:`, error)
+            if (isStale()) return
+            setSectionErrors(prev => ({ ...prev, [section]: error?.message || 'Request failed' }))
+            if (!append) {
+                setSectionRows(prev => ({ ...prev, [section]: [] }))
+                setSectionTotals(prev => ({ ...prev, [section]: 0 }))
+                setSectionHasMore(prev => ({ ...prev, [section]: false }))
+            }
         } finally {
             setLoadingState(prev => ({ ...prev, [section]: false }))
         }
@@ -934,6 +955,9 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                                 isFetching={sectionLoading.users}
                                 isLoadingMore={sectionLoadingMore.users}
                                 onLoadMore={() => loadSectionData('users', { append: true, offset: sectionRows.users.length })}
+                                loadError={sectionErrors.users}
+                                onRetry={() => loadSectionData('users')}
+                                canFilterAdmins={isSuper}
                                 searchQuery={searchQuery}
                                 setSearchQuery={setSearchQuery}
                                 showFilters={showFilters}

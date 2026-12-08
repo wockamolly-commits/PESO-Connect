@@ -206,7 +206,7 @@ as '
     select s.*
     from scoped s
     where
-      (nullif(lower(coalesce(p_role, '''')), ''all'') is null or nullif(lower(coalesce(p_role, '''')), ''all'') = s.directory_role)
+      (nullif(nullif(lower(trim(coalesce(p_role, ''''))), ''''), ''all'') is null or lower(trim(p_role)) = s.directory_role)
       and (
         nullif(lower(coalesce(p_verification_status, '''')), '''') is null
         or (s.directory_role = ''employer'' and lower(s.employer_status) = lower(p_verification_status))

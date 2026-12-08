@@ -41,8 +41,8 @@ where (
   or (u.role='user' and u.subtype='jobseeker' and ('view_jobseekers'=any(coalesce(aa.permissions,'{}')) or 'view_jobseeker_overview'=any(coalesce(aa.permissions,'{}'))))
   or (u.role='user' and u.subtype='homeowner' and 'view_users'=any(coalesce(aa.permissions,'{}')))
 )
-and (nullif(lower(coalesce(p_role,'')),'all') is null
-  or nullif(lower(coalesce(p_role,'')),'all')=case when u.role='employer' then 'employer' when u.role='user' and u.subtype='jobseeker' then 'jobseeker' when u.role='user' and u.subtype='homeowner' then 'homeowner' when u.role='admin' then 'admin' else u.role end)
+and (nullif(nullif(lower(trim(coalesce(p_role,''))),''),'all') is null
+  or lower(trim(p_role))=case when u.role='employer' then 'employer' when u.role='user' and u.subtype='jobseeker' then 'jobseeker' when u.role='user' and u.subtype='homeowner' then 'homeowner' when u.role='admin' then 'admin' else u.role end)
 and (nullif(lower(coalesce(p_verification_status,'')),'') is null
   or (u.role='employer' and lower(coalesce(ep.employer_status,'pending'))=lower(p_verification_status))
   or (u.role='user' and u.subtype='jobseeker' and lower(coalesce(js.jobseeker_status,'pending')) in (lower(p_verification_status),case lower(p_verification_status) when 'approved' then 'verified' when 'verified' then 'approved' end))
