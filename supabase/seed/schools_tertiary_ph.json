@@ -707,7 +707,7 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "University of Antique – Caluya",
+    "name": "University of Antique - Caluya",
     "province": "Antique",
     "city": "Caluya",
     "level": "tertiary",
@@ -728,7 +728,7 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "University of Antique – Libertad",
+    "name": "University of Antique - Libertad",
     "province": "Antique",
     "city": "Libertad",
     "level": "tertiary",
@@ -966,7 +966,7 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "Philippine Women`s University Career Development and Continuing Education Center-Bataan",
+    "name": "Philippine Women's University Career Development and Continuing Education Center-Bataan",
     "province": "Bataan",
     "city": "Balanga City",
     "level": "tertiary",
@@ -1701,13 +1701,6 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "Biliran Province State University-Biliran Campus",
-    "province": "Biliran",
-    "city": "Biliran",
-    "level": "tertiary",
-    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
-  },
-  {
     "name": "Biliran Province State University-Main",
     "province": "Biliran",
     "city": "Naval",
@@ -2222,20 +2215,6 @@
     "name": "Mt.Carmel College of Bocaue, Bulacan",
     "province": "Bulacan",
     "city": "Bocaue",
-    "level": "tertiary",
-    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
-  },
-  {
-    "name": "Bulacan State University-Meneses",
-    "province": "Bulacan",
-    "city": "Bulacan",
-    "level": "tertiary",
-    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
-  },
-  {
-    "name": "St. Paul University at San Miguel",
-    "province": "Bulacan",
-    "city": "Bulacan",
     "level": "tertiary",
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
@@ -13552,13 +13531,6 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "Romblon State University-Romblon Campus",
-    "province": "Romblon",
-    "city": "Romblon",
-    "level": "tertiary",
-    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
-  },
-  {
     "name": "Romblon State University-San Agustin Campus",
     "province": "Romblon",
     "city": "San Agustin",
@@ -13730,20 +13702,6 @@
     "name": "Siquijor State College",
     "province": "Siquijor",
     "city": "Larena",
-    "level": "tertiary",
-    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
-  },
-  {
-    "name": "BIT International College - Siquijor",
-    "province": "Siquijor",
-    "city": "Siquijor",
-    "level": "tertiary",
-    "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
-  },
-  {
-    "name": "Quezon Memorial Institute of Siquijor",
-    "province": "Siquijor",
-    "city": "Siquijor",
     "level": "tertiary",
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
@@ -14847,7 +14805,7 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "Philippine Women`s University Career Development and Continuing Education Center - Tarlac",
+    "name": "Philippine Women's University Career Development and Continuing Education Center - Tarlac",
     "province": "Tarlac",
     "city": "Tarlac City",
     "level": "tertiary",
@@ -15638,7 +15596,7 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "Ferndale College – Zamboanga Peninsula",
+    "name": "Ferndale College - Zamboanga Peninsula",
     "province": "Zamboanga del Sur",
     "city": "Zamboanga City",
     "level": "tertiary",

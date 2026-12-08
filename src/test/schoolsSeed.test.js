@@ -4,11 +4,14 @@ import negros from '../../supabase/seed/schools_negros.json'
 import tertiary from '../../supabase/seed/schools_tertiary_ph.json'
 import { normalizeSchoolName } from '../utils/schoolName'
 import {
+  LEFTOVER_ABBREVIATIONS,
   expandAbbreviations,
+  findMangledAcronyms,
   fixCasing,
   isMalformed,
   isOpaque,
   mergeDepartments,
+  resolveInitialisms,
   tidySpacing,
   transformRows,
 } from '../../scripts/lib/schoolNames.js'
@@ -68,6 +71,15 @@ describe.each(suites)('%s', (_file, rows) => {
     expect(bad.map((r) => r.name)).toEqual([])
   })
 
+  it('has no title-cased consonant clusters (mangled acronyms) or stray dash characters', () => {
+    expect(findMangledAcronyms(rows)).toEqual([])
+    expect(rows.filter((r) => /[`\u2013\u2014]/.test(r.name)).map((r) => r.name)).toEqual([])
+  })
+
+  it('has no row whose city equals its province', () => {
+    expect(rows.filter((r) => normalizeSchoolName(r.city) === normalizeSchoolName(r.province)).map((r) => r.name)).toEqual([])
+  })
+
   it('has no malformed names', () => {
     expect(rows.filter((r) => isMalformed(r.name)).map((r) => r.name)).toEqual([])
   })
@@ -105,6 +117,17 @@ describe('schools_negros.json specifics', () => {
     expect(other).toEqual([])
   })
 
+  it('has no unexpanded E/S, Elem or Extn, and a pinned set of leftover all-caps tokens', () => {
+    const basic = negros.filter((r) => r.level === 'basic')
+    expect(basic.filter((r) => /E\/S|\bElem\.|\bElem\s*School|Extn/.test(r.name)).map((r) => r.name)).toEqual([])
+    const tokens = new Set()
+    for (const r of basic) for (const t of r.name.match(/[A-Z]{2,}/g) || []) tokens.add(t)
+    // unlisted abbreviations kept as the source lists them (MES, CES, MS, MHS, FS, FIS, M/S), roman numerals,
+    // SPED, and two-letter name parts; nothing else may slip in.
+    expect([...tokens].sort()).toEqual(['CES', 'FIS', 'FS', 'GK', 'II', 'III', 'JM', 'MES', 'MHS', 'MS', 'RT', 'SPED', 'SR'])
+    expect(LEFTOVER_ABBREVIATIONS).toEqual(['CES', 'FIS', 'FS', 'M/S', 'MES', 'MHS', 'MS'])
+  })
+
   it('has basic and tertiary schools for San Carlos City', () => {
     const sc = negros.filter((r) => r.province === 'Negros Occidental' && r.city === 'San Carlos City')
     expect(sc.some((r) => r.level === 'basic')).toBe(true)
@@ -135,9 +158,18 @@ describe('school name rules (scripts/lib/schoolNames.js)', () => {
     )
   })
 
+  it('rule 1 expands the unambiguous extras: E/S, Elem., Elem.School and Extn.', () => {
+    expect(expandAbbreviations('Bago City E/S')).toBe('Bago City Elementary School')
+    expect(expandAbbreviations('Paghumayan Elem. School')).toBe('Paghumayan Elementary School')
+    expect(expandAbbreviations('Bulanon Elem.School')).toBe('Bulanon Elementary School')
+    expect(expandAbbreviations('Raymundo Tupas Extn.')).toBe('Raymundo Tupas Extension')
+  })
+
   it('rule 1 leaves unlisted abbreviations and words that merely contain them alone', () => {
     expect(expandAbbreviations('Adriano N. Gayamat MES')).toBe('Adriano N. Gayamat MES')
-    expect(expandAbbreviations('Bago City E/S')).toBe('Bago City E/S')
+    expect(expandAbbreviations('Don Serafin Gatuslao MS')).toBe('Don Serafin Gatuslao MS')
+    expect(expandAbbreviations('Egmedio Manso M/S')).toBe('Egmedio Manso M/S')
+    expect(expandAbbreviations('Reyes CES')).toBe('Reyes CES')
     expect(expandAbbreviations('Cesar Hospital Institute')).toBe('Cesar Hospital Institute')
     expect(expandAbbreviations('Lagha Elementary School')).toBe('Lagha Elementary School')
   })
@@ -182,6 +214,9 @@ describe('school name rules (scripts/lib/schoolNames.js)', () => {
   })
 
   it('rule 3 does not mangle acronyms: ALL CAPS names keep listed abbreviations, nothing becomes Cvgsms', () => {
+    expect(fixCasing('TNHS (OPAO SHS)')).toBe('TNHS (Opao SHS)')
+    expect(fixCasing('MALALANGSI HS - PNHS EXTENSION')).toBe('Malalangsi HS - PNHS Extension')
+    expect(fixCasing('ANHS - JUGNO CAMPUS')).toBe('ANHS - Jugno Campus')
     expect(fixCasing('AGUISAN ES')).toBe('Aguisan ES')
     expect(fixCasing('DOÑA GREGORIA RAMOS MS')).toBe('Doña Gregoria Ramos MS')
     expect(fixCasing('Ansulag ES')).toBe('Ansulag ES')
@@ -204,6 +239,47 @@ describe('school name rules (scripts/lib/schoolNames.js)', () => {
     const out = transformRows([row], [{ province: 'P', city: 'C', from: row.name, to: 'Carlos Hilado Memorial State University - College of Fisheries-Binalbagan', source_url: 'https://www.unifast.gov.ph/hei-list.html' }])
     expect(out.rows[0].name).toBe('Carlos Hilado Memorial State University - College of Fisheries-Binalbagan')
     expect(out.rows[0].source_url).toBe('https://www.unifast.gov.ph/hei-list.html')
+  })
+
+  it('rule 3 drops embedded initialisms unless the same row spells the long name', () => {
+    const row = (name) => ({ name, province: 'P', city: 'C', level: 'basic', source_url: 'https://a' })
+    const names = ['DLANHS Nalundan Extension', 'SNHS Balugo Extension', 'VNHS Dobdob Extension', 'TNHS Bago Campus', 'Matauta CHS', 'Guihulngan NAS', 'La Libertad TVS', 'ANHS Carol-An Ext.', 'TNHS (OPAO SHS)', 'MALALANGSI HS - PNHS EXTENSION', 'Anhs - Jugno Campus']
+    const out = transformRows(names.map(row))
+    expect(out.rows).toEqual([])
+    expect(out.stats.initialismDropped).toBe(names.length)
+    expect(resolveInitialisms('Mandalagan National High School - Luis Hervias MNHS Ext.')).toEqual({
+      name: 'Mandalagan National High School - Luis Hervias Mandalagan National High School Ext.',
+      unresolved: [],
+    })
+    expect(resolveInitialisms('Luis Hervias MNHS Ext.').unresolved).toEqual(['MNHS'])
+  })
+
+  it('rule 2 strips a parenthetical that only lists departments but keeps one that names an extension', () => {
+    expect(mergeDepartments('Bato National High School (Junior High School & Senior High School)')).toBe('Bato National High School')
+    expect(mergeDepartments('Bato NHS (JHS & SHS)')).toBe('Bato NHS')
+    expect(mergeDepartments('Cpo. Bago NHS (JHS & Manara Extn.)')).toBe('Cpo. Bago NHS (JHS & Manara Extn.)')
+  })
+
+  it('rule 4 replaces backticks and en/em dashes', () => {
+    expect(tidySpacing('Don Bosco`s School')).toBe("Don Bosco's School")
+    expect(tidySpacing('Alpha \u2013 Beta')).toBe('Alpha - Beta')
+    expect(tidySpacing('Alpha\u2014Beta')).toBe('Alpha-Beta')
+  })
+
+  it('rule 6 drops rows whose city equals their province and techvoc rows that prefix a tertiary row', () => {
+    const base = { level: 'tertiary', source_url: 'https://a' }
+    const out = transformRows([
+      { ...base, name: "St. Paul University at San Miguel", province: 'Bulacan', city: 'Bulacan' },
+      { ...base, name: 'Central Philippines State University-Main Campus', province: 'Negros Occidental', city: 'Kabankalan City' },
+      { ...base, level: 'techvoc', name: 'Central Philippines State University', province: 'Negros Occidental', city: 'Kabankalan City' },
+      { ...base, level: 'techvoc', name: 'Central Philippines State University', province: 'Negros Occidental', city: 'Bacolod City' },
+    ])
+    expect(out.rows.map((r) => `${r.city}:${r.name}`)).toEqual([
+      'Kabankalan City:Central Philippines State University-Main Campus',
+      'Bacolod City:Central Philippines State University',
+    ])
+    expect(out.stats.cityEqualsProvince).toBe(1)
+    expect(out.stats.techvocPrefixDropped).toBe(1)
   })
 
   it('rule 5 trims, collapses whitespace and title-cases ALL CAPS / all lower case', () => {

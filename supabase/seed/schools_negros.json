@@ -7,20 +7,6 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "ABKASA Elementary School",
-    "province": "Negros Occidental",
-    "city": "Bacolod City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
-  },
-  {
-    "name": "ABKASA National High School",
-    "province": "Negros Occidental",
-    "city": "Bacolod City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
-  },
-  {
     "name": "AMA Computer College-Bacolod",
     "province": "Negros Occidental",
     "city": "Bacolod City",
@@ -364,13 +350,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
   },
   {
-    "name": "Fr. Gratian Murray, FSC Integrated School",
-    "province": "Negros Occidental",
-    "city": "Bacolod City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
-  },
-  {
     "name": "Francisco R. Flores Elementary School",
     "province": "Negros Occidental",
     "city": "Bacolod City",
@@ -442,13 +421,6 @@
   },
   {
     "name": "Handumanan National High School",
-    "province": "Negros Occidental",
-    "city": "Bacolod City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
-  },
-  {
-    "name": "ISLA Elementary School",
     "province": "Negros Occidental",
     "city": "Bacolod City",
     "level": "basic",
@@ -560,7 +532,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=2&show=all&page=1"
   },
   {
-    "name": "Mandalagan National High School - Luis Hervias MNHS Extension",
+    "name": "Mandalagan National High School - Luis Hervias Mandalagan National High School Extension",
     "province": "Negros Occidental",
     "city": "Bacolod City",
     "level": "basic",
@@ -889,42 +861,42 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Bacolod"
   },
   {
-    "name": "A. M. Espinos E/S",
+    "name": "A. M. Espinos Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Abuanan E/S",
+    "name": "Abuanan Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Alianza E/S",
+    "name": "Alianza Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Astro Farms E/S",
+    "name": "Astro Farms Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Atipuluan E/S",
+    "name": "Atipuluan Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "B. Araneta E/S",
+    "name": "B. Araneta Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
@@ -938,7 +910,7 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "Bago City E/S",
+    "name": "Bago City Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
@@ -952,28 +924,28 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Bagroy E/S",
+    "name": "Bagroy Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Caridad E/S",
+    "name": "Caridad Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Cristeta A. Dormido E/S",
+    "name": "Cristeta A. Dormido Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Dr. A. Sian E/S",
+    "name": "Dr. A. Sian Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
@@ -987,14 +959,14 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Gen. Juan A. Araneta E/S",
+    "name": "Gen. Juan A. Araneta Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Guanzon-Balgos E/S",
+    "name": "Guanzon-Balgos Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
@@ -1008,63 +980,63 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "I. Makilan E/S",
+    "name": "I. Makilan Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Inocencio Lucasan E/S",
+    "name": "Inocencio Lucasan Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "J. Montilla E/S",
+    "name": "J. Montilla Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "J.L. Araneta E/S",
+    "name": "J.L. Araneta Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Jalsis E/S",
+    "name": "Jalsis Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "L. De La Rama E/S",
+    "name": "L. De La Rama Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Lag-asan E/S",
+    "name": "Lag-asan Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Louisiana E/S",
+    "name": "Louisiana Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "M.L. Araneta E/S",
+    "name": "M.L. Araneta Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
@@ -1078,42 +1050,42 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Bago"
   },
   {
-    "name": "Ma-ao E/S",
+    "name": "Ma-ao Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Ma-ao Sugar Central E/S",
+    "name": "Ma-ao Sugar Central Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Ma. Rosario Araneta E/S",
+    "name": "Ma. Rosario Araneta Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Mailum E/S",
+    "name": "Mailum Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Najaba E/S",
+    "name": "Najaba Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Newton Jison E/S",
+    "name": "Newton Jison Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
@@ -1127,21 +1099,21 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Bago"
   },
   {
-    "name": "R & S Abindan E/S",
+    "name": "R & S Abindan Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "R.M. Araneta E/S",
+    "name": "R.M. Araneta Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "R.M. Salas E/S",
+    "name": "R.M. Salas Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
@@ -1218,21 +1190,21 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "S. Benedicto E/S",
+    "name": "S. Benedicto Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "Sagasa E/S",
+    "name": "Sagasa Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=3&show=all&page=1"
   },
   {
-    "name": "T. Morada E/S",
+    "name": "T. Morada Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
@@ -1246,7 +1218,7 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Bago"
   },
   {
-    "name": "V. Cauntoy E/S",
+    "name": "V. Cauntoy Elementary School",
     "province": "Negros Occidental",
     "city": "Bago City",
     "level": "basic",
@@ -1428,7 +1400,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
   },
   {
-    "name": "Manolita E/S",
+    "name": "Manolita Elementary School",
     "province": "Negros Occidental",
     "city": "Binalbagan",
     "level": "basic",
@@ -2128,7 +2100,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
   },
   {
-    "name": "Cruz E/S",
+    "name": "Cruz Elementary School",
     "province": "Negros Occidental",
     "city": "Calatrava",
     "level": "basic",
@@ -2289,7 +2261,7 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "Paghumayan Elem. School",
+    "name": "Paghumayan Elementary School",
     "province": "Negros Occidental",
     "city": "Calatrava",
     "level": "basic",
@@ -2338,7 +2310,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
   },
   {
-    "name": "Rufino Castellano Elem. School",
+    "name": "Rufino Castellano Elementary School",
     "province": "Negros Occidental",
     "city": "Calatrava",
     "level": "basic",
@@ -3031,7 +3003,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
   },
   {
-    "name": "Tambo E/S",
+    "name": "Tambo Elementary School",
     "province": "Negros Occidental",
     "city": "Cauayan",
     "level": "basic",
@@ -4179,13 +4151,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
   },
   {
-    "name": "Negros Occ. NAISHI",
-    "province": "Negros Occidental",
-    "city": "Hinigaran",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
-  },
-  {
     "name": "Pahilanga Elementary School",
     "province": "Negros Occidental",
     "city": "Hinigaran",
@@ -5145,13 +5110,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=7&show=all&page=1"
   },
   {
-    "name": "Central Philippines State University",
-    "province": "Negros Occidental",
-    "city": "Kabankalan City",
-    "level": "techvoc",
-    "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Kabankalan"
-  },
-  {
     "name": "Central Philippines State University-Agricultural Education Outreach Project-Farmers Village & Training Center Elementary School",
     "province": "Negros Occidental",
     "city": "Kabankalan City",
@@ -5516,13 +5474,6 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Kabankalan"
   },
   {
-    "name": "SONEDCO Elementary School",
-    "province": "Negros Occidental",
-    "city": "Kabankalan City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=7&show=all&page=1"
-  },
-  {
     "name": "Sagumayon Elementary School",
     "province": "Negros Occidental",
     "city": "Kabankalan City",
@@ -5719,13 +5670,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=8&show=all&page=1"
   },
   {
-    "name": "CAC Malipayon Elementary School",
-    "province": "Negros Occidental",
-    "city": "La Carlota City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=8&show=all&page=1"
-  },
-  {
     "name": "Caiñaman Elementary School",
     "province": "Negros Occidental",
     "city": "La Carlota City",
@@ -5769,13 +5713,6 @@
   },
   {
     "name": "Haguimit Elementary School - II",
-    "province": "Negros Occidental",
-    "city": "La Carlota City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=8&show=all&page=1"
-  },
-  {
-    "name": "LCC SPED Integrated School",
     "province": "Negros Occidental",
     "city": "La Carlota City",
     "level": "basic",
@@ -6231,13 +6168,6 @@
   },
   {
     "name": "Punta Salong Elementary School",
-    "province": "Negros Occidental",
-    "city": "Manapla",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
-  },
-  {
-    "name": "SAARBA Elementary School",
     "province": "Negros Occidental",
     "city": "Manapla",
     "level": "basic",
@@ -6944,28 +6874,21 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
   },
   {
-    "name": "Alfredo E. Marañon Sr. Elem. School",
+    "name": "Alfredo E. Marañon Sr. Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "B. Mahilum - Elementary School & HBIS-Buenaventura Mahilum Annex",
+    "name": "Bato Central Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Bato Central Elem. School",
-    "province": "Negros Occidental",
-    "city": "Sagay City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
-  },
-  {
-    "name": "Bato National High School (Junior High School & Senior High School)",
+    "name": "Bato National High School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -6979,7 +6902,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Briones-Salcedo Elem. School",
+    "name": "Briones-Salcedo Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -6993,7 +6916,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Bulanon Elem.School",
+    "name": "Bulanon Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7014,14 +6937,14 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Campo Himogaan Elem. School",
+    "name": "Campo Himogaan Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Campo Santiago Elem. School",
+    "name": "Campo Santiago Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7042,7 +6965,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Cpo. Bago National High School (Junior High School & Manara Extn.)",
+    "name": "Cpo. Bago National High School (Junior High School & Manara Extension)",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7070,7 +6993,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Filomeno Pascual Elem. School",
+    "name": "Filomeno Pascual Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7140,14 +7063,14 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Lopez Jaena Elem. School",
+    "name": "Lopez Jaena Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Macamilco Elem. School",
+    "name": "Macamilco Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7161,14 +7084,14 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Maquiling Elem. School",
+    "name": "Maquiling Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Maquiling Elem. School-Crossing Bago Extension",
+    "name": "Maquiling Elementary School-Crossing Bago Extension",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7182,21 +7105,21 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Matabas Elem. School",
+    "name": "Matabas Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Melchor D. Salcedo Elem. School",
+    "name": "Melchor D. Salcedo Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Molocaboc II Elem. School",
+    "name": "Molocaboc II Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7224,7 +7147,7 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Sagay"
   },
   {
-    "name": "Old Sagay Elem. School",
+    "name": "Old Sagay Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7238,7 +7161,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Onofre dela Paz Elem. School",
+    "name": "Onofre dela Paz Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7273,7 +7196,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Plaridel Elem. School",
+    "name": "Plaridel Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7281,13 +7204,6 @@
   },
   {
     "name": "Raymundo Tupas Elementary School",
-    "province": "Negros Occidental",
-    "city": "Sagay City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
-  },
-  {
-    "name": "Raymundo Tupas SESCO Extn.",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7308,7 +7224,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Romeo V. Agustin Elem. School (formerly Hamticon Elementary School)",
+    "name": "Romeo V. Agustin Elementary School (formerly Hamticon Elementary School)",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7385,7 +7301,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Talusan Elem. School",
+    "name": "Talusan Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7413,7 +7329,7 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "Uychiat Elem. School",
+    "name": "Uychiat Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -7427,7 +7343,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=9&show=all&page=1"
   },
   {
-    "name": "Vito Elem. School",
+    "name": "Vito Elementary School",
     "province": "Negros Occidental",
     "city": "Sagay City",
     "level": "basic",
@@ -8071,7 +7987,7 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Silay"
   },
   {
-    "name": "Adela Elem. School",
+    "name": "Adela Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8085,14 +8001,14 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Benita Jarra Elem. School",
+    "name": "Benita Jarra Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Bongol Elem. School",
+    "name": "Bongol Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8113,14 +8029,14 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Camantero Elem. School",
+    "name": "Camantero Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Dominador Jison \"Oking\" Memorial Elem. School",
+    "name": "Dominador Jison \"Oking\" Memorial Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8134,7 +8050,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Don Eustaquio Hofileña Memorial Elem. School",
+    "name": "Don Eustaquio Hofileña Memorial Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8148,14 +8064,14 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Don Homero H. Tampinco Elem. School",
+    "name": "Don Homero H. Tampinco Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Don Serafin Golez Elem. School",
+    "name": "Don Serafin Golez Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8176,28 +8092,28 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Emiliano Lizares Elem. School",
+    "name": "Emiliano Lizares Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Eustaquio Lopez Elem. School",
+    "name": "Eustaquio Lopez Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Gov. Emilio Gaston Memorial Elem. School",
+    "name": "Gov. Emilio Gaston Memorial Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Guimbalaon Elem. School",
+    "name": "Guimbalaon Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8211,28 +8127,28 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Hawaiian Phil. Company Elem. School",
+    "name": "Hawaiian Phil. Company Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Hinicayan Elem. School",
+    "name": "Hinicayan Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "La Purisima Concepcion Elem. School",
+    "name": "La Purisima Concepcion Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Lantad Elem. School",
+    "name": "Lantad Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8253,14 +8169,14 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Silay"
   },
   {
-    "name": "Mambag Id Elem. School",
+    "name": "Mambag Id Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Mambulac Elem. School",
+    "name": "Mambulac Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8288,14 +8204,14 @@
     "source_url": "https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns=&SearchLoc=Silay"
   },
   {
-    "name": "Patag Diotay Elem. School",
+    "name": "Patag Diotay Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Patag Elem. School",
+    "name": "Patag Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8323,7 +8239,7 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "Silay North Elem. School",
+    "name": "Silay North Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8337,28 +8253,28 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Silay South Elem. School",
+    "name": "Silay South Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Silay Yolanda Elem. School",
+    "name": "Silay Yolanda Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Sto. Rosario Elem. School",
+    "name": "Sto. Rosario Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=11&show=all&page=1"
   },
   {
-    "name": "Tayap Elem. School",
+    "name": "Tayap Elementary School",
     "province": "Negros Occidental",
     "city": "Silay City",
     "level": "basic",
@@ -8877,13 +8793,6 @@
   },
   {
     "name": "Efigenio Enrica Lizares MS",
-    "province": "Negros Occidental",
-    "city": "Talisay City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=1&show=all&page=1"
-  },
-  {
-    "name": "Inocencio V. Ferrer SOF (TASOF)",
     "province": "Negros Occidental",
     "city": "Talisay City",
     "level": "basic",
@@ -9506,13 +9415,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
   },
   {
-    "name": "Anhs - Jugno Campus",
-    "province": "Negros Oriental",
-    "city": "Amlan",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
-  },
-  {
     "name": "Aurelio Ibero Memorial Elementary School",
     "province": "Negros Oriental",
     "city": "Amlan",
@@ -9593,13 +9495,6 @@
     "name": "Tandayag Elementary School",
     "province": "Negros Oriental",
     "city": "Amlan",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
-  },
-  {
-    "name": "ANHS Carol-An Extension",
-    "province": "Negros Oriental",
-    "city": "Ayungon",
     "level": "basic",
     "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
   },
@@ -10437,7 +10332,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=16&show=all&page=1"
   },
   {
-    "name": "Bahian E/S",
+    "name": "Bahian Elementary School",
     "province": "Negros Oriental",
     "city": "Bayawan City",
     "level": "basic",
@@ -10633,7 +10528,7 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=16&show=all&page=1"
   },
   {
-    "name": "Cadal-ugan E/S",
+    "name": "Cadal-ugan Elementary School",
     "province": "Negros Oriental",
     "city": "Bayawan City",
     "level": "basic",
@@ -10969,13 +10864,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=16&show=all&page=1"
   },
   {
-    "name": "NARRA National High School",
-    "province": "Negros Oriental",
-    "city": "Bayawan City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=16&show=all&page=1"
-  },
-  {
     "name": "Nangka Elementary School",
     "province": "Negros Oriental",
     "city": "Bayawan City",
@@ -11243,13 +11131,6 @@
   },
   {
     "name": "Capipines Elementary School",
-    "province": "Negros Oriental",
-    "city": "Bindoy",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
-  },
-  {
-    "name": "DLANHS Nalundan Extension",
     "province": "Negros Oriental",
     "city": "Bindoy",
     "level": "basic",
@@ -12467,13 +12348,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=19&show=all&page=1"
   },
   {
-    "name": "Guihulngan NAS",
-    "province": "Negros Oriental",
-    "city": "Guihulngan City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=19&show=all&page=1"
-  },
-  {
     "name": "Guihulngan National High School - Binobohan",
     "province": "Negros Oriental",
     "city": "Guihulngan City",
@@ -13259,13 +13133,6 @@
   },
   {
     "name": "La Libertad North Poblacion Primary School",
-    "province": "Negros Oriental",
-    "city": "La Libertad",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
-  },
-  {
-    "name": "La Libertad TVS",
     "province": "Negros Oriental",
     "city": "La Libertad",
     "level": "basic",
@@ -15162,13 +15029,6 @@
     "source_url": "https://legacy.ched.gov.ph/list-of-higher-education-institutions-2/"
   },
   {
-    "name": "SNHS Balugo Extension",
-    "province": "Negros Oriental",
-    "city": "Sibulan",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
-  },
-  {
     "name": "Saint Joseph Seminary College",
     "province": "Negros Oriental",
     "city": "Sibulan",
@@ -15645,13 +15505,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=20&show=all&page=1"
   },
   {
-    "name": "Malalangsi High School - Pnhs Extension",
-    "province": "Negros Oriental",
-    "city": "Tanjay City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=20&show=all&page=1"
-  },
-  {
     "name": "Mamburao Elementary School",
     "province": "Negros Oriental",
     "city": "Tanjay City",
@@ -15918,13 +15771,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=20&show=all&page=1"
   },
   {
-    "name": "Tnhs (Opao Senior High School)",
-    "province": "Negros Oriental",
-    "city": "Tanjay City",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=20&show=all&page=1"
-  },
-  {
     "name": "Toyupan Elementary School",
     "province": "Negros Oriental",
     "city": "Tanjay City",
@@ -16023,13 +15869,6 @@
     "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
   },
   {
-    "name": "Matauta CHS",
-    "province": "Negros Oriental",
-    "city": "Tayasan",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
-  },
-  {
     "name": "Matauta Elementary School",
     "province": "Negros Oriental",
     "city": "Tayasan",
@@ -16108,13 +15947,6 @@
   },
   {
     "name": "Suquib Elementary School",
-    "province": "Negros Oriental",
-    "city": "Tayasan",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
-  },
-  {
-    "name": "TNHS Bago Campus",
     "province": "Negros Oriental",
     "city": "Tayasan",
     "level": "basic",
@@ -16325,13 +16157,6 @@
   },
   {
     "name": "Sagbang Elementary School",
-    "province": "Negros Oriental",
-    "city": "Valencia",
-    "level": "basic",
-    "source_url": "https://www.depednir.net/sdo_schools.php?division=14&show=all&page=1"
-  },
-  {
-    "name": "VNHS Dobdob Extension",
     "province": "Negros Oriental",
     "city": "Valencia",
     "level": "basic",
