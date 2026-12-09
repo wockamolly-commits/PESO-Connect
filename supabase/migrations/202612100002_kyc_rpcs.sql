@@ -389,7 +389,10 @@ GRANT EXECUTE ON FUNCTION public.kyc_start_submission(text, text, text) TO authe
 
 -- ---------------------------------------------------------------------------
 -- kyc_my_latest: the caller's latest attempt, user-facing fields only
+-- (202612100007 adds id_type / business_doc_type; dropped first so a re-run
+-- of this file does not fail on the changed return type - re-run 0007 after it)
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.kyc_my_latest();
 CREATE OR REPLACE FUNCTION public.kyc_my_latest()
 RETURNS TABLE (id uuid, status text, reason_code text, user_message text, created_at timestamptz)
 LANGUAGE sql

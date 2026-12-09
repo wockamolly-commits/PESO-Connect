@@ -398,3 +398,16 @@ Tests: `supabase/tests/signup_role.test.sql`, `notification_webhook.test.sql`,
 `email_identity_dedupe.test.sql`; Vitest `src/services/notificationEmail.test.js`,
 `src/services/serverKey.test.js`. The older SQL test files insert their own `public.users`
 fixtures, so each drops `on_auth_user_created` inside its own transaction.
+
+## KYC retry preselect (202612100007)
+
+Same rules: **do NOT use `supabase db push`**; apply with `psql -v ON_ERROR_STOP=1 -f <file>`
+or the SQL editor. Idempotent.
+
+`202612100007_kyc_my_latest_types.sql` makes `kyc_my_latest()` also return the attempt's
+`id_type` and `business_doc_type` (the user's own choices; nothing else is exposed), so the
+verify-identity page can preselect them when the user retries after a reload or from the
+dashboard notice. The return type changes, so the function is dropped and recreated. 0002
+now drops `kyc_my_latest` before recreating its older version: **if you re-run 0002, re-run
+0007 after it** (as with 0003). Deploy it before (or with) the client build of this change;
+an older client ignores the extra columns. Test: `supabase/tests/kyc_rpcs.test.sql`.

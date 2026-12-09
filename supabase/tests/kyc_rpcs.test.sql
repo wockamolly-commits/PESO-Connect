@@ -233,8 +233,13 @@ BEGIN
   IF (SELECT array_agg(column_name::text ORDER BY column_name::text)
         FROM (SELECT unnest(proargnames) AS column_name, unnest(proargmodes) AS m
                 FROM pg_proc WHERE oid = 'public.kyc_my_latest()'::regprocedure) a WHERE m = 't')
-     <> ARRAY['created_at', 'id', 'reason_code', 'status', 'user_message'] THEN
+     <> ARRAY['business_doc_type', 'created_at', 'id', 'id_type', 'reason_code', 'status', 'user_message'] THEN
     RAISE EXCEPTION 'kyc_my_latest must return only the user-facing columns';
+  END IF;
+  -- 202612100007: the attempt's own type choices, for preselecting a retry
+  IF r.id IS DISTINCT FROM current_setting('test.sub1')::uuid
+     OR r.id_type IS DISTINCT FROM 'philsys' OR r.business_doc_type IS NOT NULL THEN
+    RAISE EXCEPTION 'kyc_my_latest types % / %', r.id_type, r.business_doc_type;
   END IF;
 END $$;
 
