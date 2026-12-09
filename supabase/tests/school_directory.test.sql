@@ -1,4 +1,7 @@
 -- School directory schema tests. Run against the LOCAL database only.
+-- Every fixture school lives in the made-up location 'ZZ-T2 Province' / 'ZZ-T2 City'
+-- (or 'ZZ-T2 Other City'), which cannot exist in the seeded directory, so the
+-- assertions hold whether or not the seed migrations have been applied.
 BEGIN;
 
 -- 1. school_name_norm vectors (shared with src/utils/schoolName.test.js)
@@ -27,10 +30,10 @@ END $$;
 -- Generated column agrees with the function
 INSERT INTO public.schools (id, name, province, city, level, status, source)
 VALUES
-  ('00000000-0000-0000-0000-0000000000a1', 'Approved Seed College', 'Negros Occidental', 'San Carlos City', 'tertiary', 'approved', 'seed'),
-  ('00000000-0000-0000-0000-0000000000a2', 'Pending Place',         'Negros Occidental', 'San Carlos City', 'basic',    'pending',  'user_submitted'),
-  ('00000000-0000-0000-0000-0000000000a3', 'Rejected Place',        'Negros Occidental', 'San Carlos City', 'basic',    'rejected', 'user_submitted'),
-  ('00000000-0000-0000-0000-0000000000a4', 'Other City College',    'Negros Occidental', 'Bacolod City',    'tertiary', 'approved', 'seed');
+  ('00000000-0000-0000-0000-0000000000a1', 'Approved Seed College', 'ZZ-T2 Province', 'ZZ-T2 City', 'tertiary', 'approved', 'seed'),
+  ('00000000-0000-0000-0000-0000000000a2', 'Pending Place',         'ZZ-T2 Province', 'ZZ-T2 City', 'basic',    'pending',  'user_submitted'),
+  ('00000000-0000-0000-0000-0000000000a3', 'Rejected Place',        'ZZ-T2 Province', 'ZZ-T2 City', 'basic',    'rejected', 'user_submitted'),
+  ('00000000-0000-0000-0000-0000000000a4', 'Other City College',    'ZZ-T2 Province', 'ZZ-T2 Other City',    'tertiary', 'approved', 'seed');
 
 DO $$
 BEGIN
@@ -67,11 +70,11 @@ DO $$
 DECLARE
   n integer;
 BEGIN
-  SELECT count(*) INTO n FROM public.list_schools('Negros Occidental', 'San Carlos City');
+  SELECT count(*) INTO n FROM public.list_schools('ZZ-T2 Province', 'ZZ-T2 City');
   IF n <> 1 THEN
     RAISE EXCEPTION 'list_schools returned % rows, expected 1 approved', n;
   END IF;
-  IF (SELECT name FROM public.list_schools('Negros Occidental', 'San Carlos City')) <> 'Approved Seed College' THEN
+  IF (SELECT name FROM public.list_schools('ZZ-T2 Province', 'ZZ-T2 City')) <> 'Approved Seed College' THEN
     RAISE EXCEPTION 'list_schools returned the wrong school';
   END IF;
   IF (SELECT status FROM public.get_school('00000000-0000-0000-0000-0000000000a2')) <> 'pending' THEN
@@ -86,9 +89,9 @@ DECLARE
   second_id uuid;
   n integer;
 BEGIN
-  SELECT id INTO first_id FROM public.submit_school('Colegio de Sta. Rita', 'Negros Occidental', 'San Carlos City');
+  SELECT id INTO first_id FROM public.submit_school('Colegio de Sta. Rita', 'ZZ-T2 Province', 'ZZ-T2 City');
   PERFORM set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
-  SELECT id INTO second_id FROM public.submit_school('colegio de sta rita', 'Negros Occidental', 'San Carlos City');
+  SELECT id INTO second_id FROM public.submit_school('colegio de sta rita', 'ZZ-T2 Province', 'ZZ-T2 City');
   IF first_id IS NULL OR first_id IS DISTINCT FROM second_id THEN
     RAISE EXCEPTION 'duplicate submission created a new row (% vs %)', first_id, second_id;
   END IF;
@@ -99,14 +102,14 @@ DO $$
 DECLARE
   n integer;
 BEGIN
-  SELECT count(*) INTO n FROM public.schools WHERE name_norm = 'colegio de sta rita';
+  SELECT count(*) INTO n FROM public.schools WHERE name_norm = 'colegio de sta rita' AND province = 'ZZ-T2 Province' AND city = 'ZZ-T2 City';
   IF n <> 1 THEN
     RAISE EXCEPTION 'expected 1 row for colegio de sta rita, found %', n;
   END IF;
-  IF (SELECT status || '/' || source FROM public.schools WHERE name_norm = 'colegio de sta rita') <> 'pending/user_submitted' THEN
+  IF (SELECT status || '/' || source FROM public.schools WHERE name_norm = 'colegio de sta rita' AND province = 'ZZ-T2 Province' AND city = 'ZZ-T2 City') <> 'pending/user_submitted' THEN
     RAISE EXCEPTION 'submitted school must be pending/user_submitted';
   END IF;
-  IF (SELECT submitted_by FROM public.schools WHERE name_norm = 'colegio de sta rita') <> '11111111-1111-1111-1111-111111111111' THEN
+  IF (SELECT submitted_by FROM public.schools WHERE name_norm = 'colegio de sta rita' AND province = 'ZZ-T2 Province' AND city = 'ZZ-T2 City') <> '11111111-1111-1111-1111-111111111111' THEN
     RAISE EXCEPTION 'submitted_by must be the first submitter';
   END IF;
 END $$;
@@ -117,7 +120,7 @@ SET LOCAL request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","r
 DO $$
 BEGIN
   BEGIN
-    PERFORM public.submit_school('  ab ', 'Negros Occidental', 'San Carlos City');
+    PERFORM public.submit_school('  ab ', 'ZZ-T2 Province', 'ZZ-T2 City');
     RAISE EXCEPTION 'short name should have been rejected';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM <> 'school_name_too_short' THEN
@@ -130,7 +133,7 @@ END $$;
 DO $$
 BEGIN
   BEGIN
-    PERFORM public.submit_school('---', 'Negros Occidental', 'San Carlos City');
+    PERFORM public.submit_school('---', 'ZZ-T2 Province', 'ZZ-T2 City');
     RAISE EXCEPTION 'punctuation-only name should have been rejected';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM <> 'school_name_too_short' THEN
@@ -143,7 +146,7 @@ END $$;
 DO $$
 BEGIN
   BEGIN
-    PERFORM public.submit_school(repeat('a', 201), 'Negros Occidental', 'San Carlos City');
+    PERFORM public.submit_school(repeat('a', 201), 'ZZ-T2 Province', 'ZZ-T2 City');
     RAISE EXCEPTION '201-character name should have been rejected';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM <> 'school_name_too_long' OR SQLSTATE <> '22023' THEN
@@ -160,7 +163,7 @@ BEGIN
   IF public.school_name_norm('a-b') <> 'a b' THEN
     RAISE EXCEPTION 'test premise wrong: a-b should normalise to 3 characters';
   END IF;
-  IF (SELECT status FROM public.submit_school('a-b', 'Negros Occidental', 'Bacolod City')) <> 'pending' THEN
+  IF (SELECT status FROM public.submit_school('a-b', 'ZZ-T2 Province', 'ZZ-T2 Other City')) <> 'pending' THEN
     RAISE EXCEPTION '3-character normalised name should be accepted';
   END IF;
 END $$;
@@ -172,13 +175,13 @@ DECLARE
   i integer;
 BEGIN
   FOR i IN 1..5 LOOP
-    PERFORM public.submit_school('Limit Test School ' || i, 'Negros Occidental', 'San Carlos City');
+    PERFORM public.submit_school('Limit Test School ' || i, 'ZZ-T2 Province', 'ZZ-T2 City');
   END LOOP;
   -- returning an existing row is still allowed at the limit
-  PERFORM public.submit_school('Limit Test School 1', 'Negros Occidental', 'San Carlos City');
-  PERFORM public.submit_school('colegio de sta rita', 'Negros Occidental', 'San Carlos City');
+  PERFORM public.submit_school('Limit Test School 1', 'ZZ-T2 Province', 'ZZ-T2 City');
+  PERFORM public.submit_school('colegio de sta rita', 'ZZ-T2 Province', 'ZZ-T2 City');
   BEGIN
-    PERFORM public.submit_school('Limit Test School 6', 'Negros Occidental', 'San Carlos City');
+    PERFORM public.submit_school('Limit Test School 6', 'ZZ-T2 Province', 'ZZ-T2 City');
     RAISE EXCEPTION 'sixth submission should have been blocked';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM <> 'school_submission_limit' OR SQLSTATE <> 'P0001' THEN
@@ -191,7 +194,7 @@ END $$;
 SET LOCAL request.jwt.claims = '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}';
 DO $$
 BEGIN
-  PERFORM public.submit_school('Limit Test School 6', 'Negros Occidental', 'San Carlos City');
+  PERFORM public.submit_school('Limit Test School 6', 'ZZ-T2 Province', 'ZZ-T2 City');
 END $$;
 
 -- 7. No signed-in user raises
@@ -199,7 +202,7 @@ SET LOCAL request.jwt.claims = '';
 DO $$
 BEGIN
   BEGIN
-    PERFORM public.submit_school('Anonymous Academy', 'Negros Occidental', 'San Carlos City');
+    PERFORM public.submit_school('Anonymous Academy', 'ZZ-T2 Province', 'ZZ-T2 City');
     RAISE EXCEPTION 'unauthenticated submission should have been rejected';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM <> 'not_authenticated' THEN
