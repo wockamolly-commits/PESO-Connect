@@ -3,6 +3,7 @@ import {
     GENERIC_FRAUD_MESSAGE,
     NO_EXPIRY_ID_TYPES,
     OFFICIAL_QR_HOSTS,
+    REASON_CODES,
     THRESHOLDS,
     businessNamesMatch,
     classifyQrUrl,
@@ -185,6 +186,13 @@ describe('decideKyc', () => {
         expect([d.outcome, d.reasonCode]).toEqual(['needs_review', 'low_confidence'])
     })
 
+    it('official ID QR with unreadable id number is an OCR miss: review, not fraud, no escalation', () => {
+        const qrPayloads = [{ source: 'id', payload: 'https://verify.philsys.gov.ph/?id=999' }]
+        const d = decideKyc(input({ extraction: extraction({ id_number: null }), qrPayloads, recentFraudRejections: 2 }))
+        expect([d.outcome, d.reasonCode]).toEqual(['needs_review', 'low_confidence'])
+        expect(d.checks.fraud.pass).toBe(true)
+    })
+
     it('official ID QR with mismatching id number is fraud', () => {
         const d = decideKyc(input({ qrPayloads: [{ source: 'id', payload: 'https://verify.philsys.gov.ph/?id=999' }] }))
         expect([d.outcome, d.reasonCode]).toEqual(['rejected', 'identity_unconfirmed'])
@@ -299,5 +307,32 @@ describe('decideKyc', () => {
         const d = decideKyc(input())
         expect(d.checks.name.pass).toBe(true)
         expect(d.checks.face.score).toBe(0.9)
+    })
+
+    it('detected dti but selected sec -> needs_review business_mismatch', () => {
+        const d = decideKyc(employer({ doc_type: 'dti' }, { businessDocType: 'sec', qrPayloads: [{ source: 'business_doc', payload: 'https://evil.example/x' }] }))
+        expect([d.outcome, d.reasonCode]).toEqual(['needs_review', 'business_mismatch'])
+    })
+
+    it('QR gate applies when the detected type is dti even if selection is absent', () => {
+        const d = decideKyc(employer({ doc_type: 'dti' }, { businessDocType: undefined, qrPayloads: [{ source: 'business_doc', payload: 'https://evil.example/x' }] }))
+        expect(d.reasonCode).toBe('qr_untrusted')
+    })
+
+    it('every returned reasonCode is a known REASON_CODES value', () => {
+        const known = Object.values(REASON_CODES)
+        const cases = [
+            input({ extraction: null }), input({ extraction: null, consecutiveErrors: 1 }),
+            input({ extraction: extraction({ is_legible: false }) }),
+            input({ extraction: extraction({ id_visible_in_selfie: false }) }),
+            input({ extraction: extraction({ expiry_date: '2020-01-01' }) }),
+            input({ extraction: extraction({ full_name: 'X Y' }) }),
+            input({ extraction: extraction({ is_screen_photo: true }) }),
+            input({ extraction: extraction({ is_screen_photo: true }), recentFraudRejections: 2 }),
+            input({ extraction: extraction({ expiry_date: null }) }),
+            input(), employer({ business_name: 'Zzz' }), employer({ validity_date: '2020-01-01' }),
+            employer({}, { qrPayloads: [] }),
+        ]
+        for (const c of cases) expect(known).toContain(decideKyc(c).reasonCode)
     })
 })

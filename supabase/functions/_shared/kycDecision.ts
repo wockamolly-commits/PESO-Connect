@@ -24,6 +24,9 @@ export const REASON_CODES = {
     unreadable: 'unreadable',
     wrong_id_type: 'wrong_id_type',
     identity_unconfirmed: 'identity_unconfirmed',
+    business_mismatch: 'business_mismatch',
+    business_doc_expired: 'business_doc_expired',
+    qr_untrusted: 'qr_untrusted',
     low_confidence: 'low_confidence',
     repeated_fraud_signals: 'repeated_fraud_signals',
     checker_error: 'checker_error',
@@ -225,7 +228,9 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
     // 3. fraud signals
     const idQrs = input.qrPayloads.filter((q) => q.source === 'id' && classifyQrUrl(q.payload) === 'official')
     const idQrMatches = idQrs.some((q) => payloadContains(q.payload, x.id_number))
-    const idQrConflict = idQrs.length > 0 && !idQrMatches
+    // An unreadable id_number is an OCR miss, not fraud: only a real number that differs counts.
+    const idQrConflict = idQrs.length > 0 && !idQrMatches && alnum(x.id_number).length > 0
+    const idQrUnverifiable = idQrs.length > 0 && alnum(x.id_number).length === 0
 
     const face = x.selfie_face_matches_id
     const pose = x.pose_performed
@@ -245,6 +250,11 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
             : out('rejected', 'identity_unconfirmed', GENERIC_FRAUD_MESSAGE, checks)
     }
 
+    if (idQrUnverifiable) {
+        checks.id_qr = { pass: false, detail: 'id number not read' }
+        return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
+    }
+
     // 4. null expiry on an ID that normally has one
     if (expiry == null && !NO_EXPIRY_ID_TYPES.includes(input.idType)) {
         checks.expiry = { pass: false, detail: 'no expiry read' }
@@ -255,11 +265,18 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
     let businessQrMatches = false
     if (input.role === 'employer') {
         const doc = x.business_doc
-        const docType = input.businessDocType ?? doc?.doc_type ?? ''
+        const selectedType = input.businessDocType ?? ''
         if (!doc) {
             checks.business = { pass: false, detail: 'no business document extracted' }
             return out('needs_review', 'business_mismatch', MSG.review, checks)
         }
+        const detectedType = doc.doc_type ?? ''
+        if (detectedType && selectedType && detectedType !== selectedType) {
+            checks.business = { pass: false, detail: 'document type differs from selection' }
+            return out('needs_review', 'business_mismatch', MSG.review, checks)
+        }
+        const docType = selectedType || detectedType
+        const qrGated = [selectedType, detectedType].some((t) => t === 'dti' || t === 'bir_2303')
         if (!businessNamesMatch(doc.business_name ?? '', input.profile.companyName ?? '')) {
             checks.business = { pass: false, detail: 'name' }
             return out('needs_review', 'business_mismatch', MSG.review, checks)
@@ -281,7 +298,7 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
         }
         const bizQrs = input.qrPayloads.filter((q) => q.source === 'business_doc')
         const officialBizQrs = bizQrs.filter((q) => classifyQrUrl(q.payload) === 'official')
-        if ((docType === 'dti' || docType === 'bir_2303') && officialBizQrs.length === 0) {
+        if (qrGated && officialBizQrs.length === 0) {
             checks.business = { pass: false, detail: 'qr' }
             return out('needs_review', 'qr_untrusted', MSG.review, checks)
         }
