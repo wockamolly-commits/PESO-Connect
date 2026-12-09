@@ -362,6 +362,12 @@ describe('provider-neutral decisions', () => {
         expect(pair(dec({ extraction: extraction({ full_name: 'Maria Santos' }) }))).toEqual(['rejected', 'name_mismatch'])
     })
 
+    it('a missing pose score is never approved', () => {
+        const d = dec({ extraction: extraction({ pose_performed: null }) })
+        expect(d.outcome).not.toBe('approved')
+        expect(pair(d)).toEqual(['rejected', 'identity_unconfirmed'])
+    })
+
     it('a missing id_visible_in_selfie fails the check', () => {
         expect(pair(dec({ extraction: extraction({ id_visible_in_selfie: null }) }))).toEqual(['rejected', 'id_not_visible'])
         expect(pair(dec({ extraction: extraction({ id_visible_in_selfie: false }) }))).toEqual(['rejected', 'id_not_visible'])

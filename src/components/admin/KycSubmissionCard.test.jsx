@@ -19,6 +19,14 @@ const base = {
 }
 
 describe('KycSubmissionCard review reasons', () => {
+    it('renders an old-shape row with provider fields without crashing', () => {
+        render(<KycSubmissionCard submission={{
+            ...base,
+            extracted: { provider: 'didit', liveness: 0.9, provider_warnings: ['X'] },
+        }} />)
+        expect(screen.queryByText(/Checked by/)).not.toBeInTheDocument()
+    })
+
     it('labels manual review and handles null extracted', () => {
         render(<KycSubmissionCard submission={{ ...base, reason_code: 'manual_review' }} />)
         expect(screen.getByText('Manual review (no automated check)')).toBeInTheDocument()
