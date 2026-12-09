@@ -232,23 +232,18 @@ Deno.serve(async (req) => {
       : null
     if (!templateType) return
     try {
-      const { data: u } = await supabase
-        .from('users')
-        .select('email, name, notification_preferences')
-        .eq('id', user.id)
-        .maybeSingle()
-      const email = String(u?.email ?? user.email ?? '').trim()
-      if (!email) return
-      if (u?.notification_preferences?.email_notifications === false) return
+      // send-notification-email resolves the address (users.email of userId)
+      // and the user's email preference itself; it accepts only the service
+      // role key from Edge Functions.
       const res = await postJson(
         `${SUPABASE_URL}/functions/v1/send-notification-email`,
         { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`, apikey: SUPABASE_SERVICE_ROLE_KEY },
         {
           type: 'template',
           templateType,
+          userId: user.id,
           data: {
-            email,
-            full_name: greetingName || String(u?.name ?? '').trim() || undefined,
+            full_name: greetingName || undefined,
             user_message: d.userMessage,
           },
         },

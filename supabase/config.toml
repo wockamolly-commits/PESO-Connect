@@ -385,6 +385,12 @@ verify_jwt = true
 # the platform JWT check rejects the new sb_secret_ keys.
 verify_jwt = false
 
+[functions.send-notification-email]
+# false on purpose: the notifications webhook authenticates with the
+# x-webhook-secret header (no JWT), and service-role callers are checked by the
+# function itself (constant time). Browser / end-user calls are refused.
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

@@ -255,3 +255,105 @@ Deploy order:
 SQL tests: `supabase/tests/signup_role.test.sql`. The older test files insert their own
 `public.users` fixtures, so each drops `on_auth_user_created` inside its own transaction
 (restored by the ROLLBACK).
+
+### 202612100005_notification_webhook_secret.sql — service-role key in the webhook, open email relay
+
+Two problems fixed together:
+
+- The dashboard webhook trigger `send-notification-email` on `public.notifications` called
+  `supabase_functions.http_request(...)` with a hard-coded `Authorization: Bearer <service-role JWT>`
+  header. The key was readable from the trigger definition and from every schema dump.
+  **Treat that key as leaked.**
+- The `send-notification-email` function accepted `{ type: 'template', data: { email } }`
+  from anyone (the browser called it directly), so it could send PESO-branded mail to any
+  address.
+
+Now:
+
+- The migration drops every `supabase_functions.http_request` trigger on `notifications` and
+  creates `notifications_email_webhook`: a SECURITY DEFINER function (search_path pinned,
+  EXECUTE revoked from `PUBLIC`/`anon`/`authenticated`) that reads the Vault secrets
+  `project_url` and `notification_webhook_secret` and posts `{ record: { id, user_id, type } }`
+  with `net.http_post` and header `x-webhook-secret`. No secret is in the file. If a secret
+  is missing or the call fails it raises a WARNING only: notifications still save.
+- `send-notification-email` (logic in `_shared/notificationEmail.ts`) accepts only
+  1. the webhook: `x-webhook-secret` = env `NOTIFICATION_WEBHOOK_SECRET` (constant-time;
+     unset or shorter than 32 characters = 401). It re-reads the row by id and emails the
+     row's `user_id` (`users.email`); nothing in the payload picks the recipient or the text;
+  2. other Edge Functions: `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>` (constant-time
+     compare), body `{ type: 'template', templateType, userId, data }`; the recipient is
+     `users.email` of `userId` (`data.email` / `data.to` are dropped). `kyc-verify` uses this.
+  End-user JWTs and the anon key get 403, calls without credentials 401. `verify_jwt = false`
+  in `supabase/config.toml` (the webhook has no JWT); the function checks every call itself.
+- The browser no longer calls the function. The emails it used to request now follow
+  notification rows that `create-notification` already validates:
+  `application_submitted` (applicant), `new_application` (employer),
+  `application_status_change` (applicant) and a new `registration_received` type (to oneself,
+  only after `registration_complete`, once per account). `create-notification` now takes
+  `job_title` (and `applicant_name` for `new_application`) from the database.
+  Admin KYC decisions are still emailed from `kyc_status` rows (`data.source = 'admin'`).
+
+Deploy order (production):
+
+1. Generate a webhook secret (keep it out of git and chat logs): `openssl rand -hex 32`.
+2. Function secret: `supabase secrets set NOTIFICATION_WEBHOOK_SECRET=<that value>`.
+3. Deploy the functions **before** applying the SQL, so the new webhook has a receiver that
+   understands it:
+   ```bash
+   supabase functions deploy send-notification-email --no-verify-jwt
+   supabase functions deploy create-notification
+   supabase functions deploy kyc-verify
+   ```
+   (`--no-verify-jwt` matches `config.toml`; without it the platform rejects the webhook.)
+   Do steps 3-5 back to back: between them the old trigger's calls are refused (400, it
+   sends no `x-webhook-secret`), so notification emails are skipped (the rows still save).
+   Browser calls from the old client build get 403 until step 6 (their emails are skipped,
+   nothing else breaks).
+4. Create the two Vault secrets in the SQL editor:
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+   select vault.create_secret('<the same webhook secret>', 'notification_webhook_secret');
+   ```
+   (To change one later: `select vault.update_secret(id, '<new value>') from vault.secrets where name = '...';`.)
+5. Apply `202612100005_notification_webhook_secret.sql`. Check that the old trigger is gone and
+   no trigger carries a bearer token:
+   ```sql
+   select tgname, pg_get_triggerdef(oid) ilike '%authorization%' as has_auth_header
+     from pg_trigger where tgrelid = 'public.notifications'::regclass and not tgisinternal;
+   ```
+   Expected: one row, `notifications_email_webhook | f`. Also delete the old webhook under
+   Dashboard → Database → Webhooks if it is still listed.
+6. Deploy the client build of this branch (registration / apply / status pages no longer
+   call the email function).
+7. Smoke-check: apply to a job (applicant and employer get emails), change an application
+   status, complete a jobseeker and an employer registration, approve/reject a KYC case as an
+   admin. In `net._http_response` the latest rows should have `status_code = 200`.
+8. **Rotate the leaked service-role key** (only after step 5, otherwise the old trigger would
+   stop sending emails). Two options, Dashboard → Project Settings → API Keys / JWT Keys:
+   - **Preferred: switch to the new API keys.** Create a publishable key and a secret key
+     (`sb_secret_...`), then disable the legacy JWT-based `anon` / `service_role` keys. This
+     revokes the leaked key without logging anyone out. Before disabling, move every client
+     to the new keys: the browser build (`VITE_SUPABASE_ANON_KEY` → the publishable key) and
+     every server-side user of the service key (below). Edge Functions get
+     `SUPABASE_SERVICE_ROLE_KEY` injected by the platform; check after the switch that
+     `kyc-purge-images` and `annual-verification-reset` cron jobs and the `kyc-verify` →
+     `send-notification-email` call still succeed (both compare the bearer with the injected
+     key, so update the cron jobs' bearer tokens to the new secret key).
+   - **Or rotate the legacy JWT secret.** This issues new `anon` and `service_role` keys and
+     invalidates the old ones immediately, **including the anon key and every user session**:
+     all users are logged out and the client build must be redeployed with the new anon key
+     at the same time.
+   Then update every place that holds the service key: the cron jobs' `Authorization`
+   headers (`annual-verification-reset`, `kyc-purge-images`), the local `.env`
+   (`SUPABASE_SERVICE_ROLE_KEY`, used by `scripts/seed-users.js`, `scripts/seed-diagnostic-workers.js`,
+   `scripts/backfill-*-embeddings.js`, `scripts/migrate-employer-legacy-docs.js`), and any CI or
+   password-manager copy. Schema dumps taken before step 5 (e.g. the `prod_schema.sql` used
+   for the local stack) contain the old key: delete them.
+
+Local stack: after applying 0005 the local trigger no longer points at production; with no
+Vault secrets it only logs a warning. To test emails locally, create the two Vault secrets
+with `project_url = http://supabase_kong_PESO-Connect:8000` (the gateway as seen from the DB
+container) and serve the function with `NOTIFICATION_WEBHOOK_SECRET` in its env file.
+
+SQL tests: `supabase/tests/notification_webhook.test.sql`; Vitest:
+`src/services/notificationEmail.test.js`.

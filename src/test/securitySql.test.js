@@ -84,9 +84,30 @@ describe('security SQL hardening artifacts', () => {
         expect(edgeFunction).toMatch(/validateNotification/)
         expect(edgeFunction).toMatch(/application_status_change/)
         expect(edgeFunction).toMatch(/account_status/)
-        expect(emailFunction).toMatch(/Raw direct emails are disabled/)
-        expect(emailFunction).toMatch(/escapeHtml/)
+        expect(emailFunction).toMatch(/handleNotificationEmail/)
         expect(emailFunction).not.toMatch(/GENERIC_TEMPLATE/)
+    })
+
+    it('authenticates send-notification-email callers and never trusts a recipient from the body', () => {
+        const config = readSql('supabase/config.toml')
+        const emailFunction = readSql('supabase/functions/send-notification-email/index.ts')
+        const shared = readSql('supabase/functions/_shared/notificationEmail.ts')
+        const emailService = readSql('src/services/emailService.js')
+        const webhookMigration = readSql('supabase/migrations/202612100005_notification_webhook_secret.sql')
+
+        expect(config).toMatch(/\[functions\.send-notification-email\]\s+(#[^\n]*\n\s*)*verify_jwt\s*=\s*false/)
+        expect(shared).toMatch(/NOTIFICATION_WEBHOOK_SECRET/)
+        expect(shared).toMatch(/timingSafeEqual\(token, serviceKey\)/)
+        expect(shared).toMatch(/escapeHtml/)
+        // the old relay read the recipient as String(data.email || '')
+        expect(shared).not.toMatch(/\(\s*(data|payload|body)\.(email|to)\b/)
+        // the browser never calls the email function
+        expect(emailService).not.toMatch(/functions\.invoke\('send-notification-email'/)
+        // no secret value in the webhook migration
+        expect(webhookMigration).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}/)
+        expect(webhookMigration).not.toMatch(/sb_secret_/)
+        expect(webhookMigration).toMatch(/vault\.decrypted_secrets/)
+        expect(webhookMigration).toMatch(/x-webhook-secret/)
     })
 
     it('keeps Cohere secrets out of production client code', () => {

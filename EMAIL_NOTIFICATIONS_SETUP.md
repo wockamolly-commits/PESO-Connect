@@ -1,5 +1,13 @@
 # Email Notifications Setup Guide
 
+> **Current setup (supersedes the EmailJS steps below):** emails are sent by the
+> `send-notification-email` Edge Function through Resend. It is not callable from the
+> browser: it accepts the notifications webhook (header `x-webhook-secret`) and
+> service-role calls from other Edge Functions only, and resolves every recipient
+> server-side. Setup and deploy steps: `supabase/migrations/README.md`, section
+> "Security fixes (202612100004 → 0005)".
+
+
 This guide explains how to set up email notifications for PESO Connect.
 
 ## Overview
