@@ -25,9 +25,7 @@ const JobseekerVerificationSection = ({
     setSortOrder,
     expandedId,
     setExpandedId,
-    actionLoading,
-    onApprove,
-    onReject,
+    onReviewed,
     onViewDocument,
     canApprove = true,
     canReject = true,
@@ -74,8 +72,8 @@ const JobseekerVerificationSection = ({
         <div className="animate-fade-in">
             <div className="flex items-center justify-between mb-6">
                 <div>
-                    <h2 className="text-2xl font-bold text-white mb-1">Jobseeker Verification</h2>
-                    <p className="text-slate-400 text-sm">Review and verify jobseeker registrations</p>
+                    <h2 className="text-2xl font-bold text-white mb-1">Jobseeker Credentials</h2>
+                    <p className="text-slate-400 text-sm">Review jobseekers&apos; education, licenses and certificates. Identity is checked in Identity Verification.</p>
                 </div>
                 {canDelete && (
                     <div className="flex items-center gap-1 bg-slate-800/60 rounded-lg p-1">
@@ -147,9 +145,7 @@ const JobseekerVerificationSection = ({
                                     jobseeker={jobseeker}
                                     expandedId={expandedId}
                                     setExpandedId={setExpandedId}
-                                    actionLoading={actionLoading}
-                                    onApprove={onApprove}
-                                    onReject={onReject}
+                                    onReviewed={onReviewed}
                                     onViewDocument={onViewDocument}
                                     canApprove={canApprove}
                                     canReject={canReject}

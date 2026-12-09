@@ -1,5 +1,5 @@
 import {
-    Building2, User, FileText, Shield, Maximize2,
+    Building2, User, FileText, Shield,
     ChevronDown, ChevronUp, CheckCircle, XCircle, Loader2, Trash2
 } from 'lucide-react'
 import PendingReverificationBadge from '../common/PendingReverificationBadge'
@@ -13,7 +13,6 @@ const EmployerCard = ({
     actionLoading,
     onApprove,
     onReject,
-    onViewDocument,
     canApprove = true,
     canReject = true,
     canDelete = false,
@@ -150,71 +149,10 @@ const EmployerCard = ({
                         </div>
                     </div>
 
-                    {/* Documents */}
-                    <div className="mt-6">
-                        <h4 className="font-semibold text-slate-200 mb-3 flex items-center gap-2 text-sm">
-                            <FileText className="w-4 h-4 text-indigo-400" />
-                            Uploaded Documents
-                        </h4>
-                        <div className="grid md:grid-cols-2 gap-3">
-                            {employer.gov_id_url ? (
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); onViewDocument(employer.gov_id_url, `Government ID \u2014 ${employer.company_name || employer.name}`) }}
-                                    className="group p-3 bg-slate-800/60 border border-slate-700/50 rounded-xl hover:border-indigo-500/30 hover:bg-slate-800 transition-all text-left"
-                                >
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2">
-                                            <FileText className="w-4 h-4 text-indigo-400" />
-                                            <span className="text-sm text-slate-300 font-medium">Government ID</span>
-                                        </div>
-                                        <Maximize2 className="w-4 h-4 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                    </div>
-                                    {employer.gov_id_url.startsWith('data:image') ? (
-                                        <img src={employer.gov_id_url} alt="Government ID"
-                                            className="w-full h-28 object-cover rounded-lg border border-slate-700" />
-                                    ) : (
-                                        <div className="flex items-center gap-2 h-28 justify-center bg-slate-800 rounded-lg border border-slate-700">
-                                            <FileText className="w-6 h-6 text-slate-600" />
-                                            <span className="text-xs text-slate-500">Click to view</span>
-                                        </div>
-                                    )}
-                                </button>
-                            ) : (
-                                <div className="flex items-center gap-3 p-3 bg-slate-800/30 border border-slate-800 rounded-xl">
-                                    <FileText className="w-5 h-5 text-slate-600" />
-                                    <span className="text-sm text-slate-500">Government ID &mdash; not uploaded</span>
-                                </div>
-                            )}
-
-                            {employer.business_permit_url ? (
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); onViewDocument(employer.business_permit_url, `Business Permit \u2014 ${employer.company_name || employer.name}`) }}
-                                    className="group p-3 bg-slate-800/60 border border-slate-700/50 rounded-xl hover:border-indigo-500/30 hover:bg-slate-800 transition-all text-left"
-                                >
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2">
-                                            <FileText className="w-4 h-4 text-indigo-400" />
-                                            <span className="text-sm text-slate-300 font-medium">Business Permit</span>
-                                        </div>
-                                        <Maximize2 className="w-4 h-4 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                    </div>
-                                    {employer.business_permit_url.startsWith('data:image') ? (
-                                        <img src={employer.business_permit_url} alt="Business Permit"
-                                            className="w-full h-28 object-cover rounded-lg border border-slate-700" />
-                                    ) : (
-                                        <div className="flex items-center gap-2 h-28 justify-center bg-slate-800 rounded-lg border border-slate-700">
-                                            <FileText className="w-6 h-6 text-slate-600" />
-                                            <span className="text-xs text-slate-500">Click to view</span>
-                                        </div>
-                                    )}
-                                </button>
-                            ) : (
-                                <div className="flex items-center gap-3 p-3 bg-slate-800/30 border border-slate-800 rounded-xl">
-                                    <FileText className="w-5 h-5 text-slate-600" />
-                                    <span className="text-sm text-slate-500">Business Permit &mdash; not uploaded</span>
-                                </div>
-                            )}
-                        </div>
+                    {/* Identity documents are reviewed in Identity Verification (KYC). */}
+                    <div className="mt-6 flex items-center gap-2 text-sm text-slate-500">
+                        <FileText className="w-4 h-4 text-slate-600" />
+                        Identity and business documents are reviewed in Identity Verification.
                     </div>
 
                     {/* Agreements */}

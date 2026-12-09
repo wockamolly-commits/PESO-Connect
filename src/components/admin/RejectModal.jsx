@@ -1,13 +1,23 @@
 import { Loader2, XCircle } from 'lucide-react'
 
-const RejectModal = ({ showRejectModal, rejectReason, setRejectReason, onReject, onClose, actionLoading }) => {
+const RejectModal = ({
+    showRejectModal,
+    rejectReason,
+    setRejectReason,
+    onReject,
+    onClose,
+    actionLoading,
+    title,
+    requireReason = false,
+}) => {
     if (!showRejectModal) return null
+    const missingReason = requireReason && !String(rejectReason ?? '').trim()
 
     return (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl animate-fade-in">
                 <h3 className="text-lg font-semibold text-white mb-2">
-                    Reject {showRejectModal.role === 'employer' ? 'Employer' : 'Jobseeker'}
+                    {title || `Reject ${showRejectModal.role === 'employer' ? 'Employer' : 'Jobseeker'}`}
                 </h3>
                 <p className="text-sm text-slate-400 mb-4">
                     Please provide a reason for rejection. This will be visible to the user.
@@ -27,7 +37,7 @@ const RejectModal = ({ showRejectModal, rejectReason, setRejectReason, onReject,
                     </button>
                     <button
                         onClick={() => onReject(showRejectModal.id, showRejectModal.role)}
-                        disabled={actionLoading === showRejectModal.id}
+                        disabled={actionLoading === showRejectModal.id || missingReason}
                         className="flex items-center gap-2 px-5 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-500 transition-colors font-medium text-sm disabled:opacity-50"
                     >
                         {actionLoading === showRejectModal.id ? (

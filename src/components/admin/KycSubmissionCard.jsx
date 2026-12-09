@@ -1,0 +1,276 @@
+import { useState } from 'react'
+import {
+    User, Building2, CheckCircle, XCircle, Loader2, FileText, Eye, ImageOff, ShieldCheck,
+} from 'lucide-react'
+import { getKycFiles } from '../../services/adminKycService'
+
+const FILE_LABELS = {
+    id_front: 'ID front',
+    id_back: 'ID back',
+    selfie: 'Selfie',
+    business_doc: 'Business document',
+}
+
+const STATUS_STYLES = {
+    needs_review: 'bg-amber-500/15 text-amber-400',
+    approved: 'bg-emerald-500/15 text-emerald-400',
+    rejected: 'bg-red-500/15 text-red-400',
+    error: 'bg-orange-500/15 text-orange-400',
+}
+
+const humanize = (value) => String(value ?? '').replace(/_/g, ' ')
+
+const joinName = (...parts) => parts.map(p => String(p ?? '').trim()).filter(Boolean).join(' ')
+
+const display = (value) => {
+    if (value === null || value === undefined || value === '') return '—'
+    return String(value)
+}
+
+const formatScore = (score) => (typeof score === 'number' ? String(Math.round(score * 100) / 100) : '—')
+
+/** Rows of "what the document says" next to "what the profile says". */
+const comparisonRows = (sub) => {
+    const extracted = sub.extracted || {}
+    if (sub.role === 'employer') {
+        const doc = extracted.business_doc || {}
+        return [
+            ['Name on ID', extracted.full_name, joinName(sub.representative_name) || joinName(sub.owner_name)],
+            ['ID type', extracted.id_type_detected, sub.id_type],
+            ['ID number', extracted.id_number, null],
+            ['Birthdate', extracted.birthdate, null],
+            ['ID expiry', extracted.expiry_date, null],
+            ['Business name', doc.business_name, sub.company_name],
+            ['Registration no.', doc.registration_number, sub.business_reg_number],
+            ['Business document', doc.doc_type, sub.business_doc_type],
+            ['Document validity', doc.validity_date, null],
+            ['Representative on document', doc.representative_name_if_present, sub.representative_name],
+        ]
+    }
+    return [
+        ['Name on ID', extracted.full_name, joinName(sub.first_name, sub.middle_name, sub.surname, sub.suffix)],
+        ['ID type', extracted.id_type_detected, sub.id_type],
+        ['ID number', extracted.id_number, null],
+        ['Birthdate', extracted.birthdate, null],
+        ['ID expiry', extracted.expiry_date, null],
+    ]
+}
+
+const KycSubmissionCard = ({
+    submission: sub,
+    busy = false,
+    highlighted = false,
+    onApprove,
+    onReject,
+    onViewDocument,
+}) => {
+    const [files, setFiles] = useState(null)
+    const [filesLoading, setFilesLoading] = useState(false)
+    const [filesError, setFilesError] = useState('')
+    const [purged, setPurged] = useState(Boolean(sub.images_purged_at))
+
+    const isEmployer = sub.role === 'employer'
+    const displayName = isEmployer
+        ? (sub.company_name || sub.user_name || 'Unnamed business')
+        : (joinName(sub.first_name, sub.middle_name, sub.surname, sub.suffix) || sub.user_name || 'Unnamed user')
+    const checks = sub.checks && typeof sub.checks === 'object' ? Object.entries(sub.checks) : []
+    const canDecide = sub.status === 'needs_review'
+    const decidedLabel = sub.status === 'needs_review'
+        ? null
+        : sub.decided_by ? 'Decided by an admin' : 'Decided automatically'
+
+    const loadFiles = async () => {
+        setFilesLoading(true)
+        setFilesError('')
+        try {
+            setFiles(await getKycFiles(sub.id))
+        } catch (err) {
+            if (err?.code === 'kyc_images_purged') setPurged(true)
+            else setFilesError(err?.message || 'Could not load the documents.')
+        } finally {
+            setFilesLoading(false)
+        }
+    }
+
+    return (
+        <div
+            data-submission-id={sub.id}
+            data-highlighted={highlighted ? 'true' : 'false'}
+            className={`bg-slate-900/80 backdrop-blur-sm border rounded-2xl overflow-hidden transition-colors ${highlighted
+                ? 'border-indigo-500/60 ring-2 ring-indigo-500/30'
+                : 'border-slate-800 hover:border-slate-700'}`}
+        >
+            {/* Summary */}
+            <div className="flex items-center justify-between p-5 gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                    <div className="w-11 h-11 bg-slate-800 rounded-xl flex items-center justify-center flex-shrink-0 border border-slate-700">
+                        {isEmployer
+                            ? <Building2 className="w-5 h-5 text-indigo-400" />
+                            : <User className="w-5 h-5 text-blue-400" />}
+                    </div>
+                    <div className="min-w-0">
+                        <h3 className="font-semibold text-slate-100 truncate">{displayName}</h3>
+                        <p className="text-sm text-slate-500 truncate">
+                            <span>{sub.email}</span>
+                            {' • '}{isEmployer ? 'Employer' : 'Jobseeker'}
+                            {' • '}Attempt {sub.attempt_count ?? 1}
+                        </p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                    {sub.reason_code && (
+                        <code className="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-300">{sub.reason_code}</code>
+                    )}
+                    <span className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize ${STATUS_STYLES[sub.status] || 'bg-slate-800 text-slate-300'}`}>
+                        {humanize(sub.status)}
+                    </span>
+                </div>
+            </div>
+
+            <div className="px-5 pb-5 border-t border-slate-800 pt-5 space-y-6">
+                <div className="grid lg:grid-cols-2 gap-6">
+                    {/* Extracted vs profile */}
+                    <div>
+                        <h4 className="font-semibold text-slate-200 mb-3 text-sm">Document vs profile</h4>
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="text-left text-xs text-slate-500">
+                                    <th className="py-1.5 pr-3 font-medium">Field</th>
+                                    <th className="py-1.5 pr-3 font-medium">On the document</th>
+                                    <th className="py-1.5 font-medium">On the profile</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {comparisonRows(sub).map(([label, fromDoc, fromProfile]) => (
+                                    <tr key={label} className="border-t border-slate-800/80">
+                                        <td className="py-1.5 pr-3 text-slate-500">{label}</td>
+                                        <td className="py-1.5 pr-3 text-slate-200 break-all">{display(fromDoc)}</td>
+                                        <td className="py-1.5 text-slate-200 break-all">{display(fromProfile)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Checks */}
+                    <div>
+                        <h4 className="font-semibold text-slate-200 mb-3 text-sm flex items-center gap-2">
+                            <ShieldCheck className="w-4 h-4 text-indigo-400" /> Automated checks
+                        </h4>
+                        {checks.length === 0 ? (
+                            <p className="text-sm text-slate-500">No checks were recorded.</p>
+                        ) : (
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="text-left text-xs text-slate-500">
+                                        <th className="py-1.5 pr-3 font-medium">Check</th>
+                                        <th className="py-1.5 pr-3 font-medium">Result</th>
+                                        <th className="py-1.5 pr-3 font-medium">Score</th>
+                                        <th className="py-1.5 font-medium">Detail</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {checks.map(([name, check]) => (
+                                        <tr key={name} className="border-t border-slate-800/80">
+                                            <td className="py-1.5 pr-3 text-slate-300">{name}</td>
+                                            <td className="py-1.5 pr-3">
+                                                <span className={check?.pass ? 'text-emerald-400' : 'text-red-400'}>
+                                                    {check?.pass ? 'Pass' : 'Fail'}
+                                                </span>
+                                            </td>
+                                            <td className="py-1.5 pr-3 text-slate-300">{formatScore(check?.score)}</td>
+                                            <td className="py-1.5 text-slate-500">{check?.detail || ''}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+                </div>
+
+                {/* Documents: loaded on request, each load is audited */}
+                <div>
+                    <h4 className="font-semibold text-slate-200 mb-3 text-sm flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-indigo-400" /> Documents
+                    </h4>
+                    {purged ? (
+                        <p className="flex items-center gap-2 text-sm text-slate-500">
+                            <ImageOff className="w-4 h-4" /> The images were deleted after the decision.
+                        </p>
+                    ) : files ? (
+                        files.length === 0 ? (
+                            <p className="text-sm text-slate-500">No files were uploaded for this submission.</p>
+                        ) : (
+                            <div className="flex flex-wrap gap-2">
+                                {files.map(file => (
+                                    <button
+                                        key={file.kind}
+                                        type="button"
+                                        onClick={() => onViewDocument?.(file.url, `${FILE_LABELS[file.kind] || humanize(file.kind)} — ${displayName}`)}
+                                        className="flex items-center gap-2 px-3 py-2 bg-slate-800/60 border border-slate-700/50 rounded-xl text-sm text-slate-300 hover:border-indigo-500/30 hover:bg-slate-800 transition-all"
+                                    >
+                                        <FileText className="w-4 h-4 text-indigo-400" />
+                                        {FILE_LABELS[file.kind] || humanize(file.kind)}
+                                    </button>
+                                ))}
+                            </div>
+                        )
+                    ) : (
+                        <div className="flex items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={loadFiles}
+                                disabled={filesLoading}
+                                className="flex items-center gap-2 px-4 py-2 bg-slate-800 text-slate-200 rounded-xl hover:bg-slate-700 transition-colors text-sm font-medium disabled:opacity-50"
+                            >
+                                {filesLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
+                                View documents
+                            </button>
+                            <span className="text-xs text-slate-500">Opening the documents is recorded in the audit log.</span>
+                        </div>
+                    )}
+                    {filesError && <p className="mt-2 text-sm text-red-400">{filesError}</p>}
+                </div>
+
+                {sub.user_message && sub.status !== 'needs_review' && (
+                    <p className="text-sm text-slate-400">
+                        <span className="text-slate-500">Message to the user:</span> {sub.user_message}
+                    </p>
+                )}
+
+                <div className="pt-4 border-t border-slate-800 flex items-center gap-3 flex-wrap">
+                    <span className="text-xs text-slate-600">
+                        Submitted {sub.created_at ? new Date(sub.created_at).toLocaleString() : '—'}
+                        {sub.decided_at && ` • Decided ${new Date(sub.decided_at).toLocaleString()}`}
+                        {decidedLabel && ` • ${decidedLabel}`}
+                    </span>
+                    {canDecide && (
+                        <div className="ml-auto flex items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={() => onApprove?.(sub)}
+                                disabled={busy}
+                                className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-500 transition-colors font-medium text-sm disabled:opacity-50"
+                            >
+                                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                                Approve
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onReject?.(sub)}
+                                disabled={busy}
+                                className="flex items-center gap-2 px-5 py-2.5 bg-red-600/80 text-white rounded-xl hover:bg-red-500 transition-colors font-medium text-sm disabled:opacity-50"
+                            >
+                                <XCircle className="w-4 h-4" />
+                                Reject
+                            </button>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    )
+}
+
+export { KycSubmissionCard }
+export default KycSubmissionCard

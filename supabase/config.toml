@@ -377,6 +377,9 @@ verify_jwt = false
 [functions.kyc-verify]
 verify_jwt = true
 
+[functions.kyc-admin-files]
+verify_jwt = true
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

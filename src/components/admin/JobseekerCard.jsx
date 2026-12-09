@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { toast } from 'sonner'
 import {
     User, FileText, Maximize2,
     ChevronDown, ChevronUp, CheckCircle, XCircle, Loader2,
@@ -6,6 +8,14 @@ import {
 import PendingReverificationBadge from '../common/PendingReverificationBadge'
 import { getCertificateSignedUrl } from '../../utils/certificateUtils'
 import { getResumeSignedUrl } from '../../utils/resumeUtils'
+import { reviewCredentials } from '../../services/adminKycService'
+import { RejectModal } from './RejectModal'
+
+const CREDENTIAL_STYLES = {
+    unreviewed: 'bg-slate-700/40 text-slate-300',
+    verified: 'bg-emerald-500/15 text-emerald-400',
+    rejected: 'bg-red-500/15 text-red-400',
+}
 
 const firstPresentValue = (...values) =>
     values
@@ -16,10 +26,8 @@ const JobseekerCard = ({
     jobseeker,
     expandedId,
     setExpandedId,
-    actionLoading,
-    onApprove,
-    onReject,
     onViewDocument,
+    onReviewed,
     canApprove = true,
     canReject = true,
     canDelete = false,
@@ -27,6 +35,29 @@ const JobseekerCard = ({
 }) => {
     const isExpanded = expandedId === jobseeker.id
     const status = jobseeker.jobseeker_status || 'pending'
+    const credentialsStatus = jobseeker.credentials_status || 'unreviewed'
+    const [reviewing, setReviewing] = useState(false)
+    const [rejectTarget, setRejectTarget] = useState(null)
+    const [rejectReason, setRejectReason] = useState('')
+
+    // Credentials review goes through admin_review_credentials, which checks
+    // approve_jobseekers / reject_jobseekers server-side and writes the audit log.
+    const review = async (action, reason = null) => {
+        setReviewing(true)
+        try {
+            await reviewCredentials(jobseeker.id, action, reason)
+            toast.success(action === 'approve' ? 'Credentials approved.' : 'Credentials rejected.')
+            setRejectTarget(null)
+            setRejectReason('')
+            onReviewed?.(jobseeker.id, action)
+        } catch (err) {
+            toast.error(`Failed to ${action} credentials`, {
+                description: err?.message || 'Please try again or contact a super-admin.',
+            })
+        } finally {
+            setReviewing(false)
+        }
+    }
     const identityName = firstPresentValue(jobseeker.display_name, jobseeker.full_name, jobseeker.name)
 
     const handleCertPathClick = async (e, path, title) => {
@@ -73,6 +104,9 @@ const JobseekerCard = ({
                     {jobseeker.profile_modified_since_verification && status === 'verified' && (
                         <PendingReverificationBadge />
                     )}
+                    <span className={`px-3 py-1 rounded-lg text-xs font-semibold ${CREDENTIAL_STYLES[credentialsStatus] || CREDENTIAL_STYLES.unreviewed}`}>
+                        Credentials: {credentialsStatus.charAt(0).toUpperCase() + credentialsStatus.slice(1)}
+                    </span>
                     <span className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold ${
                         status === 'pending'
                             ? 'bg-amber-500/15 text-amber-400'
@@ -363,6 +397,15 @@ const JobseekerCard = ({
                         </div>
                     </div>
 
+                    {/* Credentials rejection reason */}
+                    {credentialsStatus === 'rejected' && jobseeker.credentials_rejection_reason && (
+                        <div className="mt-4 p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
+                            <p className="text-sm text-red-300">
+                                <strong className="text-red-400">Credentials rejected:</strong> {jobseeker.credentials_rejection_reason}
+                            </p>
+                        </div>
+                    )}
+
                     {/* Rejection reason */}
                     {status === 'rejected' && jobseeker.rejection_reason && (
                         <div className="mt-4 p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
@@ -378,44 +421,44 @@ const JobseekerCard = ({
                         {jobseeker.updated_at && ` \u2022 Updated: ${new Date(jobseeker.updated_at).toLocaleString()}`}
                     </div>
 
-                    {/* Actions */}
+                    {/* Actions: credentials review (identity is reviewed in Identity Verification) */}
                     <div className="mt-5 pt-4 border-t border-slate-800 flex items-center gap-3">
-                        {status !== 'verified' && canApprove && (
+                        {credentialsStatus !== 'verified' && canApprove && (
                             <button
-                                onClick={() => onApprove(jobseeker.id, 'jobseeker')}
-                                disabled={actionLoading === jobseeker.id}
+                                onClick={() => review('approve')}
+                                disabled={reviewing}
                                 className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-500 transition-colors font-medium text-sm disabled:opacity-50"
                             >
-                                {actionLoading === jobseeker.id ? (
+                                {reviewing ? (
                                     <Loader2 className="w-4 h-4 animate-spin" />
                                 ) : (
                                     <CheckCircle className="w-4 h-4" />
                                 )}
-                                Verify
+                                Approve credentials
                             </button>
                         )}
-                        {status !== 'rejected' && canReject && (
+                        {credentialsStatus !== 'rejected' && canReject && (
                             <button
-                                onClick={() => onReject({ id: jobseeker.id, role: 'jobseeker' })}
-                                disabled={actionLoading === jobseeker.id}
+                                onClick={() => { setRejectReason(''); setRejectTarget({ id: jobseeker.id, role: 'jobseeker' }) }}
+                                disabled={reviewing}
                                 className="flex items-center gap-2 px-5 py-2.5 bg-red-600/80 text-white rounded-xl hover:bg-red-500 transition-colors font-medium text-sm disabled:opacity-50"
                             >
                                 <XCircle className="w-4 h-4" />
-                                Reject
+                                Reject credentials
                             </button>
                         )}
-                        {status === 'verified' && (
+                        {credentialsStatus === 'verified' && (
                             <span className="text-emerald-400 font-medium flex items-center gap-1.5 text-sm">
-                                <CheckCircle className="w-4 h-4" /> Jobseeker is verified
+                                <CheckCircle className="w-4 h-4" /> Credentials verified
                             </span>
                         )}
-                        {!canApprove && !canReject && status !== 'verified' && !canDelete && (
+                        {!canApprove && !canReject && credentialsStatus !== 'verified' && !canDelete && (
                             <span className="text-slate-500 text-xs">View only</span>
                         )}
                         {canDelete && (
                             <button
                                 onClick={() => onDelete(jobseeker)}
-                                disabled={actionLoading === jobseeker.id}
+                                disabled={reviewing}
                                 className="flex items-center gap-2 px-4 py-2.5 ml-auto text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors text-sm font-medium disabled:opacity-50"
                             >
                                 <Trash2 className="w-4 h-4" />
@@ -425,6 +468,20 @@ const JobseekerCard = ({
                     </div>
                 </div>
             )}
+
+            <RejectModal
+                showRejectModal={rejectTarget}
+                title="Reject credentials"
+                requireReason
+                rejectReason={rejectReason}
+                setRejectReason={setRejectReason}
+                onReject={() => {
+                    if (!rejectReason.trim()) return
+                    review('reject', rejectReason)
+                }}
+                onClose={() => { setRejectTarget(null); setRejectReason('') }}
+                actionLoading={reviewing ? jobseeker.id : ''}
+            />
         </div>
     )
 }

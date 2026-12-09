@@ -15,6 +15,29 @@ const renderSidebar = (adminAccess, props = {}) => render(
     />
 )
 
+describe('AdminSidebar verification items', () => {
+    it('shows Identity Verification with the needs-review badge to an admin with review_kyc', () => {
+        const onSectionChange = vi.fn()
+        renderSidebar({ admin_level: 'sub-admin', permissions: ['review_kyc'] }, { onSectionChange, sectionBadges: { kyc: 4 } })
+        const item = screen.getByRole('button', { name: /Identity Verification/ })
+        expect(item).toHaveTextContent('4')
+        fireEvent.click(item)
+        expect(onSectionChange).toHaveBeenCalledWith('kyc')
+    })
+
+    it('hides Identity Verification without review_kyc', () => {
+        renderSidebar({ admin_level: 'sub-admin', permissions: ['view_employers', 'view_jobseekers'] })
+        expect(screen.queryByRole('button', { name: /Identity Verification/ })).toBeNull()
+    })
+
+    it('names the jobseeker item Jobseeker Credentials and has no Employer Verification', () => {
+        renderSidebar({ admin_level: 'admin', permissions: [] })
+        expect(screen.getByRole('button', { name: 'Jobseeker Credentials' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Jobseeker Verification/ })).toBeNull()
+        expect(screen.queryByRole('button', { name: /Employer Verification/ })).toBeNull()
+    })
+})
+
 describe('AdminSidebar school items', () => {
     it('shows a single Schools item to a sub-admin with only view_school_hiring', () => {
         renderSidebar({ admin_level: 'sub-admin', permissions: ['view_school_hiring'] })

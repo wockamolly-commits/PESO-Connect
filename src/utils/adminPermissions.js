@@ -17,6 +17,7 @@ export const ALL_PERMISSIONS = [
     'view_jobseekers',
     'approve_jobseekers',
     'reject_jobseekers',
+    'review_kyc',
     'view_users',
     'export_jobseekers',
     'reverify_jobseeker_profiles',
@@ -49,7 +50,10 @@ export const SUPER_ADMIN_ONLY_PERMISSIONS = [
 // any one of the listed permissions opens the section.
 export const SECTION_PERMISSIONS = {
     overview: 'view_overview',
-    employers: 'view_employers',
+    // Identity verification (KYC) review queue for jobseekers and employers.
+    // It replaced the old Employer Verification section.
+    kyc: 'review_kyc',
+    // Jobseeker credentials review (identity is checked in the kyc section).
     jobseekers: 'view_jobseekers',
     users: 'view_users',
     reverification: 'reverify_profiles',
@@ -61,6 +65,16 @@ export const SECTION_PERMISSIONS = {
     schools: ['view_school_hiring', 'manage_schools'],
     admin_management: 'manage_admins',
 }
+
+// Section ids that were merged into another section; old links still open it.
+//   school_hiring -> schools (School Hiring and the directory share one page)
+//   employers     -> kyc     (employer identity is reviewed in the KYC queue)
+const SECTION_ALIASES = {
+    school_hiring: 'schools',
+    employers: 'kyc',
+}
+
+export const normalizeSection = (sectionId) => SECTION_ALIASES[sectionId] ?? sectionId
 
 /**
  * Returns true when the given adminAccess record belongs to a super-admin.
@@ -121,6 +135,7 @@ export const hasAdminPermission = (adminAccess, permission) => {
 
 // Explicit labels; every other key is humanized from its snake_case name.
 const PERMISSION_LABELS = {
+    review_kyc: 'Review identity verification (KYC)',
     view_school_hiring: 'View school hiring analytics',
     manage_schools: 'Manage schools',
 }

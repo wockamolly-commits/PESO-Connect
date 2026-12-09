@@ -1,13 +1,13 @@
 import {
     Shield, User, LogOut, ChevronRight,
-    LayoutDashboard, ClipboardList, Building2, Users, UserCog, Settings, Download, RefreshCw, Sparkles, CalendarDays, GraduationCap
+    LayoutDashboard, ClipboardList, ScanFace, Users, UserCog, Settings, Download, RefreshCw, Sparkles, CalendarDays, GraduationCap
 } from 'lucide-react'
 import { getVisibleAdminSections, isSuperAdmin } from '../../utils/adminPermissions'
 
 const ALL_NAV_ITEMS = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'employers', label: 'Employer Verification', icon: Building2 },
-    { id: 'jobseekers', label: 'Jobseeker Verification', icon: Users },
+    { id: 'kyc', label: 'Identity Verification', icon: ScanFace },
+    { id: 'jobseekers', label: 'Jobseeker Credentials', icon: Users },
     { id: 'reverification', label: 'Re-verification', icon: RefreshCw },
     { id: 'users', label: 'All Users', icon: ClipboardList },
     { id: 'jobseeker_export', label: 'Jobseeker Export', icon: Download },

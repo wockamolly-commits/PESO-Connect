@@ -1,23 +1,16 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { supabase } from '../../config/supabase'
 import { useAuth } from '../../contexts/AuthContext'
-import {
-    sendJobseekerVerifiedEmail,
-    sendJobseekerRejectedEmail,
-    sendEmployerApprovedEmail,
-    sendEmployerRejectedEmail
-} from '../../services/emailService'
-import { insertNotification } from '../../services/notificationService'
 import { Shield, Loader2, Lock } from 'lucide-react'
 import SkillInsights from './SkillInsights'
 import SchoolsPage from './SchoolsPage'
 import {
     hasAdminPermission,
     getVisibleAdminSections,
+    normalizeSection,
 } from '../../utils/adminPermissions'
-import { buildVerifiedSnapshot } from '../../utils/reverification'
 
 import {
     AdminAccountSettings,
@@ -25,13 +18,12 @@ import {
     AdminSidebar,
     AdminManagementSection,
     OverviewSection,
-    EmployerVerificationSection,
+    KycReviewSection,
     JobseekerVerificationSection,
     ReverificationQueue,
     UserManagementSection,
     JobseekerExportSection,
     DocumentViewer,
-    RejectModal,
     DeleteUserModal,
     EMPTY_FILTERS,
     JobFairManagementSection
@@ -40,9 +32,9 @@ import {
     ADMIN_DIRECTORY_PAGE_SIZE,
     fetchAdminDirectoryPage,
 } from '../../services/adminUserDirectoryService'
-import { getVerificationMetadata } from '../../utils/verificationUtils'
 import { useAdminNotifications } from '../../hooks/useAdminNotifications'
 import { adminListSchools } from '../../services/schoolService'
+import { countKycNeedsReview } from '../../services/adminKycService'
 
 const getNotificationTargetUserId = (notification) => {
     if (notification?.metadata?.user_id) return notification.metadata.user_id
@@ -157,13 +149,21 @@ const SetupPasswordModal = ({ onClose }) => {
     )
 }
 
-// School Hiring and the school directory were merged into one Schools page;
-// the old section id still opens it.
-const normalizeSection = (sectionId) => (sectionId === 'school_hiring' ? 'schools' : sectionId)
+// ?section=...&submissionId=... deep links (e.g. from KYC notifications).
+const readDeepLink = (search) => {
+    try {
+        const params = new URLSearchParams(search || '')
+        return { section: params.get('section'), submissionId: params.get('submissionId') }
+    } catch {
+        return { section: null, submissionId: null }
+    }
+}
 
 const AdminDashboard = ({ initialSection = 'overview' }) => {
     const { currentUser, userData, adminAccess, logout } = useAuth()
     const navigate = useNavigate()
+    const location = useLocation()
+    const deepLink = readDeepLink(location?.search)
 
     const {
         notifications,
@@ -184,12 +184,11 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const [pendingDeleteUser, setPendingDeleteUser] = useState(null)
     const [loading, setLoading] = useState(true)
 
-    const [activeSection, setActiveSection] = useState(() => normalizeSection(initialSection))
+    const [activeSection, setActiveSection] = useState(() => normalizeSection(deepLink.section || initialSection))
+    const [kycHighlightId, setKycHighlightId] = useState(() => deepLink.submissionId || null)
     const [activeTab, setActiveTab] = useState('pending')
     const [expandedId, setExpandedId] = useState(null)
     const [actionLoading, setActionLoading] = useState('')
-    const [rejectReason, setRejectReason] = useState('')
-    const [showRejectModal, setShowRejectModal] = useState(null)
     const [searchQuery, setSearchQuery] = useState('')
 
     const [showFilters, setShowFilters] = useState(false)
@@ -200,6 +199,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const [sidebarOpen, setSidebarOpen] = useState(true)
     const [reverificationQueue, setReverificationQueue] = useState([])
     const [pendingSchoolCount, setPendingSchoolCount] = useState(0)
+    const [kycNeedsReviewCount, setKycNeedsReviewCount] = useState(0)
     const [sectionRows, setSectionRows] = useState({
         employers: [],
         jobseekers: [],
@@ -237,12 +237,11 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const isSuper = adminAccess?.admin_level === 'admin'
     const canManageSchools = hasAdminPermission(adminAccess, 'manage_schools')
     const canViewSchoolHiring = hasAdminPermission(adminAccess, 'view_school_hiring')
+    const canReviewKyc = hasAdminPermission(adminAccess, 'review_kyc')
     const canViewEmployers = hasAdminPermission(adminAccess, 'view_employers')
     const canViewJobseekers = hasAdminPermission(adminAccess, 'view_jobseekers')
     const canViewEmployerCounts = canViewEmployers || hasAdminPermission(adminAccess, 'view_employer_overview') || hasAdminPermission(adminAccess, 'view_overall_overview')
     const canViewJobseekerCounts = canViewJobseekers || hasAdminPermission(adminAccess, 'view_jobseeker_overview') || hasAdminPermission(adminAccess, 'view_overall_overview')
-    const canApproveEmployers = hasAdminPermission(adminAccess, 'approve_employers')
-    const canRejectEmployers = hasAdminPermission(adminAccess, 'reject_employers')
     const canApproveJobseekers = hasAdminPermission(adminAccess, 'approve_jobseekers')
     const canRejectJobseekers = hasAdminPermission(adminAccess, 'reject_jobseekers')
     const canReverifyJobseekers = hasAdminPermission(adminAccess, 'reverify_jobseeker_profiles')
@@ -339,6 +338,21 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
         refreshPendingSchoolCount()
     }, [refreshPendingSchoolCount])
 
+    // Identity Verification badge: submissions waiting for a reviewer. One-row
+    // page of admin_kyc_queue (total_count); a failure leaves the badge as it was.
+    const refreshKycNeedsReviewCount = useCallback(async () => {
+        if (!canReviewKyc) return
+        try {
+            setKycNeedsReviewCount(await countKycNeedsReview())
+        } catch {
+            // Informational only.
+        }
+    }, [canReviewKyc])
+
+    useEffect(() => {
+        refreshKycNeedsReviewCount()
+    }, [refreshKycNeedsReviewCount])
+
     useEffect(() => {
         if (!adminAccess) return
         if (visibleSections.length > 0 && !visibleSections.includes(activeSection) && activeSection !== 'account_settings') {
@@ -347,8 +361,10 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     }, [activeSection, adminAccess, visibleSections])
 
     useEffect(() => {
-        setActiveSection(normalizeSection(initialSection))
-    }, [initialSection])
+        const link = readDeepLink(location?.search)
+        setActiveSection(normalizeSection(link.section || initialSection))
+        if (link.submissionId) setKycHighlightId(link.submissionId)
+    }, [initialSection, location?.search])
 
     const fetchData = async () => {
         setLoading(true)
@@ -462,18 +478,6 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
         }
     }
 
-    const PROFILE_TABLE = { employer: 'employer_profiles', jobseeker: 'jobseeker_profiles' }
-
-    const getKnownUserById = (userId) => {
-        const directoryRows = [
-            ...sectionRows.employers,
-            ...sectionRows.jobseekers,
-            ...sectionRows.users,
-        ]
-
-        return directoryRows.find(u => u.id === userId) || allUsers.find(u => u.id === userId)
-    }
-
     const handleDeleteUser = (deletedUserId) => {
         setAllUsers(prev => prev.filter(u => u.id !== deletedUserId))
         setSectionRows(prev => ({
@@ -482,212 +486,6 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
         }))
         setSectionTotals(prev => ({ ...prev, users: Math.max(0, prev.users - 1) }))
         toast.success('User deleted successfully.')
-    }
-
-    const updateProfileRobust = async (profileTable, fullPayload) => {
-        const { id, ...payloadWithoutId } = fullPayload
-        const { error } = await supabase.from(profileTable).update(payloadWithoutId).eq('id', id)
-        if (!error) return
-
-        const msg = (error.message || '').toLowerCase()
-        const isMissingColumn =
-            msg.includes('could not find') ||
-            msg.includes('column') ||
-            msg.includes('pgrst204') ||
-            (error.code && (error.code === 'PGRST204' || error.code === '42703'))
-
-        if (isMissingColumn) {
-            console.warn('[updateProfileRobust] missing column in profile table - retrying without verification year fields:', error.message)
-            const {
-                verified_for_year: _verifiedForYear,
-                verification_expires_at: _verificationExpiresAt,
-                ...fallbackPayload
-            } = payloadWithoutId
-            const { error: fallbackErr } = await supabase.from(profileTable).update(fallbackPayload).eq('id', id)
-            if (fallbackErr) throw fallbackErr
-            return
-        }
-
-        throw error
-    }
-
-    const handleApprove = async (userId, userRole) => {
-        if (userRole === 'employer' && !canApproveEmployers) {
-            console.warn('[RBAC] approve_employers permission denied')
-            return
-        }
-        if (userRole === 'jobseeker' && !canApproveJobseekers) {
-            console.warn('[RBAC] approve_jobseekers permission denied')
-            return
-        }
-
-        setActionLoading(userId)
-        try {
-            const now = new Date().toISOString()
-            const verificationMeta = getVerificationMetadata()
-
-            const { error: updateError } = await supabase
-                .from('users')
-                .update({ is_verified: true, ...verificationMeta, updated_at: now })
-                .eq('id', userId)
-            if (updateError) throw updateError
-
-            const profileTable = PROFILE_TABLE[userRole]
-            if (profileTable) {
-                const existingUser = getKnownUserById(userId) || {}
-                const profileUpdate = {
-                    id: userId,
-                    rejection_reason: '',
-                    updated_at: now,
-                    is_verified: true,
-                    profile_modified_since_verification: false,
-                    verified_snapshot: buildVerifiedSnapshot(userRole, existingUser),
-                    ...verificationMeta,
-                }
-                if (userRole === 'employer') profileUpdate.employer_status = 'approved'
-                else if (userRole === 'jobseeker') profileUpdate.jobseeker_status = 'verified'
-
-                await updateProfileRobust(profileTable, profileUpdate)
-            }
-
-            try {
-                const user = getKnownUserById(userId)
-                if (user) {
-                    if (userRole === 'employer') {
-                        await sendEmployerApprovedEmail({
-                            email: user.email,
-                            representative_name: user.representative_name || user.name,
-                            company_name: user.company_name
-                        })
-                        await insertNotification(
-                            userId,
-                            'account_status',
-                            'Account Approved',
-                            'Your employer account has been successfully verified! You can now post jobs.',
-                            { status: 'approved' }
-                        )
-                    } else if (userRole === 'jobseeker') {
-                        await sendJobseekerVerifiedEmail({
-                            email: user.email,
-                            full_name: user.display_name || user.full_name || user.name
-                        })
-                        await insertNotification(
-                            userId,
-                            'account_status',
-                            'Account Verified',
-                            'Your jobseeker account has been successfully verified! You can now apply for jobs.',
-                            { status: 'verified' }
-                        )
-                    }
-                }
-            } catch (emailError) {
-                console.error('Failed to send approval email:', emailError)
-            }
-        } catch (error) {
-            console.error('Error approving user:', error)
-            toast.error('Failed to approve user', {
-                description: error?.message || 'Please try again or contact a super-admin.',
-            })
-        } finally {
-            setActionLoading('')
-            await fetchData()
-            if (['employers', 'jobseekers', 'users'].includes(activeSection)) {
-                await loadSectionData(activeSection)
-            }
-        }
-    }
-
-    const handleReject = async (userId, userRole) => {
-        if (userRole === 'employer' && !canRejectEmployers) {
-            console.warn('[RBAC] reject_employers permission denied')
-            return
-        }
-        if (userRole === 'jobseeker' && !canRejectJobseekers) {
-            console.warn('[RBAC] reject_jobseekers permission denied')
-            return
-        }
-
-        setActionLoading(userId)
-        try {
-            const now = new Date().toISOString()
-
-            const { error: updateError } = await supabase
-                .from('users')
-                .update({
-                    is_verified: false,
-                    verified_for_year: null,
-                    verification_expires_at: null,
-                    updated_at: now,
-                })
-                .eq('id', userId)
-            if (updateError) throw updateError
-
-            const profileTable = PROFILE_TABLE[userRole]
-            if (profileTable) {
-                const profileUpdate = {
-                    id: userId,
-                    rejection_reason: rejectReason,
-                    updated_at: now,
-                    is_verified: false,
-                    verified_for_year: null,
-                    verification_expires_at: null,
-                }
-                if (userRole === 'employer') profileUpdate.employer_status = 'rejected'
-                else if (userRole === 'jobseeker') profileUpdate.jobseeker_status = 'rejected'
-
-                await updateProfileRobust(profileTable, profileUpdate)
-            }
-
-            try {
-                const user = getKnownUserById(userId)
-                if (user) {
-                    if (userRole === 'employer') {
-                        await sendEmployerRejectedEmail({
-                            email: user.email,
-                            representative_name: user.representative_name || user.name,
-                            company_name: user.company_name,
-                            rejection_reason: rejectReason
-                        })
-                        await insertNotification(
-                            userId,
-                            'account_status',
-                            'Account Rejected',
-                            'Your employer registration was rejected.',
-                            { status: 'rejected' }
-                        )
-                    } else if (userRole === 'jobseeker') {
-                        await sendJobseekerRejectedEmail({
-                            email: user.email,
-                            full_name: user.display_name || user.full_name || user.name,
-                            rejection_reason: rejectReason
-                        })
-                        await insertNotification(
-                            userId,
-                            'account_status',
-                            'Account Rejected',
-                            'Your jobseeker registration was rejected.',
-                            { status: 'rejected' }
-                        )
-                    }
-                }
-            } catch (emailError) {
-                console.error('Failed to send rejection email:', emailError)
-            }
-
-            setShowRejectModal(null)
-            setRejectReason('')
-        } catch (error) {
-            console.error('Error rejecting user:', error)
-            toast.error('Failed to reject user', {
-                description: error?.message || 'Please try again or contact a super-admin.',
-            })
-        } finally {
-            setActionLoading('')
-            await fetchData()
-            if (['employers', 'jobseekers', 'users'].includes(activeSection)) {
-                await loadSectionData(activeSection)
-            }
-        }
     }
 
     const handleLogout = async () => {
@@ -708,8 +506,10 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
             const section = url.searchParams.get('section')
             const tab = url.searchParams.get('tab')
             const targetUserId = getNotificationTargetUserId(notification)
+            const submissionId = url.searchParams.get('submissionId')
             if (section) {
                 setActiveSection(normalizeSection(section))
+                setKycHighlightId(submissionId || null)
                 if (tab) setActiveTab(tab)
                 setExpandedId(targetUserId || null)
                 setSearchQuery('')
@@ -776,33 +576,6 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
         setDocumentViewer({ src, title })
     }
 
-    const getFilteredEmployers = () => {
-        let filtered = sectionRows.employers
-
-        if (filters.location) {
-            const loc = filters.location.toLowerCase()
-            filtered = filtered.filter(e =>
-                (e.business_address || '').toLowerCase().includes(loc) ||
-                (e.city || '').toLowerCase().includes(loc) ||
-                (e.province || '').toLowerCase().includes(loc)
-            )
-        }
-        if (filters.dateFrom) {
-            filtered = filtered.filter(e => {
-                const createdDate = e.created_at ? new Date(e.created_at) : null
-                return createdDate && createdDate >= new Date(filters.dateFrom)
-            })
-        }
-        if (filters.dateTo) {
-            filtered = filtered.filter(e => {
-                const createdDate = e.created_at ? new Date(e.created_at) : null
-                return createdDate && createdDate <= new Date(filters.dateTo + 'T23:59:59')
-            })
-        }
-
-        return filtered
-    }
-
     // ── Scoped analytics counts ──
     // Sub-admins only see counts for the role they are authorized to manage.
     // The employers/jobseekers arrays are already scoped in fetchData,
@@ -843,10 +616,10 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
         )
     }
 
-    const filteredEmployers = getFilteredEmployers()
     const filteredUsers = sectionRows.users
     const displayedJobseekers = sectionRows.jobseekers
     const sectionBadges = {
+        kyc: canReviewKyc ? kycNeedsReviewCount : 0,
         schools: canManageSchools ? pendingSchoolCount : 0,
         reverification: reverificationQueue.filter((item) => allowedReverificationRoles.includes(item.roleLabel)).length,
     }
@@ -896,45 +669,20 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                                 dashboardCounts={dashboardCounts}
                                 employerCounts={employerCounts}
                                 jobseekerCounts={jobseekerCounts}
-                                setActiveSection={setActiveSection}
+                                setActiveSection={(sectionId) => setActiveSection(normalizeSection(sectionId))}
                                 setActiveTab={setActiveTab}
                                 adminAccess={adminAccess}
                             />
                             : renderUnauthorized('Overview')
                     )}
 
-                    {activeSection === 'employers' && (
-                        hasAdminPermission(adminAccess, 'view_employers')
-                            ? <EmployerVerificationSection
-                                filteredEmployers={filteredEmployers}
-                                totalCount={sectionTotals.employers}
-                                hasMore={sectionHasMore.employers}
-                                isFetching={sectionLoading.employers}
-                                isLoadingMore={sectionLoadingMore.employers}
-                                onLoadMore={() => loadSectionData('employers', { append: true, offset: sectionRows.employers.length })}
-                                employerCounts={employerCounts}
-                                activeTab={activeTab}
-                                setActiveTab={setActiveTab}
-                                searchQuery={searchQuery}
-                                setSearchQuery={setSearchQuery}
-                                showFilters={showFilters}
-                                setShowFilters={setShowFilters}
-                                filters={filters}
-                                setFilters={setFilters}
-                                sortOrder={sortOrder}
-                                setSortOrder={setSortOrder}
-                                expandedId={expandedId}
-                                setExpandedId={setExpandedId}
-                                actionLoading={actionLoading}
-                                onApprove={handleApprove}
-                                onReject={setShowRejectModal}
-                                onViewDocument={handleViewDocument}
-                                canApprove={canApproveEmployers}
-                                canReject={canRejectEmployers}
-                                canDelete={canDeleteUsers}
-                                onDelete={setPendingDeleteUser}
+                    {activeSection === 'kyc' && (
+                        canReviewKyc
+                            ? <KycReviewSection
+                                highlightSubmissionId={kycHighlightId}
+                                onChanged={refreshKycNeedsReviewCount}
                             />
-                            : renderUnauthorized('Employer Verification')
+                            : renderUnauthorized('Identity Verification')
                     )}
 
                     {activeSection === 'jobseekers' && (
@@ -959,16 +707,14 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                                 setSortOrder={setSortOrder}
                                 expandedId={expandedId}
                                 setExpandedId={setExpandedId}
-                                actionLoading={actionLoading}
-                                onApprove={handleApprove}
-                                onReject={setShowRejectModal}
+                                onReviewed={() => loadSectionData('jobseekers')}
                                 onViewDocument={handleViewDocument}
                                 canApprove={canApproveJobseekers}
                                 canReject={canRejectJobseekers}
                                 canDelete={canDeleteUsers}
                                 onDelete={setPendingDeleteUser}
                             />
-                            : renderUnauthorized('Jobseeker Verification')
+                            : renderUnauthorized('Jobseeker Credentials')
                     )}
 
                     {activeSection === 'users' && (
@@ -1058,15 +804,6 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
             <DocumentViewer
                 documentViewer={documentViewer}
                 onClose={() => setDocumentViewer(null)}
-            />
-
-            <RejectModal
-                showRejectModal={showRejectModal}
-                rejectReason={rejectReason}
-                setRejectReason={setRejectReason}
-                onReject={handleReject}
-                onClose={() => { setShowRejectModal(null); setRejectReason('') }}
-                actionLoading={actionLoading}
             />
 
             {showSetupPassword && (

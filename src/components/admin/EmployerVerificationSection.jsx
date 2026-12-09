@@ -28,7 +28,6 @@ const EmployerVerificationSection = ({
     actionLoading,
     onApprove,
     onReject,
-    onViewDocument,
     canApprove = true,
     canReject = true,
     canDelete = false,
@@ -123,7 +122,6 @@ const EmployerVerificationSection = ({
                                     actionLoading={actionLoading}
                                     onApprove={onApprove}
                                     onReject={onReject}
-                                    onViewDocument={onViewDocument}
                                     canApprove={canApprove}
                                     canReject={canReject}
                                     canDelete={canDelete}

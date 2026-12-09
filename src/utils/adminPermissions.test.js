@@ -5,6 +5,7 @@ import {
     getVisibleAdminSections,
     getPermissionLabel,
     formatPermissionList,
+    normalizeSection,
     ALL_PERMISSIONS,
     SUPER_ADMIN_ONLY_PERMISSIONS,
     SECTION_PERMISSIONS,
@@ -130,7 +131,8 @@ describe('getVisibleAdminSections', () => {
     it('returns only sections the sub-admin can access', () => {
         const visible = getVisibleAdminSections(subAdminReadOnly)
         expect(visible).toContain('overview')
-        expect(visible).toContain('employers')
+        expect(visible).not.toContain('employers')
+        expect(visible).not.toContain('kyc')
         expect(visible).toContain('jobseekers')
         expect(visible).not.toContain('admin_management')
         expect(visible).not.toContain('users')
@@ -255,6 +257,43 @@ describe('granular overview permissions', () => {
     it('overview section appears for sub-admin with jobseeker overview permission', () => {
         const jsOverview = { admin_level: 'sub-admin', permissions: ['view_jobseeker_overview'] }
         expect(getVisibleAdminSections(jsOverview)).toContain('overview')
+    })
+})
+
+describe('KYC review permission', () => {
+    it('is in the full permission list and gates the kyc section', () => {
+        expect(ALL_PERMISSIONS).toContain('review_kyc')
+        expect(SECTION_PERMISSIONS.kyc).toBe('review_kyc')
+    })
+
+    it('the old employers section is gone; jobseekers stays on view_jobseekers', () => {
+        expect(SECTION_PERMISSIONS).not.toHaveProperty('employers')
+        expect(SECTION_PERMISSIONS.jobseekers).toBe('view_jobseekers')
+    })
+
+    it('getVisibleAdminSections includes kyc only with review_kyc', () => {
+        const withKyc = { admin_level: 'sub-admin', permissions: ['review_kyc'] }
+        const withoutKyc = { admin_level: 'sub-admin', permissions: ['view_employers', 'approve_employers', 'view_jobseekers'] }
+        expect(getVisibleAdminSections(withKyc)).toContain('kyc')
+        expect(getVisibleAdminSections(withoutKyc)).not.toContain('kyc')
+        expect(getVisibleAdminSections(superAdminRow)).toContain('kyc')
+        expect(hasAdminPermission(superAdminRow, 'review_kyc')).toBe(true)
+    })
+
+    it('has a human label', () => {
+        expect(getPermissionLabel('review_kyc')).toBe('Review identity verification (KYC)')
+    })
+})
+
+describe('normalizeSection', () => {
+    it('maps employers to kyc', () => {
+        expect(normalizeSection('employers')).toBe('kyc')
+    })
+
+    it('maps school_hiring to schools and leaves other ids alone', () => {
+        expect(normalizeSection('school_hiring')).toBe('schools')
+        expect(normalizeSection('jobseekers')).toBe('jobseekers')
+        expect(normalizeSection('kyc')).toBe('kyc')
     })
 })
 
