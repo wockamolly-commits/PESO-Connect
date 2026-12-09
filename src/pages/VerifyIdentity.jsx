@@ -11,7 +11,14 @@ import CameraCapture from '../components/kyc/CameraCapture'
 import IdImageInput from '../components/kyc/IdImageInput'
 import KycStatusPanel from '../components/kyc/KycStatusPanel'
 
-const SHOW_PANEL_STATUSES = ['processing', 'needs_review', 'approved']
+const SHOW_PANEL_STATUSES = ['processing', 'needs_review']
+const IN_PROGRESS_MESSAGE = 'You already have a verification in progress. Wait a few minutes (up to 10) for it to expire, then try again.'
+const WINDOW_ENDED_MESSAGE = 'Your 10-minute window ended. Press Continue to start a new attempt.'
+
+const formatRemaining = (ms) => {
+    const total = Math.max(0, Math.ceil(ms / 1000))
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
 
 const VerifyIdentity = () => {
     const { currentUser, userData, fetchUserData } = useAuth()
@@ -29,9 +36,14 @@ const VerifyIdentity = () => {
     const [businessDocType, setBusinessDocType] = useState('')
     const [files, setFiles] = useState({})
     const [pose, setPose] = useState('')
+    const [captureKey, setCaptureKey] = useState(0)
     const [error, setError] = useState('')
     const [starting, setStarting] = useState(false)
-    const submissionRef = useRef(null)
+    const [attempt, setAttempt] = useState(null) // { submissionId, pose, expiresAt }
+    const [now, setNow] = useState(() => Date.now())
+    const attemptRef = useRef(null)
+    const uploadedRef = useRef(new Set()) // kinds already stored for the current attempt
+    const checkPendingRef = useRef(false) // uploads done, check not completed
 
     useEffect(() => {
         if (isHomeowner) return undefined
@@ -39,14 +51,42 @@ const VerifyIdentity = () => {
         getMyLatestKyc()
             .then(latest => {
                 if (cancelled) return
-                if (latest && SHOW_PANEL_STATUSES.includes(latest.status)) {
+                if (userData?.kyc_status === 'verified') {
+                    setResult({ status: 'approved', userMessage: null })
+                } else if (latest && SHOW_PANEL_STATUSES.includes(latest.status)) {
                     setResult({ status: latest.status, userMessage: latest.userMessage })
                 }
             })
             .catch(() => { /* fall through to the wizard */ })
             .finally(() => { if (!cancelled) setLoading(false) })
         return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isHomeowner])
+
+    const isLive = (a) => !!a && Date.parse(a.expiresAt) > Date.now()
+
+    const discardAttempt = () => {
+        attemptRef.current = null
+        uploadedRef.current = new Set()
+        checkPendingRef.current = false
+        setAttempt(null)
+    }
+
+    // Countdown; when the window closes the attempt is dropped and the next one starts fresh.
+    const stepKey = steps[stepIndex]
+    useEffect(() => {
+        if (!attempt || result) return undefined
+        const id = setInterval(() => {
+            setNow(Date.now())
+            if (!isLive(attemptRef.current)) {
+                discardAttempt()
+                setStepIndex(i => (steps[i] === 'selfie' ? i - 1 : i))
+                setError(WINDOW_ENDED_MESSAGE)
+            }
+        }, 1000)
+        return () => clearInterval(id)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [attempt, result, stepKey])
 
     if (isHomeowner) return <Navigate to="/dashboard" replace />
 
@@ -64,9 +104,16 @@ const VerifyIdentity = () => {
         }
     }
 
-    // Entering the selfie step starts the attempt so the 10-minute window opens now.
+    // Entering the selfie step opens the 10-minute window. An unexpired attempt is reused
+    // so Back/Continue or a camera retry never leaves a dangling one that blocks the next start.
     const beginSelfie = async () => {
         setError('')
+        if (isLive(attemptRef.current)) {
+            setPose(attemptRef.current.pose)
+            setStepIndex(steps.indexOf('selfie'))
+            return
+        }
+        discardAttempt()
         setStarting(true)
         try {
             const started = await startKyc({
@@ -74,11 +121,15 @@ const VerifyIdentity = () => {
                 idType,
                 businessDocType: isEmployer ? businessDocType : null,
             })
-            submissionRef.current = started.submissionId
+            const next = { submissionId: started.submissionId, pose: started.pose, expiresAt: started.expiresAt }
+            attemptRef.current = next
+            setAttempt(next)
+            setNow(Date.now())
             setPose(started.pose)
             setStepIndex(steps.indexOf('selfie'))
         } catch (err) {
-            setError(err instanceof KycError ? err.message : KYC_ERROR_MESSAGES.kyc_unknown)
+            if (err instanceof KycError && err.code === 'kyc_in_progress') setError(IN_PROGRESS_MESSAGE)
+            else setError(err instanceof KycError ? err.message : KYC_ERROR_MESSAGES.kyc_unknown)
         } finally {
             setStarting(false)
         }
@@ -90,26 +141,54 @@ const VerifyIdentity = () => {
         else setStepIndex(i => i + 1)
     }
 
-    const handleSelfie = async (blob) => {
-        setError('')
+    const runCheck = async (submissionId) => {
         setResult({ status: 'processing', userMessage: null })
-        const submissionId = submissionRef.current
         try {
-            const toUpload = { ...files, selfie: blob }
-            for (const [kind, file] of Object.entries(toUpload)) {
-                await uploadKycImage(currentUser.uid, submissionId, kind, file)
-            }
             const outcome = await runKycCheck(submissionId)
+            checkPendingRef.current = false
             setResult({ status: outcome.status, userMessage: outcome.userMessage })
             if (outcome.status === 'approved') await fetchUserData(currentUser.uid)
         } catch (err) {
-            // A failed upload or check leaves the attempt unusable; let the user start over.
+            // Network failure: the check is idempotent, so retry re-invokes it on the same submission.
+            checkPendingRef.current = true
             setResult({ status: 'error', userMessage: err instanceof KycError ? err.message : null })
         }
     }
 
+    const handleSelfie = async (blob) => {
+        setError('')
+        const current = attemptRef.current
+        if (!isLive(current)) {
+            discardAttempt()
+            setStepIndex(i => Math.max(0, i - 1))
+            setError(WINDOW_ENDED_MESSAGE)
+            return
+        }
+        const toUpload = { ...files, selfie: blob }
+        try {
+            await Promise.all(
+                Object.entries(toUpload)
+                    .filter(([kind]) => !uploadedRef.current.has(kind))
+                    .map(async ([kind, file]) => {
+                        await uploadKycImage(currentUser.uid, current.submissionId, kind, file)
+                        uploadedRef.current.add(kind)
+                    }),
+            )
+        } catch (err) {
+            // Stay on the selfie step with the same attempt; only the missing files are re-sent.
+            setError(err instanceof KycError ? err.message : KYC_ERROR_MESSAGES.kyc_upload_failed)
+            setCaptureKey(k => k + 1)
+            return
+        }
+        await runCheck(current.submissionId)
+    }
+
     const retry = () => {
-        submissionRef.current = null
+        if (checkPendingRef.current && isLive(attemptRef.current)) {
+            runCheck(attemptRef.current.submissionId)
+            return
+        }
+        discardAttempt()
         setFiles({})
         setPose('')
         setError('')
@@ -190,7 +269,12 @@ const VerifyIdentity = () => {
                         <p className="text-sm text-gray-600">
                             Take a live selfie following the instruction below. You have 10 minutes.
                         </p>
-                        <CameraCapture pose={pose} onCapture={handleSelfie} />
+                        {attempt && (
+                            <p className="text-sm font-medium text-gray-700" aria-live="off">
+                                Time left: {formatRemaining(Date.parse(attempt.expiresAt) - now)}
+                            </p>
+                        )}
+                        <CameraCapture key={captureKey} pose={pose} onCapture={handleSelfie} />
                     </div>
                 )
             default:
@@ -204,6 +288,11 @@ const VerifyIdentity = () => {
                 <div className="mb-6 text-center">
                     <ShieldCheck className="mx-auto mb-2 h-10 w-10 text-primary-600" />
                     <h1 className="text-2xl font-bold text-gray-900">Verify your identity</h1>
+                    {userData?.kyc_status === 'required' && (
+                        <p className="mt-2 text-sm text-amber-700">
+                            Your account needs to be verified again before you can continue. Please complete the steps below.
+                        </p>
+                    )}
                 </div>
                 <div className="card">
                     {result ? (

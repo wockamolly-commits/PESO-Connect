@@ -59,7 +59,7 @@ const next = () => userEvent.click(screen.getByRole('button', { name: /continue|
 beforeEach(() => {
     vi.clearAllMocks()
     m.getMyLatestKyc.mockResolvedValue(null)
-    m.startKyc.mockResolvedValue({ submissionId: 's1', pose: 'Raise two fingers.', expiresAt: '2026-12-09T12:00:00Z' })
+    m.startKyc.mockResolvedValue({ submissionId: 's1', pose: 'Raise two fingers.', expiresAt: new Date(Date.now() + 600000).toISOString() })
     m.uploadKycImage.mockImplementation(async (_u, _s, kind) => `u1/s1/${kind}.jpg`)
     m.runKycCheck.mockResolvedValue({ status: 'approved', reasonCode: null, userMessage: null })
     setAuth({ role: 'user', subtype: 'jobseeker' })
@@ -144,5 +144,67 @@ describe('VerifyIdentity', () => {
         renderPage()
         expect(await screen.findByText(/Under review by PESO staff/)).toBeInTheDocument()
         expect(screen.queryByRole('checkbox')).toBeNull()
+    })
+
+    const toSelfie = async () => {
+        await accept()
+        await next()
+        await userEvent.click(await screen.findByRole('button', { name: /Provide ID front/ }))
+        await next()
+        await userEvent.click(await screen.findByRole('button', { name: /Provide ID back/ }))
+        await next()
+        await screen.findByRole('button', { name: /Capture selfie/ })
+    }
+
+    it('reuses the open attempt after Back and Continue (startKyc called once)', async () => {
+        renderPage()
+        await toSelfie()
+        await userEvent.click(screen.getByRole('button', { name: /back/i }))
+        await next()
+        expect(await screen.findByRole('button', { name: /Capture selfie/ })).toBeInTheDocument()
+        expect(m.startKyc).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts a fresh attempt once the window has expired', async () => {
+        m.startKyc
+            .mockResolvedValueOnce({ submissionId: 's1', pose: 'p1', expiresAt: new Date(Date.now() - 1000).toISOString() })
+            .mockResolvedValueOnce({ submissionId: 's2', pose: 'p2', expiresAt: new Date(Date.now() + 600000).toISOString() })
+        renderPage()
+        await toSelfie()
+        await userEvent.click(screen.getByRole('button', { name: /Capture selfie/ }))
+        expect(await screen.findByText(/10-minute window ended/)).toBeInTheDocument()
+        await next()
+        expect(await screen.findByText('p2')).toBeInTheDocument()
+        expect(m.startKyc).toHaveBeenCalledTimes(2)
+    })
+
+    it('re-invokes runKycCheck on the same submission after a network failure', async () => {
+        m.runKycCheck
+            .mockRejectedValueOnce(new Error('network'))
+            .mockResolvedValueOnce({ status: 'approved', reasonCode: null, userMessage: null })
+        renderPage()
+        await toSelfie()
+        await userEvent.click(screen.getByRole('button', { name: /Capture selfie/ }))
+        await userEvent.click(await screen.findByRole('button', { name: /retry/i }))
+        expect(await screen.findByText(/You're verified/)).toBeInTheDocument()
+        expect(m.runKycCheck).toHaveBeenNthCalledWith(1, 's1')
+        expect(m.runKycCheck).toHaveBeenNthCalledWith(2, 's1')
+        expect(m.startKyc).toHaveBeenCalledTimes(1)
+        expect(m.uploadKycImage).toHaveBeenCalledTimes(3)
+    })
+
+    it('shows the wizard when the latest row is approved but verification is required again', async () => {
+        setAuth({ role: 'user', subtype: 'jobseeker', kyc_status: 'required' })
+        m.getMyLatestKyc.mockResolvedValue({ id: 's0', status: 'approved', reasonCode: null, userMessage: null })
+        renderPage()
+        expect(await screen.findByRole('checkbox')).toBeInTheDocument()
+        expect(screen.queryByText(/You're verified/)).toBeNull()
+    })
+
+    it('shows the verified panel when kyc_status is verified', async () => {
+        setAuth({ role: 'user', subtype: 'jobseeker', kyc_status: 'verified' })
+        m.getMyLatestKyc.mockResolvedValue({ id: 's0', status: 'approved', reasonCode: null, userMessage: null })
+        renderPage()
+        expect(await screen.findByText(/You're verified/)).toBeInTheDocument()
     })
 })
