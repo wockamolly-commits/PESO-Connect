@@ -70,7 +70,8 @@ describe('VerifyIdentity', () => {
         renderPage()
         const nextBtn = await screen.findByRole('button', { name: /continue|next/i })
         expect(nextBtn).toBeDisabled()
-        expect(screen.getByText(/Google Gemini/)).toBeInTheDocument()
+        expect(screen.getByText(/Google \(Gemini\)/)).toBeInTheDocument()
+        expect(screen.queryByText(/business document/)).not.toBeInTheDocument()
         expect(screen.getByText(/90 days/)).toBeInTheDocument()
         await userEvent.selectOptions(screen.getByRole('combobox'), 'Driver\'s License')
         expect(nextBtn).toBeDisabled()
@@ -88,6 +89,13 @@ describe('VerifyIdentity', () => {
         await next()
         expect(await screen.findByText('Raise two fingers.')).toBeInTheDocument()
         expect(screen.queryByText(/business document/i)).toBeNull()
+    })
+
+    it('employer consent also names the business document and Google (Gemini)', async () => {
+        setAuth({ role: 'employer' })
+        renderPage()
+        expect(await screen.findByText(/Google \(Gemini\)/)).toBeInTheDocument()
+        expect(screen.getByText(/and my business document/)).toBeInTheDocument()
     })
 
     it('employer flow shows the business doc step', async () => {

@@ -233,9 +233,9 @@ const VerifyIdentity = () => {
                                 className="mt-1 h-4 w-4 rounded border-gray-300"
                             />
                             <span className="text-sm text-gray-700">
-                                I agree that my ID and selfie photos will be used for identity verification for PESO Connect.
-                                They are processed by Google Gemini, which is used to read the documents, and the ID and selfie
-                                photos are deleted 90 days after the decision.
+                                I agree that my ID and selfie photos{isEmployer ? ' and my business document' : ''} will be used for identity
+                                verification for PESO Connect. They are processed by Google (Gemini), which reads the documents{isEmployer ? ' and the business document' : ''},
+                                and the photos are deleted 90 days after the decision.
                             </span>
                         </label>
                         <div>

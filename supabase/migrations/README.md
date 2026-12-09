@@ -145,10 +145,22 @@ Do these in order; items 1, 2 and 6 are the ones that cause incidents if skipped
    has `verify_jwt = false` in `supabase/config.toml` on purpose: it compares the bearer
    token with the service role key itself (constant time), and the platform JWT check
    rejects the new `sb_secret_` keys. Deploy it with that config (or
-   `supabase functions deploy kyc-purge-images --no-verify-jwt`). Set the
-   secrets `GEMINI_API_KEY` (**paid tier**: free-tier data may be used for training, which is
-   not acceptable for ID images) and `GEMINI_MODEL` (the current Gemini Flash vision model;
-   the default in the code may be outdated). Redeploy `invite-admin` (knows `review_kyc`).
+   `supabase functions deploy kyc-purge-images --no-verify-jwt`). Redeploy
+   `invite-admin` (knows `review_kyc`). Set the identity-provider secrets:
+   - `KYC_IDENTITY_PROVIDER`: `gemini` or `manual`. **Unset = manual review** (every submission
+     goes to the admin queue with no external call); the provider is never chosen by the
+     presence of a key.
+   - `GEMINI_API_KEY` and `GEMINI_MODEL` (the current Gemini Flash vision model; the default
+     in the code may be outdated), only used when the provider is `gemini`.
+   - Development: a free-tier key in `supabase/functions/.env` (see `.env.example`) with
+     **dummy or redacted documents only**. Google's free-tier terms: "Do not submit sensitive,
+     confidential, or personal information to the Unpaid Services".
+   - **Before real users: a paid Gemini key (at least $5 prepaid) in its own billing-enabled
+     project, or keep `KYC_IDENTITY_PROVIDER=manual`.**
+   - Free-tier 429s are retried, then the submission falls back to admin review.
+   - Employers always reach the admin queue (`business_review`) until an official DTI/SEC
+     registry check exists.
+   - Didit is a future provider option; its adapter is not built.
 5. Deploy `kyc-verify` and `kyc-admin-files` together with the client build of this branch:
    the new wizard, admin queue and route guard expect them, and the old admin approve/reject
    buttons no longer work once the guard is in place.

@@ -6,7 +6,7 @@
 //
 // Order: auth -> load + ownership -> claim (awaiting_upload -> processing, once)
 // -> uploads present and inside the challenge window -> profile names -> history
-// -> QR decode -> Gemini -> decideKyc -> kyc_apply_decision -> email.
+// -> QR decode -> identity provider -> decideKyc -> kyc_apply_decision -> email.
 // Every path after a successful claim ends in exactly one kyc_apply_decision.
 // Never logged: image bytes, base64, QR payloads, extracted fields (id_number).
 
@@ -416,7 +416,7 @@ Deno.serve(async (req) => {
       providerOutcome = 'not_configured'
       console.log('kyc-verify: manual review,', providers.notConfiguredReason)
     } else {
-      const geminiKey = Deno.env.get('GEMINI_API_KEY')!
+      const geminiKey = (Deno.env.get('GEMINI_API_KEY') ?? '').trim()
       const prompt = buildKycPrompt({
         role,
         idType: sub.id_type,

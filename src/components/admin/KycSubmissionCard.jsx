@@ -18,6 +18,13 @@ const STATUS_STYLES = {
     error: 'bg-orange-500/15 text-orange-400',
 }
 
+const REASON_LABELS = {
+    manual_review: 'Manual review (no automated check)',
+    business_review: 'Business document needs staff review',
+}
+
+const PROVIDER_LABELS = { gemini: 'Gemini', didit: 'Didit' }
+
 const humanize = (value) => String(value ?? '').replace(/_/g, ' ')
 
 const joinName = (...parts) => parts.map(p => String(p ?? '').trim()).filter(Boolean).join(' ')
@@ -74,6 +81,12 @@ const KycSubmissionCard = ({
         ? (sub.company_name || sub.user_name || 'Unnamed business')
         : (joinName(sub.first_name, sub.middle_name, sub.surname, sub.suffix) || sub.user_name || 'Unnamed user')
     const checks = sub.checks && typeof sub.checks === 'object' ? Object.entries(sub.checks) : []
+    const extractedInfo = sub.extracted && typeof sub.extracted === 'object' ? sub.extracted : {}
+    const providerName = extractedInfo.provider
+        ? (PROVIDER_LABELS[extractedInfo.provider] || humanize(extractedInfo.provider))
+        : null
+    const providerWarnings = Array.isArray(extractedInfo.provider_warnings) ? extractedInfo.provider_warnings : []
+    const reasonLabel = REASON_LABELS[sub.reason_code] || null
     const canDecide = sub.status === 'needs_review'
     const decidedLabel = sub.status === 'needs_review'
         ? null
@@ -121,6 +134,9 @@ const KycSubmissionCard = ({
                     {sub.reason_code && (
                         <code className="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-300">{sub.reason_code}</code>
                     )}
+                    {reasonLabel && (
+                        <span className="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-300">{reasonLabel}</span>
+                    )}
                     <span className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize ${STATUS_STYLES[sub.status] || 'bg-slate-800 text-slate-300'}`}>
                         {humanize(sub.status)}
                     </span>
@@ -157,6 +173,19 @@ const KycSubmissionCard = ({
                         <h4 className="font-semibold text-slate-200 mb-3 text-sm flex items-center gap-2">
                             <ShieldCheck className="w-4 h-4 text-indigo-400" /> Automated checks
                         </h4>
+                        {(providerName || typeof extractedInfo.liveness === 'number' || providerWarnings.length > 0) && (
+                            <div className="mb-3 text-sm text-slate-400 space-y-1">
+                                {providerName && <p>Checked by {providerName}</p>}
+                                {typeof extractedInfo.liveness === 'number' && (
+                                    <p>Liveness: {formatScore(extractedInfo.liveness)}</p>
+                                )}
+                                {providerWarnings.length > 0 && (
+                                    <ul className="list-disc list-inside text-amber-400">
+                                        {providerWarnings.map(w => <li key={w}>{w}</li>)}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
                         {checks.length === 0 ? (
                             <p className="text-sm text-slate-500">No checks were recorded.</p>
                         ) : (
