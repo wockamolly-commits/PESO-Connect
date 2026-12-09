@@ -23,9 +23,10 @@ import { computePersonalizationAdjust, getUserAffinity, type UserAffinity } from
 import { buildJobText } from '../_shared/matchingText.ts'
 import { cosineSimilarity, normalizeCosineScore } from '../_shared/similarity.ts'
 import { judgeSkillSemanticMatches, type SemanticSkillJudgment } from '../_shared/semanticSkillJudge.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 
 const MAX_CANDIDATES = 150
 const SEMANTIC_SHORTLIST_SIZE = 50

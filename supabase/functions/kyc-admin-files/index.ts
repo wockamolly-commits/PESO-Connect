@@ -18,9 +18,10 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { handleCorsPreflightRequest, jsonResponse } from '../_shared/cors.ts'
 import { canReviewKyc, kycFileKind, SIGNED_URL_TTL_SECONDS } from '../_shared/kycAdminAccess.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 const BUCKET = 'kyc-documents'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const KIND_ORDER = ['id_front', 'id_back', 'selfie', 'business_doc']

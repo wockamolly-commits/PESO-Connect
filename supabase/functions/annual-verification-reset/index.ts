@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { bearerToken, isServiceKey, serverKey } from '../_shared/serverKey.ts'
 
 /**
  * Verification Reset Edge Function
@@ -23,14 +24,16 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
  */
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 
 Deno.serve(async (req: Request) => {
   try {
-    // Optional: verify authorization header for manual invocations
-    const authHeader = req.headers.get('Authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return new Response(JSON.stringify({ error: 'Missing authorization' }), {
+    // Only the server key (cron job / manual run by an operator). verify_jwt is
+    // false in config.toml: the platform JWT check rejects the new sb_secret_
+    // keys, so the token is compared here (constant time, _shared/serverKey.ts).
+    const token = bearerToken(req.headers.get('Authorization'))
+    if (!isServiceKey(token, (k) => Deno.env.get(k))) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json' },
       })

@@ -23,34 +23,24 @@
 //
 // verify_jwt is false in supabase/config.toml: the platform JWT check does not
 // accept the new sb_secret_ service keys, so this function compares the bearer
-// token with SUPABASE_SERVICE_ROLE_KEY itself (constant time).
+// token with the accepted service keys itself (constant time, _shared/serverKey.ts).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { handleCorsPreflightRequest, jsonResponse } from '../_shared/cors.ts'
 import { purgeKycImages, type PurgeCandidate } from '../_shared/kycPurge.ts'
+import { bearerToken, isServiceKey, serverKey } from '../_shared/serverKey.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 const BUCKET = 'kyc-documents'
 const BATCH_LIMIT = 200
-
-function timingSafeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder()
-  const x = enc.encode(a)
-  const y = enc.encode(b)
-  let diff = x.length ^ y.length
-  const len = Math.max(x.length, y.length)
-  for (let i = 0; i < len; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0)
-  return diff === 0
-}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return handleCorsPreflightRequest()
   if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, { status: 405 })
 
-  const header = req.headers.get('Authorization') ?? ''
-  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
-  if (!token || !SUPABASE_SERVICE_ROLE_KEY || !timingSafeEqual(token, SUPABASE_SERVICE_ROLE_KEY)) {
+  const token = bearerToken(req.headers.get('Authorization'))
+  if (!isServiceKey(token, (k) => Deno.env.get(k))) {
     return jsonResponse({ error: 'Unauthorized' }, { status: 401 })
   }
 

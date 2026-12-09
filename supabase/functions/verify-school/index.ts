@@ -17,9 +17,10 @@ import {
   type SchoolRow,
   type SearchResult,
 } from '../_shared/schoolVerification.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 const TAVILY_API_URL = 'https://api.tavily.com/search'
 const COHERE_API_URL = 'https://api.cohere.com/v2/chat'
 const COHERE_MODEL = 'command-a-03-2025'

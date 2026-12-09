@@ -27,9 +27,10 @@ import {
 import { runIdentityCheck } from '../_shared/kycIdentityCheck.ts'
 import { verifyBusinessRegistry } from '../_shared/kycProviders.ts'
 import { decodeQrPayloads } from './qr.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 const EMAIL_TIMEOUT_MS = 10_000
 const BUCKET = 'kyc-documents'
 const MAX_FILE_BYTES = 8 * 1024 * 1024
