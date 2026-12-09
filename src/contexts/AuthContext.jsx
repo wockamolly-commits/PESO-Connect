@@ -490,6 +490,17 @@ export const AuthProvider = ({ children }) => {
         const role = userData?.role || currentUser?.user_metadata?.role
         const subtype = userData?.subtype || currentUser?.user_metadata?.subtype
 
+        // Homeowners are auto-verified by the server (the RPC does not need
+        // registration_complete). Run it BEFORE marking registration complete so a
+        // failure leaves the user in registration, able to retry, instead of
+        // complete-but-unverified and stuck behind requireVerified.
+        let homeownerVerified = false
+        if (subtype === SUBTYPES.HOMEOWNER) {
+            const { error: verifyError } = await supabase.rpc('verify_homeowner_self')
+            if (verifyError) throw verifyError
+            homeownerVerified = true
+        }
+
         // Verification columns are server-controlled; never written from the client.
         const usersUpdate = { ...base, registration_complete: true, registration_step: null, updated_at: now }
         const { error } = await supabase
@@ -509,14 +520,6 @@ export const AuthProvider = ({ children }) => {
                 updated_at: now,
             }
             await upsertProfileWithCompatibility(profileTable, profileUpsert)
-        }
-
-        // Homeowners are auto-verified by the server, not by a client write.
-        let homeownerVerified = false
-        if (subtype === SUBTYPES.HOMEOWNER) {
-            const { error: verifyError } = await supabase.rpc('verify_homeowner_self')
-            if (verifyError) throw verifyError
-            homeownerVerified = true
         }
 
         setUserData(prev => {

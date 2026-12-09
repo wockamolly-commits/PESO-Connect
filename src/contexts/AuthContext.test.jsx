@@ -267,6 +267,26 @@ describe('AuthContext', () => {
       expect(JSON.stringify(written)).not.toContain('is_verified')
     })
 
+    it('verifies before marking complete; an RPC failure leaves registration incomplete', async () => {
+      const mockUser = { id: 'h2', email: 'h2@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'h2', role: 'user', subtype: 'homeowner', is_verified: false }, error: null })
+      mockRpc.mockResolvedValue({ data: null, error: { message: 'not_a_homeowner' } })
+      const mockUpsert = vi.fn().mockResolvedValue({ error: null })
+      mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate, upsert: mockUpsert })
+
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.userData?.subtype).toBe('homeowner'))
+
+      await expect(act(async () => { await result.current.completeRegistration({}) })).rejects.toBeTruthy()
+
+      expect(mockUpdate).not.toHaveBeenCalled()
+      expect(mockUpsert).not.toHaveBeenCalled()
+    })
+
     it('exposes getKycStatus from userData', async () => {
       const mockUser = { id: 'j1', email: 'j@test.com' }
       mockOnAuthStateChange.mockImplementation((callback) => {
