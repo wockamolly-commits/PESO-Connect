@@ -7,3 +7,4 @@ dist
 .claude
 nul
 .vercel
+.env.development.local
