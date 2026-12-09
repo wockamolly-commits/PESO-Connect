@@ -155,7 +155,8 @@ describe('ProtectedRoute', () => {
     renderProtected({ requireVerified: true })
 
     expect(screen.getByText('Annual Verification Expired')).toBeInTheDocument()
-    expect(screen.getByText(/annual re-verification is required/i)).toBeInTheDocument()
+    expect(screen.getByText(/verify your identity again to restore full access/i)).toBeInTheDocument()
+    expect(screen.queryByText(/PESO office/i)).not.toBeInTheDocument()
   })
 
   it('shows expired verification message when jobseeker_status is expired', () => {
@@ -289,6 +290,22 @@ describe('ProtectedRoute KYC status', () => {
     renderProtected({ requireVerified: true })
     expect(screen.getByText('Annual Verification Expired')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Verify your identity' })).toBeInTheDocument()
+  })
+
+  it.each(['processing', 'under_review'])('expired with kyc_status %s shows the KYC status, not the orange panel', (status) => {
+    auth({ kyc_status: status, employer_status: 'expired' })
+    renderProtected({ requireVerified: true })
+    expect(screen.queryByText('Annual Verification Expired')).not.toBeInTheDocument()
+    expect(screen.getByTestId('kyc-status-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Verify your identity' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /retry|verify your identity/i })).not.toBeInTheDocument()
+  })
+
+  it('expired copy never sends users to the PESO office', () => {
+    auth({ kyc_status: 'required', employer_status: 'expired' })
+    renderProtected({ requireVerified: true })
+    expect(screen.getByText(/verify your identity again to restore full access/i)).toBeInTheDocument()
+    expect(screen.queryByText(/PESO office/i)).not.toBeInTheDocument()
   })
 
   it('exempt users never see a KYC prompt', () => {

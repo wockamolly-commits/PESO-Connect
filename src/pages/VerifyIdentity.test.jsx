@@ -139,6 +139,42 @@ describe('VerifyIdentity', () => {
         await waitFor(() => expect(m.fetchUserData).toHaveBeenCalledWith('u1'))
     })
 
+    it.each([
+        ['rejected', 'Name on ID does not match your profile.'],
+        ['needs_review', null],
+        ['error', 'Something went wrong.'],
+    ])('a %s result also refreshes the profile', async (status, userMessage) => {
+        m.runKycCheck.mockResolvedValue({ status, reasonCode: 'x', userMessage })
+        renderPage()
+        await accept()
+        await next()
+        await userEvent.click(await screen.findByRole('button', { name: /Provide ID front/ }))
+        await next()
+        await userEvent.click(await screen.findByRole('button', { name: /Provide ID back/ }))
+        await next()
+        await userEvent.click(await screen.findByRole('button', { name: /Capture selfie/ }))
+        await waitFor(() => expect(m.fetchUserData).toHaveBeenCalledWith('u1'))
+    })
+
+    it('keeps the rejected result when the profile refresh fails', async () => {
+        m.runKycCheck.mockResolvedValue({ status: 'rejected', reasonCode: 'name_mismatch', userMessage: 'Name on ID does not match your profile.' })
+        m.fetchUserData.mockRejectedValueOnce(new Error('offline'))
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+        renderPage()
+        await accept()
+        await next()
+        await userEvent.click(await screen.findByRole('button', { name: /Provide ID front/ }))
+        await next()
+        await userEvent.click(await screen.findByRole('button', { name: /Provide ID back/ }))
+        await next()
+        await userEvent.click(await screen.findByRole('button', { name: /Capture selfie/ }))
+        expect(await screen.findByText(/Name on ID does not match your profile\./)).toBeInTheDocument()
+        await waitFor(() => expect(m.fetchUserData).toHaveBeenCalledWith('u1'))
+        expect(m.runKycCheck).toHaveBeenCalledTimes(1)
+        expect(screen.queryByRole('button', { name: /retry/i })).toBeInTheDocument()
+        spy.mockRestore()
+    })
+
     it('shows the panel instead of the wizard when a check is under review', async () => {
         m.getMyLatestKyc.mockResolvedValue({ id: 's0', status: 'needs_review', reasonCode: null, userMessage: null })
         renderPage()

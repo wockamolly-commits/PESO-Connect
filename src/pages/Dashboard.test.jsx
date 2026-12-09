@@ -67,6 +67,41 @@ describe('Dashboard KYC banners', () => {
     expect(screen.getByRole('link', { name: 'Retry' })).toHaveAttribute('href', '/verify-identity')
   })
 
+  it('keeps the deadline banner for a legacy user whose KYC attempt was rejected', async () => {
+    mockGetMyLatestKyc.mockResolvedValue({ userMessage: 'ID unreadable.', reasonCode: 'x' })
+    setup({ verified: true, role: 'user', subtype: 'jobseeker', kyc_status: 'rejected', is_verified: true, kyc_verified_at: null })
+    expect(screen.getByText('Verify your identity by Jan 31 to keep access')).toBeInTheDocument()
+    expect(await screen.findByText('Verification failed: ID unreadable.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Retry' })).toHaveAttribute('href', '/verify-identity')
+  })
+
+  it('shows the deadline banner without a verify button while a legacy attempt is under review', () => {
+    setup({ verified: true, kyc_status: 'under_review', is_verified: true })
+    expect(screen.getByText('Verify your identity by Jan 31 to keep access')).toBeInTheDocument()
+    expect(screen.getByText('Under review by PESO staff')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /verify your identity/i })).not.toBeInTheDocument()
+  })
+
+  it('shows no deadline banner once KYC has passed', () => {
+    setup({ verified: true, kyc_status: 'verified', is_verified: true, kyc_verified_at: '2026-06-01T00:00:00Z' })
+    expect(screen.queryByText('Verify your identity by Jan 31 to keep access')).not.toBeInTheDocument()
+  })
+
+  it('expired copy points to identity verification, not the PESO office', () => {
+    setup({ kyc_status: 'required', employer_status: 'expired' })
+    expect(screen.getByText('Annual Verification Expired')).toBeInTheDocument()
+    expect(screen.getByText(/verify your identity again to restore full access/i)).toBeInTheDocument()
+    expect(screen.queryByText(/PESO office/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Verify your identity' })).toHaveAttribute('href', '/verify-identity')
+  })
+
+  it.each(['processing', 'under_review'])('expired with kyc_status %s shows the KYC status instead of the orange panel', (status) => {
+    setup({ kyc_status: status, employer_status: 'expired' })
+    expect(screen.queryByText('Annual Verification Expired')).not.toBeInTheDocument()
+    expect(screen.getByTestId('kyc-status-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /verify your identity/i })).not.toBeInTheDocument()
+  })
+
   it('never prompts homeowners', () => {
     setup({ role: 'user', subtype: 'homeowner', kyc_status: 'exempt' })
     expect(screen.queryByText(/verify your identity/i)).not.toBeInTheDocument()

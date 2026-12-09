@@ -12,6 +12,8 @@ import IdImageInput from '../components/kyc/IdImageInput'
 import KycStatusPanel from '../components/kyc/KycStatusPanel'
 
 const SHOW_PANEL_STATUSES = ['processing', 'needs_review']
+// outcomes of a finished check (each one changes kyc_status on the server)
+const FINAL_STATUSES = ['approved', 'rejected', 'needs_review', 'error']
 const IN_PROGRESS_MESSAGE = 'You already have a verification in progress. Wait a few minutes (up to 10) for it to expire, then try again.'
 const WINDOW_ENDED_MESSAGE = 'Your 10-minute window ended. Press Continue to start a new attempt.'
 
@@ -147,7 +149,16 @@ const VerifyIdentity = () => {
             const outcome = await runKycCheck(submissionId)
             checkPendingRef.current = false
             setResult({ status: outcome.status, userMessage: outcome.userMessage })
-            if (outcome.status === 'approved') await fetchUserData(currentUser.uid)
+            // Every final result changed kyc_status (and maybe is_verified) on
+            // the server: refresh the merged profile. A failed refresh must not
+            // turn the result shown into a network error.
+            if (FINAL_STATUSES.includes(outcome.status)) {
+                try {
+                    await fetchUserData(currentUser.uid)
+                } catch (refreshErr) {
+                    console.error('VerifyIdentity: profile refresh failed', refreshErr)
+                }
+            }
         } catch (err) {
             // Network failure: the check is idempotent, so retry re-invokes it on the same submission.
             checkPendingRef.current = true

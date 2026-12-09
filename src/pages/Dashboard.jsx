@@ -22,7 +22,15 @@ import {
 } from 'lucide-react'
 import PendingReverificationBadge from '../components/common/PendingReverificationBadge'
 import KycStatusNotice from '../components/kyc/KycStatusNotice'
-import { isKycBlocking, LEGACY_DEADLINE_COPY, VERIFY_IDENTITY_PATH } from '../utils/kycStatusCopy'
+import {
+    EXPIRED_COPY,
+    EXPIRED_HEADING,
+    hasLegacyAccess,
+    isKycBlocking,
+    isKycInFlight,
+    LEGACY_DEADLINE_COPY,
+    VERIFY_IDENTITY_PATH,
+} from '../utils/kycStatusCopy'
 
 const Dashboard = () => {
     const { userData, currentUser, fetchUserData, isVerified, isEmailVerified, isEmployer, isJobseeker, isAdmin, isHomeowner } = useAuth()
@@ -127,18 +135,30 @@ const Dashboard = () => {
                     </div>
                 )}
 
-                {/* Legacy accounts keep full access until the KYC deadline */}
-                {userData?.kyc_status === 'legacy' && !isHomeowner() && (
-                    <div className="card mb-8 bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200">
-                        <div className="flex items-center gap-4">
-                            <AlertCircle className="w-6 h-6 text-yellow-600 flex-shrink-0" />
-                            <p className="flex-1 text-sm font-medium text-yellow-800">{LEGACY_DEADLINE_COPY}</p>
-                            <Link to={VERIFY_IDENTITY_PATH} className="btn-primary text-sm py-2 px-4">
-                                Verify your identity
-                            </Link>
+                {/* Legacy accounts (verified, never passed KYC) keep full access
+                    until the KYC deadline, also after a failed attempt */}
+                {hasLegacyAccess(userData) && !isHomeowner() && (() => {
+                    const status = userData.kyc_status
+                    const showStatus = isKycInFlight(status) || status === 'rejected'
+                    return (
+                        <div className="card mb-8 bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200">
+                            <div className="flex items-center gap-4">
+                                <AlertCircle className="w-6 h-6 text-yellow-600 flex-shrink-0" />
+                                <div className="flex-1">
+                                    <p className="text-sm font-medium text-yellow-800">{LEGACY_DEADLINE_COPY}</p>
+                                    {showStatus && (
+                                        <KycStatusNotice status={status} className="text-sm text-yellow-800 mt-2" />
+                                    )}
+                                </div>
+                                {!showStatus && (
+                                    <Link to={VERIFY_IDENTITY_PATH} className="btn-primary text-sm py-2 px-4">
+                                        Verify your identity
+                                    </Link>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                )}
+                    )
+                })()}
 
                 {/* Verification Status Banner (not shown for homeowner accounts) */}
                 {!isVerified() && !isHomeowner() && (() => {
@@ -146,7 +166,8 @@ const Dashboard = () => {
                     const isRejected = verificationStatus === 'rejected';
                     const isExpired = verificationStatus === 'expired';
 
-                    if (isExpired) {
+                    // expired but already submitted: show that status instead
+                    if (isExpired && !isKycInFlight(userData?.kyc_status)) {
                         return (
                             <div className="card mb-8 bg-gradient-to-r from-orange-50 to-amber-50 border-orange-200">
                                 <div className="flex items-start gap-4">
@@ -155,10 +176,10 @@ const Dashboard = () => {
                                     </div>
                                     <div className="flex-1">
                                         <h3 className="font-semibold mb-1 text-orange-800">
-                                            Annual Verification Expired
+                                            {EXPIRED_HEADING}
                                         </h3>
                                         <p className="text-sm text-orange-700">
-                                            Your PESO verification from the previous year has expired. You must complete annual re-verification before you can {isEmployer() ? 'post new jobs' : 'apply to jobs'}. Please visit or contact your local PESO office to renew.
+                                            {EXPIRED_COPY} Until then you cannot {isEmployer() ? 'post new jobs' : 'apply to jobs'}.
                                         </p>
                                         {userData?.verified_for_year && (
                                             <p className="text-orange-600 text-xs mt-1.5 font-medium">

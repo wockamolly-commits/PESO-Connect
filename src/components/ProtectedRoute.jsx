@@ -2,7 +2,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { Loader2 } from 'lucide-react'
 import { isVerificationExpired } from '../utils/verificationUtils'
-import { isKycBlocking } from '../utils/kycStatusCopy'
+import { EXPIRED_COPY, EXPIRED_HEADING, isKycBlocking, isKycInFlight } from '../utils/kycStatusCopy'
 import KycStatusNotice from './kyc/KycStatusNotice'
 
 const ProtectedRoute = ({ children, requireVerified = false, allowedRoles = [] }) => {
@@ -52,7 +52,9 @@ const ProtectedRoute = ({ children, requireVerified = false, allowedRoles = [] }
             || isVerificationExpired(userData)
 
         const kycStatus = userData?.kyc_status
-        const showKyc = !isExpired && isKycBlocking(kycStatus)
+        // An expired user who already submitted (being checked / reviewed)
+        // sees that status, not another "verify" button.
+        const showKyc = isKycBlocking(kycStatus) && (!isExpired || isKycInFlight(kycStatus))
         const canReverify = kycStatus !== 'exempt'
 
         let heading, body, iconColor, bgColor
@@ -62,8 +64,8 @@ const ProtectedRoute = ({ children, requireVerified = false, allowedRoles = [] }
             iconColor = 'text-yellow-600'
             bgColor = 'bg-yellow-100'
         } else if (isExpired) {
-            heading = 'Annual Verification Expired'
-            body = 'Your PESO verification from the previous year has expired. Annual re-verification is required. Please contact your local PESO office to renew your verification for this year.'
+            heading = EXPIRED_HEADING
+            body = canReverify ? EXPIRED_COPY : 'Your PESO Connect verification has expired.'
             iconColor = 'text-orange-500'
             bgColor = 'bg-orange-100'
         } else if (isRejected) {
@@ -102,15 +104,15 @@ const ProtectedRoute = ({ children, requireVerified = false, allowedRoles = [] }
                         </div>
                     )}
                     {/*
-                      Rejected users can update their submission from the
-                      profile page; expired/pending users have nothing to
-                      self-service so they go to the dashboard. Using
+                      Expired users renew by verifying their identity again;
+                      rejected users can update their submission from the
+                      profile page; others go to the dashboard. Using
                       react-router navigate (not window.location.href)
                       avoids a full page reload and preserves auth state.
-                      Neither destination is gated by requireVerified, so
-                      there is no redirect loop back into this screen.
+                      None of these destinations is gated by requireVerified,
+                      so there is no redirect loop back into this screen.
                     */}
-                    {isExpired && canReverify && (
+                    {!showKyc && isExpired && canReverify && (
                         <button
                             onClick={() => navigate('/verify-identity')}
                             className="btn-primary mr-2"
