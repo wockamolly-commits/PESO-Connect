@@ -256,14 +256,22 @@ describe('send-notification-email recipient safety', () => {
         expect((await handleNotificationEmail(webhook, webhookBody(), deps)).body).toMatchObject({ skipped: true, reason: 'no_template' })
     })
 
-    it('accepts the new secret API key and then refuses the legacy service JWT', async () => {
-        const env = envOf({
+    it('accepts platform secret keys alongside the legacy JWT until SERVICE_KEY is set', async () => {
+        const before = envOf({
             NOTIFICATION_WEBHOOK_SECRET: SECRET,
             SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
             SUPABASE_SECRET_KEYS: JSON.stringify({ default: 'sb_secret_new' }),
         })
-        expect(authorizeCaller(headersOf({ Authorization: 'Bearer sb_secret_new' }), env)).toEqual({ ok: true, caller: 'service' })
-        expect(authorizeCaller(headersOf({ Authorization: `Bearer ${SERVICE_KEY}` }), env)).toMatchObject({ ok: false, status: 403 })
+        expect(authorizeCaller(headersOf({ Authorization: 'Bearer sb_secret_new' }), before)).toEqual({ ok: true, caller: 'service' })
+        expect(authorizeCaller(headersOf({ Authorization: `Bearer ${SERVICE_KEY}` }), before)).toEqual({ ok: true, caller: 'service' })
+        const after = envOf({
+            NOTIFICATION_WEBHOOK_SECRET: SECRET,
+            SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
+            SUPABASE_SECRET_KEYS: JSON.stringify({ default: 'sb_secret_new' }),
+            SERVICE_KEY: 'sb_secret_new',
+        })
+        expect(authorizeCaller(headersOf({ Authorization: 'Bearer sb_secret_new' }), after)).toEqual({ ok: true, caller: 'service' })
+        expect(authorizeCaller(headersOf({ Authorization: `Bearer ${SERVICE_KEY}` }), after)).toMatchObject({ ok: false, status: 403 })
     })
 })
 

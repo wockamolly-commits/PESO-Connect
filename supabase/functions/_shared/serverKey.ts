@@ -3,18 +3,21 @@
 // (kyc-purge-images, annual-verification-reset, send-notification-email).
 // Pure: the env getter is injected, so Vitest can drive it.
 //
-// Order of preference:
-//   1. SERVICE_KEY            - a custom function secret (supabase secrets set
-//                               SERVICE_KEY=sb_secret_...), explicit override;
-//   2. SUPABASE_SECRET_KEYS   - injected by the platform: a JSON dictionary of
-//                               the project's secret API keys; 'default' is used;
-//   3. SUPABASE_SERVICE_ROLE_KEY - the legacy service_role JWT (injected).
+// SERVICE_KEY (a custom function secret: supabase secrets set
+// SERVICE_KEY=sb_secret_...) is the ONLY switch from the legacy key to the new
+// API keys. Deploying alone changes nothing, even when the platform already
+// injects SUPABASE_SECRET_KEYS (a JSON dictionary of the project's secret keys):
 //
-// Bearer checks accept the NEW keys only once one is available (1 or 2). The
-// legacy JWT is accepted only when no new key exists: after the legacy keys
-// are disabled in the dashboard the injected legacy value may still be present,
-// and these functions run with verify_jwt = false, so accepting it then would
-// keep a revoked (leaked) key working against them.
+//   SERVICE_KEY not set  serverKey()          = SUPABASE_SERVICE_ROLE_KEY (legacy JWT);
+//                                               a platform secret key only if legacy is absent
+//                        acceptedServiceKeys() = legacy + platform secret keys
+//   SERVICE_KEY set      serverKey()          = SERVICE_KEY
+//                        acceptedServiceKeys() = SERVICE_KEY + platform secret keys
+//                                               (the legacy JWT is no longer accepted)
+//
+// Once SERVICE_KEY is set the legacy JWT is refused by these functions (they
+// run with verify_jwt = false), so a revoked, leaked legacy key cannot keep
+// working against them even if its value is still injected.
 
 export type EnvGetter = (key: string) => string | undefined
 
@@ -40,15 +43,16 @@ export function platformSecretKeys(env: EnvGetter): string[] {
 
 /** The key to create service clients with and to call other functions with. */
 export function serverKey(env: EnvGetter): string {
-  return clean(env('SERVICE_KEY')) || platformSecretKeys(env)[0] || clean(env('SUPABASE_SERVICE_ROLE_KEY'))
+  return clean(env('SERVICE_KEY')) || clean(env('SUPABASE_SERVICE_ROLE_KEY')) || platformSecretKeys(env)[0] || ''
 }
 
 /** Bearer tokens accepted as the service role by functions that check it themselves. */
 export function acceptedServiceKeys(env: EnvGetter): string[] {
-  const modern = [clean(env('SERVICE_KEY')), ...platformSecretKeys(env)].filter(Boolean)
-  if (modern.length > 0) return [...new Set(modern)]
-  const legacy = clean(env('SUPABASE_SERVICE_ROLE_KEY'))
-  return legacy ? [legacy] : []
+  const explicit = clean(env('SERVICE_KEY'))
+  const keys = explicit
+    ? [explicit, ...platformSecretKeys(env)]
+    : [clean(env('SUPABASE_SERVICE_ROLE_KEY')), ...platformSecretKeys(env)]
+  return [...new Set(keys.filter(Boolean))]
 }
 
 export function timingSafeEqual(a: string, b: string): boolean {

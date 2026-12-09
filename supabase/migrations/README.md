@@ -275,14 +275,16 @@ fix it read `public.users.email`, which the client could still rewrite. Now:
   `employer_name` and `applicant_name` from the database.
 - **Server key** (`_shared/serverKey.ts`), used by every function for `createClient`, for
   internal calls and for the bearer checks of `kyc-purge-images`, `annual-verification-reset`
-  and `send-notification-email`: `SERVICE_KEY` (custom secret, optional override) →
-  `SUPABASE_SECRET_KEYS` (platform-injected JSON dictionary of the new secret API keys; its
-  `default` entry; documented at supabase.com/docs/guides/functions/secrets) →
-  `SUPABASE_SERVICE_ROLE_KEY` (legacy JWT). The bearer checks accept the legacy JWT **only
-  while no new key is available**: as soon as `SERVICE_KEY` or `SUPABASE_SECRET_KEYS` is
-  present, only those keys are accepted. (The Supabase docs do not say what the injected
-  `SUPABASE_SERVICE_ROLE_KEY` contains after the legacy keys are disabled, so the functions
-  never rely on it once a new key exists.)
+  and `send-notification-email`. The custom function secret **`SERVICE_KEY` is the only
+  switch**:
+  - not set: the functions use the legacy `SUPABASE_SERVICE_ROLE_KEY` (a platform secret key
+    only if legacy is absent) and accept as bearer the legacy JWT **and** the platform's
+    secret keys (`SUPABASE_SECRET_KEYS`, an injected JSON dictionary, see
+    supabase.com/docs/guides/functions/secrets). Deploying changes nothing for the cron jobs;
+  - set: the functions use `SERVICE_KEY` and accept `SERVICE_KEY` plus the platform secret
+    keys; the legacy JWT is refused. (The Supabase docs do not say what the injected
+    `SUPABASE_SERVICE_ROLE_KEY` holds after the legacy keys are disabled, so the functions stop
+    trusting it at the switch.)
 - `annual-verification-reset` used to accept any bearer (any signed-in user could trigger
   it); it now requires the server key and has `verify_jwt = false` like `kyc-purge-images`.
 - `invite-admin` asks for a plain `user`/`jobseeker` row and promotes the invitee with the
@@ -305,6 +307,10 @@ fix it read `public.users.email`, which the client could still rewrite. Now:
    select tgname, tgfoid::regproc from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal;
    -- policies on public.users that allow INSERT
    select policyname, cmd from pg_policies where schemaname='public' and tablename='users' and cmd in ('INSERT','ALL');
+   -- scheduled jobs: check which bearer each one sends (do not paste the output anywhere).
+   -- annual-verification-reset now REQUIRES the server key: a job sending the anon key
+   -- (or no key) will get 401 after step 3 - switch it to the service role key first.
+   select jobname, schedule, command from cron.job;
    -- anything holding a key: triggers and function bodies
    select tgrelid::regclass, tgname from pg_trigger
     where not tgisinternal and (pg_get_triggerdef(oid) ilike '%bearer%' or pg_get_triggerdef(oid) ~ 'eyJ[A-Za-z0-9_-]{10,}');
@@ -328,9 +334,9 @@ fix it read `public.users.email`, which the client could still rewrite. Now:
      ai-json match-jobs generate-match-explanation refresh-job-embedding \
      refresh-profile-embedding verify-school
    ```
-   **If `SUPABASE_SECRET_KEYS` is already injected in your project** (new API keys exist),
-   these functions switch to the new key immediately and the daily cron jobs must send it
-   (step 9) before their next run, or they get 401.
+   Deploying does not switch keys (only `SERVICE_KEY` does, step 9): cron jobs that send the
+   legacy service role key keep working. A job that sends the anon key to
+   `annual-verification-reset` gets 401 from now on (see the cron audit in step 1).
 4. Apply `202612100004_signup_role_allowlist.sql`. Read its notices/warnings (ALL policy).
 5. In the SQL editor create the Vault secrets, then apply `202612100005_notification_webhook_secret.sql`:
    ```sql
@@ -354,12 +360,16 @@ fix it read `public.users.email`, which the client could still rewrite. Now:
 9. **Rotate the leaked service-role key** (only after step 5). Safe sequence:
    1. Dashboard → Project Settings → API Keys: create a new **secret key** (`sb_secret_...`)
       and a publishable key if you have none. Do not disable anything yet.
-   2. `supabase secrets set SERVICE_KEY=<the new sb_secret_ key>` (explicit; the functions
-      would also pick up `SUPABASE_SECRET_KEYS` by themselves), and redeploy the functions
-      of step 3 so every instance reads it. From now on the functions accept only the new
-      key as a bearer.
+   2. `supabase secrets set SERVICE_KEY=<the new sb_secret_ key>` and redeploy the functions
+      of step 3 so every instance reads it. This is the switch: from now on the functions
+      refuse the legacy JWT as a bearer.
    3. Update the cron jobs `annual-verification-reset` and `kyc-purge-images` to send
-      `Authorization: Bearer <new secret key>` (they run at 16:05 / 16:15 UTC).
+      `Authorization: Bearer <new secret key>`.
+      **Do 9.2 and 9.3 back to back, between two cron runs**: the jobs run at 16:05 and
+      16:15 UTC (00:05 and 00:15 Asia/Manila); a run between 9.2 and 9.3 gets 401 and is
+      skipped for that day. (Alternatively update the cron jobs first: before 9.2 the
+      functions already accept the platform secret keys, if `SUPABASE_SECRET_KEYS` is
+      injected in your project - check with a manual call that returns 200.)
    4. Update every other holder of the old key: local `.env` `SUPABASE_SERVICE_ROLE_KEY`
       (used by `scripts/seed-users.js`, `scripts/seed-diagnostic-workers.js`,
       `scripts/backfill-*-embeddings.js`, `scripts/migrate-employer-legacy-docs.js` — put the

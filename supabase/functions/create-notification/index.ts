@@ -16,6 +16,8 @@ const ALLOWED_TYPES = new Set([
   'registration_received',
 ])
 const ALLOWED_ACCOUNT_STATUSES = new Set(['approved', 'verified', 'rejected'])
+/** Retryable: the caller may try again once the email address is confirmed. */
+const EMAIL_UNCONFIRMED = 'Email not confirmed'
 const ALLOWED_APPLICATION_STATUSES = new Set(['pending', 'shortlisted', 'hired', 'rejected'])
 type SupabaseClient = any
 
@@ -118,6 +120,11 @@ const validateNotification = async (
       .maybeSingle()
     if (error) throw error
     if (!user?.registration_complete) throw new Error('Forbidden')
+    // No email to an unproven address, and no row either: the unique index
+    // would otherwise block this account's confirmation email for good.
+    const { data: authData, error: authError } = await supabase.auth.admin.getUserById(actorId)
+    if (authError) throw authError
+    if (!authData?.user?.email_confirmed_at) throw new Error(EMAIL_UNCONFIRMED)
     return { dedupeKey: 'registration', data: {} }
   }
 
@@ -227,6 +234,9 @@ Deno.serve(async (req) => {
     return jsonResponse({ success: true, id: inserted.id })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to create notification'
+    if (message === EMAIL_UNCONFIRMED) {
+      return jsonResponse({ error: message, retryable: true }, { status: 409 })
+    }
     const status = message === 'Forbidden' ? 403 : message.includes('Invalid') || message.includes('Missing') ? 400 : 401
     return jsonResponse({ error: message }, { status })
   }

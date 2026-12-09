@@ -23,8 +23,8 @@
 --     index on (user_id) WHERE type = 'registration_received'. create-notification
 --     sets the key (application rows: once per application; status rows: once
 --     per application and status; registration: once per account) and treats
---     a conflict as "already sent". Older rows keep dedupe_key NULL, so no
---     existing data is touched.
+--     a conflict as "already sent". Older rows keep dedupe_key NULL. Duplicate
+--     registration_received rows (if any) are reduced to the earliest first.
 --  5. Clients may update only notifications.is_read (column grant), so they
 --     cannot clear a dedupe_key or rewrite a row.
 --
@@ -42,6 +42,15 @@ AS $$
 DECLARE
   v_auth_email text;
 BEGIN
+  -- Same bypass as the KYC guard. Note on signup: GoTrue connects as
+  -- supabase_auth_admin and handle_new_user() is SECURITY DEFINER (owner
+  -- postgres), so its INSERT arrives here with current_user = postgres but
+  -- session_user = supabase_auth_admin: NOT bypassed. That is intended - the
+  -- allow-list check below passes because handle_new_user() only writes
+  -- allow-listed pairs, and the auth.users lookup succeeds because this
+  -- (non-definer) trigger runs with the current_user postgres, which can read
+  -- auth.users. A client INSERT (current_user authenticated) cannot read
+  -- auth.users, so it fails even if some policy let it through.
   IF current_setting('peso.kyc_system_update', true) = '1'
      OR current_user = 'service_role'
      OR coalesce(auth.role(), '') = 'service_role'
@@ -123,6 +132,16 @@ ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS dedupe_key text;
 CREATE UNIQUE INDEX IF NOT EXISTS notifications_dedupe_key_uidx
   ON public.notifications (user_id, type, dedupe_key)
   WHERE dedupe_key IS NOT NULL;
+
+-- registration_received rows written before this file (by a create-notification
+-- deployed ahead of it) may repeat: keep the earliest per user, drop the rest,
+-- so the unique index below can be created.
+DELETE FROM public.notifications n
+ USING public.notifications keep
+ WHERE n.type = 'registration_received'
+   AND keep.type = 'registration_received'
+   AND keep.user_id = n.user_id
+   AND (keep.created_at, keep.id) < (n.created_at, n.id);
 
 CREATE UNIQUE INDEX IF NOT EXISTS notifications_registration_once_uidx
   ON public.notifications (user_id)
