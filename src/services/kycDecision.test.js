@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
     GENERIC_FRAUD_MESSAGE,
+    MANUAL_REVIEW_MESSAGE,
+    THRESHOLDS_BY_PROVIDER,
     NO_EXPIRY_ID_TYPES,
     OFFICIAL_QR_HOSTS,
     REASON_CODES,
@@ -57,6 +59,7 @@ const employer = (docOver = {}, over = {}) => input({
     profile: { ...profile, companyName: 'ABC Trading Corp.', businessRegNumber: 'BN-123456' },
     extraction: extraction({ business_doc: bizDoc(docOver) }),
     qrPayloads: [{ source: 'business_doc', payload: 'https://bnrs.dti.gov.ph/verify?n=BN123456' }],
+    businessRegistry: 'confirmed',
     ...over,
 })
 
@@ -288,7 +291,7 @@ describe('decideKyc', () => {
 
     it('employer without extracted business doc needs review', () => {
         const d = decideKyc(employer({}, { extraction: extraction({ business_doc: null }) }))
-        expect([d.outcome, d.reasonCode]).toEqual(['needs_review', 'business_mismatch'])
+        expect([d.outcome, d.reasonCode]).toEqual(['needs_review', 'business_review'])
     })
 
     it('official business QR with matching reg number lifts face 0.82', () => {
@@ -334,5 +337,91 @@ describe('decideKyc', () => {
             employer({}, { qrPayloads: [] }),
         ]
         for (const c of cases) expect(known).toContain(decideKyc(c).reasonCode)
+    })
+})
+
+describe('provider-neutral decisions', () => {
+    const didit = (o = {}) => extraction({
+        provider: 'didit', liveness: 0.95, pose_performed: null, id_visible_in_selfie: null,
+        selfie_face_matches_id: 0.92, provider_warnings: [], document_review: false, ...o,
+    })
+    const dec = (o) => decideKyc(input(o))
+    const pair = (d) => [d.outcome, d.reasonCode]
+
+    it('exports provider thresholds with gemini unchanged', () => {
+        expect(THRESHOLDS_BY_PROVIDER.didit).toMatchObject({ faceApprove: 0.80, faceReject: 0.30, livenessApprove: 0.80, livenessReject: 0.30 })
+        expect(THRESHOLDS_BY_PROVIDER.gemini).toMatchObject({ faceApprove: 0.85, faceReject: 0.50, poseApprove: 0.80 })
+    })
+
+    it('not_configured and quota go straight to manual review', () => {
+        for (const providerOutcome of ['not_configured', 'quota']) {
+            for (const consecutiveErrors of [0, 3]) {
+                const d = dec({ extraction: null, providerOutcome, consecutiveErrors })
+                expect(pair(d)).toEqual(['needs_review', 'manual_review'])
+                expect(d.userMessage).toBe(MANUAL_REVIEW_MESSAGE)
+            }
+        }
+    })
+
+    it('transient follows the existing error rule', () => {
+        expect(pair(dec({ extraction: null, providerOutcome: 'transient' }))).toEqual(['error', 'checker_error'])
+        expect(pair(dec({ extraction: null, providerOutcome: 'transient', consecutiveErrors: 1 }))).toEqual(['needs_review', 'checker_error'])
+    })
+
+    it('unrecognised_document needs review, never rejects', () => {
+        expect(pair(dec({ extraction: null, providerOutcome: 'unrecognised_document' }))).toEqual(['needs_review', 'low_confidence'])
+    })
+
+    it('didit good scores approve a jobseeker', () => {
+        expect(pair(dec({ extraction: didit() }))).toEqual(['approved', 'approved'])
+    })
+
+    it('didit face and liveness thresholds', () => {
+        expect(pair(dec({ extraction: didit({ selfie_face_matches_id: 0.75 }) }))).toEqual(['needs_review', 'low_confidence'])
+        expect(pair(dec({ extraction: didit({ selfie_face_matches_id: 0.80 }) }))).toEqual(['approved', 'approved'])
+        expect(pair(dec({ extraction: didit({ selfie_face_matches_id: 0.20 }) }))).toEqual(['rejected', 'identity_unconfirmed'])
+        expect(pair(dec({ extraction: didit({ liveness: 0.20 }) }))).toEqual(['rejected', 'identity_unconfirmed'])
+        expect(pair(dec({ extraction: didit({ liveness: 0.60 }) }))).toEqual(['needs_review', 'low_confidence'])
+    })
+
+    it('didit document_review forces review', () => {
+        expect(pair(dec({ extraction: didit({ document_review: true }) }))).toEqual(['needs_review', 'low_confidence'])
+    })
+
+    it('our name rule wins over a vendor approval', () => {
+        expect(pair(dec({ extraction: didit({ full_name: 'Maria Santos' }) }))).toEqual(['rejected', 'name_mismatch'])
+    })
+
+    it('no liveness evidence is never approved', () => {
+        const d = dec({ extraction: extraction({ pose_performed: null, liveness: null, id_visible_in_selfie: null }) })
+        expect(d.outcome).toBe('needs_review')
+    })
+
+    it('repeated fraud escalation applies to didit', () => {
+        const x = didit({ is_screen_photo: true })
+        expect(pair(dec({ extraction: x, recentFraudRejections: 2 }))).toEqual(['needs_review', 'repeated_fraud_signals'])
+        expect(pair(dec({ extraction: x }))).toEqual(['rejected', 'identity_unconfirmed'])
+    })
+
+    it('employer never approves without a confirmed registry', () => {
+        expect(pair(decideKyc(employer({}, { businessRegistry: 'unavailable' })))).toEqual(['needs_review', 'business_review'])
+        expect(pair(decideKyc(employer({}, { businessRegistry: 'confirmed' })))).toEqual(['approved', 'approved'])
+        expect(pair(decideKyc(employer({}, { businessRegistry: 'mismatch' })))).toEqual(['needs_review', 'business_mismatch'])
+    })
+
+    it('omitted providerOutcome / businessRegistry default to ok / unavailable', () => {
+        const e = employer()
+        delete e.businessRegistry
+        expect(pair(decideKyc(e))).toEqual(['needs_review', 'business_review'])
+    })
+
+    it('employer with no business doc is business_review', () => {
+        const d = decideKyc(employer({}, { extraction: extraction({ business_doc: null }) }))
+        expect(pair(d)).toEqual(['needs_review', 'business_review'])
+    })
+
+    it('employer failing an identity hard rule is still rejected', () => {
+        const d = decideKyc(employer({}, { extraction: extraction({ expiry_date: '2020-01-01', business_doc: bizDoc() }) }))
+        expect(pair(d)).toEqual(['rejected', 'id_expired'])
     })
 })

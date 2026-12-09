@@ -11,10 +11,36 @@ export const OFFICIAL_QR_HOSTS: readonly string[] = ['bnrs.dti.gov.ph', 'bir.gov
 
 export const THRESHOLDS = { faceApprove: 0.85, poseApprove: 0.80, faceReject: 0.50, qrBoost: 0.05 }
 export const POSE_REJECT = 0.5
+
+export type KycProviderName = 'gemini' | 'didit'
+export interface ProviderThresholds {
+    faceApprove: number
+    faceReject: number
+    poseApprove: number
+    poseReject: number
+    livenessApprove: number
+    livenessReject: number
+    qrBoost: number
+}
+export const THRESHOLDS_BY_PROVIDER: Record<KycProviderName, ProviderThresholds> = {
+    gemini: {
+        faceApprove: THRESHOLDS.faceApprove, faceReject: THRESHOLDS.faceReject,
+        poseApprove: THRESHOLDS.poseApprove, poseReject: POSE_REJECT,
+        livenessApprove: 0.80, livenessReject: 0.30, qrBoost: THRESHOLDS.qrBoost,
+    },
+    didit: {
+        faceApprove: 0.80, faceReject: 0.30,
+        poseApprove: THRESHOLDS.poseApprove, poseReject: POSE_REJECT,
+        livenessApprove: 0.80, livenessReject: 0.30, qrBoost: THRESHOLDS.qrBoost,
+    },
+}
 export const FRAUD_ESCALATION_COUNT = 2
 
 export const GENERIC_FRAUD_MESSAGE =
     "We couldn't confirm your identity from these photos. Retake them in good light, holding your physical ID."
+
+export const MANUAL_REVIEW_MESSAGE =
+    'Your documents are being reviewed by PESO staff. We will notify you once it is done.'
 
 export const REASON_CODES = {
     approved: 'approved',
@@ -30,6 +56,8 @@ export const REASON_CODES = {
     low_confidence: 'low_confidence',
     repeated_fraud_signals: 'repeated_fraud_signals',
     checker_error: 'checker_error',
+    manual_review: 'manual_review',
+    business_review: 'business_review',
 } as const
 export type ReasonCode = typeof REASON_CODES[keyof typeof REASON_CODES]
 
@@ -50,11 +78,20 @@ export interface KycExtraction {
     is_legible: boolean
     is_screen_photo: boolean
     tampering_signs: string[]
-    id_visible_in_selfie: boolean
+    id_visible_in_selfie: boolean | null
     selfie_face_matches_id: number
-    pose_performed: number
+    pose_performed: number | null
     business_doc: KycBusinessDoc | null
+    // Optional so older Gemini-shaped extractions keep working:
+    // missing provider = 'gemini', missing liveness = null, etc.
+    provider?: KycProviderName
+    liveness?: number | null
+    provider_warnings?: string[]
+    document_review?: boolean
 }
+
+export type ProviderOutcome = 'ok' | 'not_configured' | 'quota' | 'transient' | 'unrecognised_document'
+export type BusinessRegistryResult = 'confirmed' | 'mismatch' | 'unavailable'
 
 export interface KycProfile {
     firstName: string
@@ -74,6 +111,8 @@ export interface KycDecisionInput {
     today: string
     recentFraudRejections: number
     consecutiveErrors: number
+    providerOutcome?: ProviderOutcome
+    businessRegistry?: BusinessRegistryResult
 }
 
 export interface KycCheck { pass: boolean; score?: number; detail?: string }
@@ -188,6 +227,7 @@ const MSG = {
     checker_error: "We couldn't check your documents right now. Please try again.",
     review: 'Your documents need a quick manual review. We will notify you once it is done.',
     low_confidence: 'Your documents need a quick manual review. We will notify you once it is done.',
+    manual_review: MANUAL_REVIEW_MESSAGE,
 }
 
 function out(
@@ -203,8 +243,21 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
     const { extraction: x, today } = input
     const checks: Record<string, KycCheck> = {}
 
-    // 1. no extraction
-    if (x === null) {
+    const providerOutcome = input.providerOutcome ?? 'ok'
+    const registry = input.businessRegistry ?? 'unavailable'
+
+    // 0. provider outcome
+    if (providerOutcome === 'not_configured' || providerOutcome === 'quota') {
+        checks.provider = { pass: false, detail: providerOutcome }
+        return out('needs_review', 'manual_review', MSG.manual_review, checks)
+    }
+    if (providerOutcome === 'unrecognised_document') {
+        checks.provider = { pass: false, detail: providerOutcome }
+        return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
+    }
+
+    // 1. no extraction (also providerOutcome 'transient')
+    if (x === null || providerOutcome === 'transient') {
         checks.extraction = { pass: false, detail: 'checker returned nothing usable' }
         return input.consecutiveErrors >= 1
             ? out('needs_review', 'checker_error', MSG.review, checks)
@@ -215,8 +268,11 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
     checks.legible = { pass: x.is_legible === true }
     if (!checks.legible.pass) return out('rejected', 'unreadable', MSG.unreadable, checks)
 
-    checks.id_in_selfie = { pass: x.id_visible_in_selfie === true }
-    if (!checks.id_in_selfie.pass) return out('rejected', 'id_not_visible', MSG.id_not_visible, checks)
+    // null = the provider does not report it (Didit); only an explicit false fails.
+    if (x.id_visible_in_selfie !== null) {
+        checks.id_in_selfie = { pass: x.id_visible_in_selfie === true }
+        if (!checks.id_in_selfie.pass) return out('rejected', 'id_not_visible', MSG.id_not_visible, checks)
+    }
 
     const expiry = x.expiry_date
     checks.expiry = { pass: !(expiry && expiry < today), detail: expiry ?? 'none' }
@@ -232,17 +288,21 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
     const idQrConflict = idQrs.length > 0 && !idQrMatches && alnum(x.id_number).length > 0
     const idQrUnverifiable = idQrs.length > 0 && alnum(x.id_number).length === 0
 
+    const T = THRESHOLDS_BY_PROVIDER[x.provider ?? 'gemini']
     const face = x.selfie_face_matches_id
-    const pose = x.pose_performed
+    const pose = x.pose_performed ?? null
+    const liveness = x.liveness ?? null
     const signals: string[] = []
     if (x.is_screen_photo) signals.push('screen_photo')
     if (x.tampering_signs.length > 0) signals.push('tampering')
-    if (!(face >= THRESHOLDS.faceReject)) signals.push('face_below_reject')
-    if (!(pose >= POSE_REJECT)) signals.push('pose_below_reject')
+    if (!(face >= T.faceReject)) signals.push('face_below_reject')
+    if (pose !== null && !(pose >= T.poseReject)) signals.push('pose_below_reject')
+    if (liveness !== null && !(liveness >= T.livenessReject)) signals.push('liveness_below_reject')
     if (idQrConflict) signals.push('id_qr_mismatch')
     checks.fraud = { pass: signals.length === 0, detail: signals.join(',') || undefined }
-    checks.face = { pass: face >= THRESHOLDS.faceApprove, score: face }
-    checks.pose = { pass: pose >= THRESHOLDS.poseApprove, score: pose }
+    checks.face = { pass: face >= T.faceApprove, score: face }
+    if (pose !== null) checks.pose = { pass: pose >= T.poseApprove, score: pose }
+    if (liveness !== null) checks.liveness = { pass: liveness >= T.livenessApprove, score: liveness }
 
     if (signals.length > 0) {
         return input.recentFraudRejections >= FRAUD_ESCALATION_COUNT
@@ -255,9 +315,21 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
         return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
     }
 
+    // 3b. provider asked for a human look
+    if (x.document_review === true) {
+        checks.document_review = { pass: false, detail: 'provider flagged the document for review' }
+        return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
+    }
+
     // 4. null expiry on an ID that normally has one
     if (expiry == null && !NO_EXPIRY_ID_TYPES.includes(input.idType)) {
         checks.expiry = { pass: false, detail: 'no expiry read' }
+        return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
+    }
+
+    // 4b. no liveness evidence at all: never approve
+    if (pose === null && liveness === null) {
+        checks.liveness_evidence = { pass: false, detail: 'no pose or liveness result' }
         return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
     }
 
@@ -268,7 +340,7 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
         const selectedType = input.businessDocType ?? ''
         if (!doc) {
             checks.business = { pass: false, detail: 'no business document extracted' }
-            return out('needs_review', 'business_mismatch', MSG.review, checks)
+            return out('needs_review', 'business_review', MSG.review, checks)
         }
         const detectedType = doc.doc_type ?? ''
         if (detectedType && selectedType && detectedType !== selectedType) {
@@ -303,18 +375,31 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
             return out('needs_review', 'qr_untrusted', MSG.review, checks)
         }
         businessQrMatches = officialBizQrs.some((q) => payloadContains(q.payload, doc.registration_number))
+        // Records alone never approve an employer: the registry must confirm.
+        if (registry === 'mismatch') {
+            checks.business = { pass: false, detail: 'registry mismatch' }
+            return out('needs_review', 'business_mismatch', MSG.review, checks)
+        }
+        if (registry !== 'confirmed') {
+            checks.business = { pass: false, detail: 'registry unavailable' }
+            return out('needs_review', 'business_review', MSG.review, checks)
+        }
         checks.business = { pass: true }
     }
 
     // 6. QR boost
     let effectiveFace = face
     if (idQrMatches || businessQrMatches) {
-        effectiveFace = face + THRESHOLDS.qrBoost
+        effectiveFace = face + T.qrBoost
         checks.qr_boost = { pass: true, score: effectiveFace }
     }
 
     // 7. thresholds
-    if (effectiveFace >= THRESHOLDS.faceApprove && pose >= THRESHOLDS.poseApprove) {
+    if (
+        effectiveFace >= T.faceApprove &&
+        (pose === null || pose >= T.poseApprove) &&
+        (liveness === null || liveness >= T.livenessApprove)
+    ) {
         return out('approved', 'approved', 'Your identity has been verified.', checks)
     }
     return out('needs_review', 'low_confidence', MSG.low_confidence, checks)

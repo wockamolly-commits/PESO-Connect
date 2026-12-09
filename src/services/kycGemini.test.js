@@ -21,13 +21,15 @@ const fixture = () => ({
     business_doc: null,
 })
 
+const neutral = { provider: 'gemini', liveness: null, provider_warnings: [], document_review: false }
+
 const body = (obj) => ({
     candidates: [{ content: { parts: [{ text: typeof obj === 'string' ? obj : JSON.stringify(obj) }] } }],
 })
 
 describe('parseKycResponse', () => {
     it('accepts a well-formed body', () => {
-        expect(parseKycResponse(body(fixture()))).toEqual(fixture())
+        expect(parseKycResponse(body(fixture()))).toEqual({ ...fixture(), ...neutral })
     })
 
     it('accepts a business_doc object', () => {
@@ -41,7 +43,7 @@ describe('parseKycResponse', () => {
                 representative_name_if_present: null,
             },
         }
-        expect(parseKycResponse(body(f))).toEqual(f)
+        expect(parseKycResponse(body(f))).toEqual({ ...f, ...neutral })
     })
 
     const without = (k) => {
