@@ -60,55 +60,39 @@
 - [ ] Step 4: tests PASS; `npm test` green.
 - [ ] Step 5: commit `feat(kyc): provider-neutral decision rules, manual review, business never auto-approved`.
 
-### Task 2: Didit adapter, Gemini business-only call, provider resolver
+### Task 2: Provider settings and wiring into kyc-verify (Gemini + manual)
+
+> 2026-12-09 user decision: Didit is set aside. Gemini (free tier, dummy/redacted documents only) runs every check in development; the Didit adapter and the business-only Gemini call are deferred. The decision rules from Task 1 keep the Didit branch for later.
 
 **Files:**
-- Create: `supabase/functions/_shared/kycDidit.ts` (pure: form builders, response mapping, HTTP classification)
-- Create: `supabase/functions/_shared/kycProviders.ts` (pure: `resolveKycProviders(get: (k: string) => string | undefined)`, `verifyBusinessRegistry(): 'unavailable'`)
-- Modify: `supabase/functions/_shared/kycGemini.ts` (`BUSINESS_DOC_RESPONSE_SCHEMA`, `buildBusinessDocPrompt(docType)`, `parseBusinessDocResponse(body): KycBusinessDoc | null`)
-- Test: `src/services/kycDidit.test.js`, `src/services/kycProviders.test.js`, `src/services/kycGemini.test.js`
-
-**Interfaces:**
-- Consumes: Task 1's `KycExtraction`, provider outcomes.
-- Produces: `resolveKycProviders(get) → { identity: 'didit'|'gemini'|'manual', identityConfigured: boolean, businessDoc: 'gemini'|'none', diditBaseUrl: string }`.
-- Produces: `buildDiditIdForm(front: Blob, back: Blob): FormData`, `buildDiditLivenessForm(selfie: Blob): FormData`, `buildDiditFaceMatchForm(selfie: Blob, portrait: Blob): FormData`; `classifyDiditResponse(status: number, body: unknown): 'ok'|'quota'|'not_configured'|'transient'|'unrecognised_document'` (403 whose body mentions credits → `quota`; 401/other 403 → `not_configured`; 400 `COULD_NOT_RECOGNIZE_DOCUMENT` → `unrecognised_document`; other 400 → `unrecognised_document`; 429/5xx/network → `transient`); `diditPortrait(idBody): Blob | null` (decodes the base64 `portrait_image`); `mapDiditResults(id, liveness, faceMatch): KycExtraction`.
-- Warning mapping in `mapDiditResults`: `SCREEN_CAPTURE_DETECTED`, `PRINTED_COPY_DETECTED` → `is_screen_photo`; `PORTRAIT_MANIPULATION_DETECTED`, `SPECIMEN_DOCUMENT_DETECTED`, `PUBLIC_DOCUMENT_IMAGE_DETECTED`, `DATA_INCONSISTENT`, `MRZ_VALIDATION_FAILED`, `MRZ_AND_DATA_EXTRACTED_FROM_OCR_NOT_SAME`, `LIVENESS_FACE_ATTACK` → `tampering_signs`; `NAME_NOT_DETECTED`, `DATE_OF_BIRTH_NOT_DETECTED`, `DOCUMENT_NUMBER_NOT_DETECTED`, `COULD_NOT_DETECT_DOCUMENT_TYPE`, `NO_FACE_DETECTED` → `is_legible:false`; `DOCUMENT_LIVENESS_NOT_COMPUTED` or ID status `In Review` → `document_review:true`; `DOCUMENT_EXPIRED` → keep `expiration_date` (the decision rejects on date); `MULTIPLE_FACES_DETECTED` and information-level warnings → recorded in `provider_warnings` only. Unknown `error`-level warning codes → `tampering_signs` (fail closed). Every warning code is copied to `provider_warnings`. `full_name` = `full_name` or `first_name + last_name`; dates as YYYY-MM-DD or null.
-- [ ] Step 1: failing tests: resolver table (unset → manual; `didit` + key → didit; `didit` without key → manual/not configured; `gemini` key present but setting unset → manual (Review Focus 4); business unset → none); classification table for each status above; mapping tests from fixture bodies shaped as Didit documents them (Approved, Declined with screen capture, In Review, multiple faces warning only, missing portrait → `diditPortrait` null); form builders set `save_api_request=false` on all three and `perform_document_liveness=true` on the ID form; business-only Gemini parser accepts a valid body and rejects malformed ones.
-- [ ] Step 2: run the three test files → FAIL.
-- [ ] Step 3: implement; no `Deno.*`, no `fetch` in these modules.
-- [ ] Step 4: tests PASS; `npm test` green.
-- [ ] Step 5: commit `feat(kyc): Didit adapter, business-document analysis call, provider settings`.
-
-### Task 3: Wire providers into kyc-verify
-
-**Files:**
+- Create: `supabase/functions/_shared/kycProviders.ts` (pure: `resolveKycProviders(get: (k: string) => string | undefined)`, `verifyBusinessRegistry(): 'unavailable'`, `classifyGeminiStatus(status: number): 'ok'|'quota'|'not_configured'|'transient'`)
 - Modify: `supabase/functions/kyc-verify/index.ts`
+- Test: `src/services/kycProviders.test.js`
 
 **Interfaces:**
-- Consumes: Task 1 and Task 2 exports.
+- Consumes: Task 1's `providerOutcome`, `businessRegistry`, `MANUAL_REVIEW_MESSAGE`.
+- Produces: `resolveKycProviders(get) → { identity: 'gemini' | 'manual', identityConfigured: boolean, notConfiguredReason: string | null }`. Values other than `gemini`/`manual` (including `didit`, until its adapter exists) resolve to `manual` with a reason. `gemini` without `GEMINI_API_KEY` → `manual`.
+- `classifyGeminiStatus`: 200 → `ok`; 402 → `quota`; 401/403 → `not_configured`; 429, 5xx, 0 (network/timeout) → `transient`; any other 4xx → `transient`.
 
-- [ ] Step 1: replace step 6 with provider routing:
-  - `manual` / not configured → `providerOutcome:'not_configured'`, no external call.
-  - `didit`: ID call first (front+back); on `ok` take the portrait (none → `unrecognised_document`); then liveness and face match in parallel; any non-`ok` classification becomes the provider outcome (quota on a later call → `quota`, Review Focus 3); all three `ok` → `mapDiditResults`.
-  - `gemini`: today's combined call; HTTP 402 → `quota`; other failure → `transient`.
-  - Employer and `KYC_BUSINESS_DOC_PROVIDER=gemini` and identity provider is not `gemini` → one business-only Gemini call; its result fills `extraction.business_doc`; failure leaves it null (never blocks the identity decision).
-  - `businessRegistry: verifyBusinessRegistry()`.
-  - Each Didit call uses the 30 s timeout and multipart `fetch` (no JSON content type). Log only status codes and the classification.
-  - `extracted` passed to `kyc_apply_decision` is the mapped extraction (no portrait, no raw bodies).
-- [ ] Step 2: `npx -y deno check` on a scratch copy of the function (as in earlier tasks) → clean.
-- [ ] Step 3: local smoke with `npx supabase functions serve` against the local stack (disable the notifications webhook trigger while inserting, re-enable after): (a) `KYC_IDENTITY_PROVIDER` unset → submission ends `needs_review`/`manual_review`; (b) `didit` with `DIDIT_BASE_URL` pointing at a small local stub (scratch dir) that returns documented Approved bodies → jobseeker `approved` when names match; (c) stub returns 403 credits on face match → `needs_review`/`manual_review`; (d) stub returns 400 `COULD_NOT_RECOGNIZE_DOCUMENT` → `needs_review`/`low_confidence`. Clean up all rows, objects and processes.
-- [ ] Step 4: commit `feat(kyc): route kyc-verify through the configured provider`.
+- [ ] Step 1: failing tests: resolver table (unset → manual; `gemini`+key → gemini; `gemini` without key → manual; key present but setting unset → manual (Review Focus 4); `didit` → manual with reason); status classification table.
+- [ ] Step 2: implement the module; tests PASS.
+- [ ] Step 3: in `kyc-verify`, replace step 6: resolve providers; `manual` → `providerOutcome:'not_configured'`, no external call; `gemini` → today's call, with the HTTP status classified (`quota`/`not_configured`/`transient` become the provider outcome; an unparseable 200 stays `ok` with a null extraction, i.e. the existing error rule). Pass `businessRegistry: verifyBusinessRegistry()`. Log only status codes and the classification.
+- [ ] Step 4: `npx -y deno check` on a scratch copy → clean. Local smoke with `npx supabase functions serve` (disable the notifications webhook trigger while inserting, re-enable after): `KYC_IDENTITY_PROVIDER` unset with a dummy `GEMINI_API_KEY` set → `needs_review`/`manual_review` and no Gemini request; `gemini` with an invalid key → `needs_review`/`manual_review` (401/403 → not configured). Clean up rows, objects and processes.
+- [ ] Step 5: `npm test` green; commit `feat(kyc): provider setting, manual review fallback in kyc-verify`.
 
-### Task 4: Admin card, consent copy, docs
+### Task 3: (deferred) Didit adapter and business-only Gemini call
+Not built now. When resumed, it follows the Didit constraints above.
+
+### Task 4: Admin card, consent copy, docs (dispatched as the third task)
 
 **Files:**
 - Modify: `src/components/admin/KycSubmissionCard.jsx` (show `extracted.provider`, liveness score when present, `provider_warnings`; labels for `manual_review` and `business_review`)
-- Modify: `src/pages/VerifyIdentity.jsx` consent notice: names Didit as the identity verification provider (processing may happen outside the Philippines, in the EEA) and Google Gemini for employer business documents; keeps the 90-day retention line.
+- Modify: `src/pages/VerifyIdentity.jsx` consent notice: names Google (Gemini) as the automated checker that processes the ID, selfie and business document; keeps the 90-day retention line.
 - Modify: `supabase/migrations/README.md` KYC deploy checklist; `CLAUDE.md` KYC subsection (one paragraph on providers + the two settings); `supabase/functions/.env.example` if it exists (setting names, no values).
 - Test: `src/components/admin/KycSubmissionCard.test.jsx`, `src/pages/VerifyIdentity.test.jsx`
 
-- [ ] Step 1: failing tests: card shows "Didit" and the warning codes for a Didit row; shows "Manual review (no automated check)" for `manual_review`; consent text contains "Didit".
+- [ ] Step 1: failing tests: card shows the provider ("Gemini") when `extracted.provider` is set and any `provider_warnings`; shows "Manual review (no automated check)" for `manual_review` and a business-review label for `business_review`; consent text names Google Gemini.
 - [ ] Step 2: implement; tests PASS.
-- [ ] Step 3: README checklist adds: set `KYC_IDENTITY_PROVIDER=didit` and `DIDIT_API_KEY`; Didit account: work-email sign-up, turn off model training (Organization Settings → General → Privacy and data use), shortest retention; `KYC_BUSINESS_DOC_PROVIDER=gemini` only with a paid Gemini key (free-tier terms forbid personal data; free key for local testing with dummy or redacted documents only); free Didit credit ≈ 33 people/month, then submissions fall back to admin review; upgrading is a secret change.
+- [ ] Step 3: README checklist adds: `KYC_IDENTITY_PROVIDER` (unset = manual review) and `GEMINI_API_KEY`; development uses a free-tier key in `supabase/functions/.env` with dummy or redacted documents only (Google's free-tier terms: "Do not submit sensitive, confidential, or personal information to the Unpaid Services"); **before real users: a paid Gemini key (≥ $5 prepaid) in its own billing-enabled project, or keep `manual`**; free-tier 429s fall back to retry then admin review; employers always reach the admin queue until an official DTI/SEC registry check exists; Didit is a future provider option (adapter not built).
 - [ ] Step 4: `npm test`, `npm run lint` (only the known pre-existing error), `npm run build` → pass.
 - [ ] Step 5: commit `feat(kyc): show provider results to admins, name processors in consent, document settings`.
