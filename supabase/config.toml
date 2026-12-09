@@ -381,7 +381,9 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.kyc-purge-images]
-verify_jwt = true
+# false on purpose: the function checks the service role key itself (constant time);
+# the platform JWT check rejects the new sb_secret_ keys.
+verify_jwt = false
 
 [edge_runtime]
 enabled = true

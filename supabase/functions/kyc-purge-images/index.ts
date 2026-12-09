@@ -1,23 +1,37 @@
-// kyc-purge-images: deletes the stored images of KYC submissions 90 days after
-// a final decision (approved / rejected), then stamps images_purged_at.
-// Service-role only (cron). Schedule daily, e.g. `15 16 * * *` (UTC).
+// kyc-purge-images: deletes stored KYC images once they may no longer be kept
+// (RA 10173), then stamps images_purged_at. Service-role only (cron). Schedule
+// daily, e.g. `15 16 * * *` (UTC).
 //
-//   200 { purged: n }   n = submissions whose folder was emptied this run
+//   200 { purged: n, failed: m, closed: k }
+//       n = submissions whose folder was emptied this run
+//       m = submissions that failed (stamped purge_failed_at, retried later)
+//       k = abandoned attempts closed this run
 //   401 caller's bearer token is not the service role key
 //
-// Never touches awaiting_upload / processing / needs_review / error rows, or
-// anything decided less than 90 days ago. Never logs paths or file names.
-// The legacy employer folder {uid}/legacy/ is never touched (only
-// {uid}/{submission_id}/ is removed). A submission whose files could not be
-// listed or removed is left unstamped and retried on the next run.
+// Each run:
+//   1. kyc_close_abandoned_attempts(): attempts still awaiting_upload a day
+//      after their challenge expired become error / challenge_expired.
+//   2. kyc_purge_candidates(200): approved / rejected / error submissions
+//      decided more than 90 days ago, plus every error / challenge_expired
+//      attempt at once (never checked, nothing was decided from its images).
+//      needs_review / processing / awaiting_upload rows are never returned.
+//      Rows whose last purge failed come last, so they cannot starve others.
+//   3. Removes {uid}/{submission_id}/* and stamps the row; on failure stamps
+//      purge_failed_at / purge_attempts instead.
+// The legacy employer folder {uid}/legacy/ is never touched. Never logs paths
+// or file names.
+//
+// verify_jwt is false in supabase/config.toml: the platform JWT check does not
+// accept the new sb_secret_ service keys, so this function compares the bearer
+// token with SUPABASE_SERVICE_ROLE_KEY itself (constant time).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { handleCorsPreflightRequest, jsonResponse } from '../_shared/cors.ts'
+import { purgeKycImages, type PurgeCandidate } from '../_shared/kycPurge.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const BUCKET = 'kyc-documents'
-const RETENTION_DAYS = 90
 const BATCH_LIMIT = 200
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -44,51 +58,47 @@ Deno.serve(async (req) => {
     auth: { autoRefreshToken: false, persistSession: false },
   })
 
-  const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  const { data: rows, error } = await supabase
-    .from('kyc_submissions')
-    .select('id, user_id')
-    .in('status', ['approved', 'rejected'])
-    .lt('decided_at', cutoff)
-    .is('images_purged_at', null)
-    .order('decided_at', { ascending: true })
-    .limit(BATCH_LIMIT)
+  // 1. close abandoned attempts (a failure here must not stop the purge)
+  let closed = 0
+  const { data: closedCount, error: closeError } = await supabase.rpc('kyc_close_abandoned_attempts')
+  if (closeError) console.error('kyc-purge-images: closing abandoned attempts failed', closeError.code ?? '')
+  else closed = Number(closedCount ?? 0)
+
+  // 2. what may be purged now
+  const { data: rows, error } = await supabase.rpc('kyc_purge_candidates', { p_limit: BATCH_LIMIT })
   if (error) {
     console.error('kyc-purge-images: query failed', error.code ?? '')
     return jsonResponse({ error: 'Query failed' }, { status: 500 })
   }
 
-  let purged = 0
-  let failed = 0
-  for (const row of rows ?? []) {
-    const folder = `${row.user_id}/${row.id}`
-    const { data: objects, error: listError } = await supabase.storage
-      .from(BUCKET)
-      .list(folder, { limit: 1000 })
-    if (listError) {
-      failed++
-      continue
-    }
-    const paths = (objects ?? []).filter((o) => o.name).map((o) => `${folder}/${o.name}`)
-    if (paths.length > 0) {
+  // 3. purge
+  const { purged, failed } = await purgeKycImages((rows ?? []) as PurgeCandidate[], {
+    list: async (folder) => {
+      const { data, error: listError } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 })
+      if (listError) throw listError
+      return (data ?? []).map((o) => o.name).filter((name): name is string => Boolean(name))
+    },
+    remove: async (paths) => {
       const { error: removeError } = await supabase.storage.from(BUCKET).remove(paths)
-      if (removeError) {
-        failed++
-        continue
-      }
-    }
-    const { error: stampError } = await supabase
-      .from('kyc_submissions')
-      .update({ images_purged_at: new Date().toISOString() })
-      .eq('id', row.id)
-      .is('images_purged_at', null)
-    if (stampError) {
-      failed++
-      continue
-    }
-    purged++
-  }
+      if (removeError) throw removeError
+    },
+    markPurged: async (id) => {
+      const { error: stampError } = await supabase
+        .from('kyc_submissions')
+        .update({ images_purged_at: new Date().toISOString() })
+        .eq('id', id)
+        .is('images_purged_at', null)
+      if (stampError) throw stampError
+    },
+    markFailed: async (row) => {
+      const { error: failError } = await supabase
+        .from('kyc_submissions')
+        .update({ purge_failed_at: new Date().toISOString(), purge_attempts: (row.purge_attempts ?? 0) + 1 })
+        .eq('id', row.id)
+      if (failError) throw failError
+    },
+  })
 
-  if (failed > 0) console.error(`kyc-purge-images: ${failed} submission(s) failed, will retry`)
-  return jsonResponse({ purged })
+  if (failed > 0) console.error(`kyc-purge-images: ${failed} submission(s) failed, retried on a later run`)
+  return jsonResponse({ purged, failed, closed })
 })
