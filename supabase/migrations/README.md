@@ -63,8 +63,28 @@ the SQL editor. Every file is idempotent.
    `kyc_claim_submission` / `kyc_apply_decision` (service role only), `admin_kyc_queue` /
    `admin_kyc_decide` (`review_kyc`), `verify_homeowner_self`, `switch_subtype` and
    `admin_review_credentials`.
-3. `202612100003` (enforcement, name-change, renewal, revoke, legacy marking) - added by a
-   later change; apply it after 0002.
+3. `202612100003_kyc_enforcement.sql`:
+   - allows profile status `expired` (`jobseeker_status` / `employer_status` CHECKs);
+   - adds `public.is_identity_verified(uid)` and recreates the RLS policies
+     "Employers can insert their own job postings" and "Applicants can insert their own
+     applications", so only identity-verified jobseekers/employers can post or apply
+     (homeowners, `exempt`, never count);
+   - adds `trg_kyc_name_change` (a real name change sends a verified/legacy user back
+     to KYC: `kyc_status='required'`, unverified, notified);
+   - credential edits reset `credentials_status` to `unreviewed`;
+   - `kyc_start_submission` / `kyc_claim_submission` close attempts stuck in
+     `processing` for more than 15 minutes (`error` / `stale_processing`);
+   - rewrites `reset_expired_verifications()` (service role only) and
+     `admin_process_reverification` (needs `reverify_<role>_profiles`; revoke ->
+     KYC required);
+   - **runs the one-time legacy marking at the end**: every verified jobseeker/employer
+     becomes `kyc_status='legacy'` (access until Jan 31 after their verified year),
+     verified homeowners become `exempt`, verified jobseekers' credentials `verified`.
+     Re-running it only touches users still at `kyc_status='none'`.
+
+**Schedule `annual-verification-reset` DAILY** (it is idempotent and safe to run every
+day; ID expiry dates and the Jan 31 legacy deadline do not fall on Jan 1). Cron is UTC:
+`5 16 * * *` = 00:05 Asia/Manila. Replace any existing yearly `0 16 31 12 *` schedule.
 
 **Warning - the guard changes who may write verification columns.** From 0001 on,
 `is_verified`, `kyc_*`, `verified_for_year`, `verification_expires_at`,
@@ -74,6 +94,6 @@ the SQL editor. Every file is idempotent.
 own UPDATE in `kyc_system_begin()` / `kyc_system_end()`. A client may still change
 `users.subtype`, but that resets `is_verified` to false (use `switch_subtype`). A SECURITY DEFINER function
 called through the API is NOT exempt just because `postgres` owns it. Until the client
-and admin changes of this branch are deployed, the old admin approve/reject buttons and
-the `revoke` action of `admin_process_reverification` fail with
-`verification fields are system-managed`, so deploy 0001/0002 together with them.
+and admin changes of this branch are deployed, the old admin approve/reject buttons fail
+with `verification fields are system-managed` (and, before 0003, so does the `revoke`
+action of `admin_process_reverification`), so deploy 0001-0003 together with them.

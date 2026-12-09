@@ -1,6 +1,17 @@
 -- School review RPCs and re-verification bypass tests. Run against the LOCAL database only.
 BEGIN;
 
+-- The local stack has no pg_net, which the production "send-notification-email"
+-- webhook trigger on notifications needs. Switch it off for this transaction
+-- so no notification insert can reach production.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.notifications'::regclass
+                                        AND tgname = 'send-notification-email') THEN
+    ALTER TABLE public.notifications DISABLE TRIGGER "send-notification-email";
+  END IF;
+END $$;
+
 -- Fixtures: two admins-in-waiting (one with manage_schools), four jobseekers
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-00000000a001', 'rev@test.local'),
@@ -212,9 +223,12 @@ BEGIN
   END LOOP;
 END $$;
 
--- Both triggers enabled: a first_name change still sets the flag
+-- Both triggers enabled: a first_name change still sets the flag.
+-- trg_kyc_name_change (KYC 202612100003) would also send this verified user
+-- back to KYC; it has its own tests (kyc_enforcement), so keep it off here.
 DO $$
 BEGIN
+  ALTER TABLE public.jobseeker_profiles DISABLE TRIGGER trg_kyc_name_change;
   UPDATE public.jobseeker_profiles SET profile_modified_since_verification = false
    WHERE id = '00000000-0000-0000-0000-00000000b101';
   UPDATE public.jobseeker_profiles SET first_name = 'Renamed'
@@ -229,6 +243,7 @@ BEGIN
   UPDATE public.jobseeker_profiles SET first_name = 'Renamed Again'
    WHERE id = '00000000-0000-0000-0000-00000000b101';
   ALTER TABLE public.jobseeker_profiles ENABLE TRIGGER trg_jobseeker_profiles_reverification_guard;
+  ALTER TABLE public.jobseeker_profiles ENABLE TRIGGER trg_kyc_name_change;
   IF NOT pg_temp.flag('00000000-0000-0000-0000-00000000b101') THEN
     RAISE EXCEPTION 'first_name change must set the flag under fn_set_jobseeker_reverification_flag';
   END IF;
