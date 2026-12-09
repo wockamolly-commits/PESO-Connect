@@ -41,8 +41,7 @@ vi.mock('../config/supabase', () => ({
 
 // Mock email service (unchanged)
 vi.mock('../services/emailService', () => ({
-  sendJobseekerRegistrationEmail: vi.fn().mockResolvedValue(true),
-  sendEmployerRegistrationEmail: vi.fn().mockResolvedValue(true),
+  sendRegistrationReceivedEmail: vi.fn().mockResolvedValue(true),
 }))
 
 // Import AFTER mocks are defined

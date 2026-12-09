@@ -12,6 +12,7 @@ const ALLOWED_TYPES = new Set([
   'new_application',
   'application_status_change',
   'account_status',
+  'registration_received',
 ])
 const ALLOWED_ACCOUNT_STATUSES = new Set(['approved', 'verified', 'rejected'])
 const ALLOWED_APPLICATION_STATUSES = new Set(['pending', 'shortlisted', 'hired', 'rejected'])
@@ -36,7 +37,7 @@ const requireUuidish = (value: unknown, field: string) => {
 const getJob = async (supabase: SupabaseClient, jobId: string) => {
   const { data, error } = await supabase
     .from('job_postings')
-    .select('id, employer_id')
+    .select('id, employer_id, title')
     .eq('id', jobId)
     .maybeSingle()
   if (error) throw error
@@ -50,7 +51,7 @@ const getApplication = async (
 ) => {
   let query = supabase
     .from('applications')
-    .select('id, job_id, user_id, status')
+    .select('id, job_id, user_id, status, applicant_name')
 
   if (filters.applicationId) query = query.eq('id', filters.applicationId)
   if (filters.jobId) query = query.eq('job_id', filters.jobId)
@@ -68,16 +69,19 @@ const validateNotification = async (
   recipientId: string,
   type: string,
   data: Record<string, unknown>,
-) => {
+): Promise<{ skip?: boolean; data?: Record<string, unknown> }> => {
   if (!ALLOWED_TYPES.has(type)) throw new Error('Unsupported notification type')
 
+  // The notifications webhook emails these rows, so the job title comes from
+  // the database, not from the client.
   if (type === 'application_submitted') {
     if (recipientId !== actorId) throw new Error('Forbidden')
     const jobId = requireUuidish(data.job_id, 'job_id')
     const applicationId = data.application_id ? requireUuidish(data.application_id, 'application_id') : undefined
     const application = await getApplication(supabase, { applicationId, jobId, userId: actorId })
     if (application.job_id !== jobId) throw new Error('Forbidden')
-    return
+    const job = await getJob(supabase, jobId)
+    return { data: { ...data, job_title: job.title } }
   }
 
   if (type === 'new_application') {
@@ -85,8 +89,35 @@ const validateNotification = async (
     const job = await getJob(supabase, jobId)
     if (job.employer_id !== recipientId) throw new Error('Forbidden')
     const applicationId = data.application_id ? requireUuidish(data.application_id, 'application_id') : undefined
-    await getApplication(supabase, { applicationId, jobId, userId: actorId })
-    return
+    const application = await getApplication(supabase, { applicationId, jobId, userId: actorId })
+    return {
+      data: {
+        ...data,
+        job_title: job.title,
+        // set server-side from the jobseeker's profile (trigger on applications)
+        applicant_name: application.applicant_name || data.applicant_name,
+      },
+    }
+  }
+
+  // Registration confirmation (emailed by the webhook): only to oneself, only
+  // once the registration is complete, and only once per account.
+  if (type === 'registration_received') {
+    if (recipientId !== actorId) throw new Error('Forbidden')
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('registration_complete')
+      .eq('id', actorId)
+      .maybeSingle()
+    if (error) throw error
+    if (!user?.registration_complete) throw new Error('Forbidden')
+    const { count, error: countError } = await supabase
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', actorId)
+      .eq('type', 'registration_received')
+    if (countError) throw countError
+    return { skip: (count ?? 0) > 0, data: {} }
   }
 
   if (type === 'application_status_change') {
@@ -98,7 +129,7 @@ const validateNotification = async (
     const job = await getJob(supabase, application.job_id)
     const actorIsAdmin = await isAdminUser(supabase, actorId)
     if (job.employer_id !== actorId && !actorIsAdmin) throw new Error('Forbidden')
-    return
+    return { data: { ...data, job_title: job.title } }
   }
 
   if (type === 'account_status') {
@@ -107,6 +138,7 @@ const validateNotification = async (
     if (!actorIsAdmin) throw new Error('Forbidden')
     if (!ALLOWED_ACCOUNT_STATUSES.has(status)) throw new Error('Invalid account status')
   }
+  return {}
 }
 
 Deno.serve(async (req) => {
@@ -127,11 +159,12 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Missing title or message' }, { status: 400 })
     }
 
-    await validateNotification(supabase, actor.id, recipientId, type, data)
+    const checked = await validateNotification(supabase, actor.id, recipientId, type, data)
+    if (checked.skip) return jsonResponse({ success: true, skipped: true })
 
     const { data: inserted, error } = await supabase
       .from('notifications')
-      .insert({ user_id: recipientId, type, title, message, data })
+      .insert({ user_id: recipientId, type, title, message, data: checked.data ?? data })
       .select('id')
       .single()
 

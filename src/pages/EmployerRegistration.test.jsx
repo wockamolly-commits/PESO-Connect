@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { mockUseAuth } = vi.hoisted(() => ({ mockUseAuth: vi.fn() }))
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => mockUseAuth() }))
-vi.mock('../services/emailService', () => ({ sendEmployerRegistrationEmail: vi.fn() }))
+vi.mock('../services/emailService', () => ({ sendRegistrationReceivedEmail: vi.fn() }))
 
 import EmployerRegistration from './EmployerRegistration'
 

@@ -24,7 +24,6 @@ import {
 import { ApplicationsSkeleton } from '../../components/LoadingSkeletons'
 import { useAuth } from '../../contexts/AuthContext'
 import { insertNotification } from '../../services/notificationService'
-import { sendApplicationStatusEmail } from '../../services/emailService'
 import ResumeLink from '../../components/common/ResumeLink'
 
 const JobApplicants = () => {
@@ -102,21 +101,8 @@ const JobApplicants = () => {
         } catch (err) {
             console.error('Failed to send notification:', err)
         }
-
-        // Send status change email (fail-silent)
-        try {
-            if (applicant.applicant_email) {
-                await sendApplicationStatusEmail(
-                    applicant.applicant_email,
-                    applicant.applicant_name || 'Applicant',
-                    job.title,
-                    newStatus,
-                    employerName
-                )
-            }
-        } catch (err) {
-            console.error('Failed to send status email:', err)
-        }
+        // The application_status_change notification is emailed by the
+        // notifications webhook (recipient resolved server-side).
     }
 
     const updateStatus = async (appId, newStatus) => {

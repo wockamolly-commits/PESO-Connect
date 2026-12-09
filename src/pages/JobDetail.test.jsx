@@ -27,10 +27,6 @@ vi.mock('../services/notificationService', () => ({
     insertNotification: vi.fn(),
 }))
 
-vi.mock('../services/emailService', () => ({
-    sendApplicationReceivedEmail: vi.fn(),
-    sendNewApplicantEmail: vi.fn(),
-}))
 
 // Keep the deadline in the future relative to whenever the suite runs. A fixed
 // date turns these into time bombs: once it passes, the page shows "The

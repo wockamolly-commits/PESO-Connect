@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { sendEmployerRegistrationEmail } from '../services/emailService'
+import { sendRegistrationReceivedEmail } from '../services/emailService'
 import { validators } from '../utils/validation'
 import psgcData from '../data/psgc.json'
 import { SearchableSelect } from '../components/forms/SearchableSelect'
@@ -394,15 +394,8 @@ const EmployerRegistration = () => {
 
             await completeRegistration(finalData)
 
-            try {
-                await sendEmployerRegistrationEmail({
-                    email: userData?.email || formData.email,
-                    representative_name: formData.representative_name || userData?.representative_name,
-                    company_name: formData.company_name || userData?.company_name
-                })
-            } catch (emailErr) {
-                console.error('Failed to send registration email:', emailErr)
-            }
+            // Emailed by the notifications webhook (recipient resolved server-side)
+            await sendRegistrationReceivedEmail(currentUser?.uid)
 
             // Redirect to email verification if not yet confirmed
             if (!currentUser?.email_confirmed_at && !currentUser?.confirmed_at) {

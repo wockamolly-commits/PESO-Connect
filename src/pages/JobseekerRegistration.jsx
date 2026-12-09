@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useAuth } from '../contexts/AuthContext'
-import { sendJobseekerRegistrationEmail } from '../services/emailService'
+import { sendRegistrationReceivedEmail } from '../services/emailService'
 import { resolveSchoolPair } from '../services/schoolService'
 import { validators } from '../utils/validation'
 import {
@@ -642,16 +642,8 @@ const JobseekerRegistration = () => {
             // Clear draft on successful submission
             localStorage.removeItem(getDraftStorageKey(currentUser.uid))
 
-            try {
-                await sendJobseekerRegistrationEmail({
-                    email: formData.email || userData?.email,
-                    full_name: formData.first_name && formData.surname
-                        ? `${formData.first_name} ${formData.surname}`
-                        : userData?.display_name || userData?.full_name
-                })
-            } catch (emailErr) {
-                console.error('Failed to send registration email:', emailErr)
-            }
+            // Emailed by the notifications webhook (recipient resolved server-side)
+            await sendRegistrationReceivedEmail(currentUser.uid)
 
             if (!currentUser?.email_confirmed_at && !currentUser?.confirmed_at) {
                 navigate('/verify-email', { state: { email: formData.email || userData?.email } })

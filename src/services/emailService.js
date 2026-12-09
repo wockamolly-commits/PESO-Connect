@@ -1,102 +1,40 @@
 // Email Service for PESO Connect.
-// The browser can request named templates only; HTML is rendered server-side.
+//
+// The browser never calls send-notification-email (it only accepts the
+// notifications webhook and service-role calls). Emails follow notification
+// rows instead: the webhook on public.notifications emails
+//   - application_submitted      -> "Application Submitted" (applicant)
+//   - new_application            -> "New Application" (employer)
+//   - application_status_change  -> status update (applicant)
+//   - registration_received      -> registration confirmation (this file)
+//   - kyc_status (admin decision)
+// The recipient is always resolved server-side from the row's user_id.
 
-import { supabase } from '../config/supabase'
+import { insertNotification } from './notificationService'
 
-const EMAIL_ENABLED = import.meta.env.VITE_EMAIL_NOTIFICATIONS_ENABLED === 'true'
-
-const sendTemplatedEmail = async (templateType, data = {}) => {
-    if (!EMAIL_ENABLED) {
-        console.log('Email notifications disabled. Would send:', templateType, data.email || data.to)
-        return false
-    }
-
+/**
+ * Confirms a completed registration by email (jobseeker or employer). Creates a
+ * registration_received notification for the signed-in user; create-notification
+ * accepts it once per account, for oneself, after registration is complete.
+ * @param {string} userId - the signed-in user's id
+ */
+export const sendRegistrationReceivedEmail = async (userId) => {
+    if (!userId) return false
     try {
-        const { error } = await supabase.functions.invoke('send-notification-email', {
-            body: { type: 'template', templateType, data },
-        })
-
-        if (error) {
-            console.error('Edge function error:', error)
-            return false
-        }
-
+        await insertNotification(
+            userId,
+            'registration_received',
+            'Registration received',
+            'Thank you for registering with PESO Connect. Your account is pending verification.',
+            {}
+        )
         return true
     } catch (error) {
-        console.error('Error sending email:', error)
+        console.error('Error requesting registration email:', error)
         return false
     }
-}
-
-export const sendJobseekerRegistrationEmail = (data) =>
-    sendTemplatedEmail('JOBSEEKER_REGISTRATION', data)
-
-export const sendJobseekerVerifiedEmail = (data) =>
-    sendTemplatedEmail('JOBSEEKER_VERIFIED', data)
-
-export const sendJobseekerRejectedEmail = (data) =>
-    sendTemplatedEmail('JOBSEEKER_REJECTED', data)
-
-export const sendEmployerRegistrationEmail = (data) =>
-    sendTemplatedEmail('EMPLOYER_REGISTRATION', data)
-
-export const sendEmployerApprovedEmail = (data) =>
-    sendTemplatedEmail('EMPLOYER_APPROVED', data)
-
-export const sendEmployerRejectedEmail = (data) =>
-    sendTemplatedEmail('EMPLOYER_REJECTED', data)
-
-export const sendApplicationReceivedEmail = (applicantEmail, applicantName, jobTitle) =>
-    sendTemplatedEmail('APPLICATION_RECEIVED', {
-        email: applicantEmail,
-        applicant_name: applicantName,
-        job_title: jobTitle,
-    })
-
-export const sendNewApplicantEmail = (employerEmail, employerName, applicantName, jobTitle) =>
-    sendTemplatedEmail('NEW_APPLICANT', {
-        email: employerEmail,
-        employer_name: employerName,
-        applicant_name: applicantName,
-        job_title: jobTitle,
-    })
-
-export const sendApplicationStatusEmail = (applicantEmail, applicantName, jobTitle, newStatus, employerName) =>
-    sendTemplatedEmail('APPLICATION_STATUS', {
-        email: applicantEmail,
-        applicant_name: applicantName,
-        job_title: jobTitle,
-        status: newStatus,
-        employer_name: employerName,
-    })
-
-export const sendEmail = async (templateType, data) => {
-    const supportedTemplates = new Set([
-        'JOBSEEKER_REGISTRATION',
-        'JOBSEEKER_VERIFIED',
-        'JOBSEEKER_REJECTED',
-        'EMPLOYER_REGISTRATION',
-        'EMPLOYER_APPROVED',
-        'EMPLOYER_REJECTED',
-    ])
-
-    if (!supportedTemplates.has(templateType)) {
-        console.error('Invalid email template type:', templateType)
-        return false
-    }
-
-    return sendTemplatedEmail(templateType, data)
 }
 
 export default {
-    sendEmail,
-    sendJobseekerRegistrationEmail,
-    sendJobseekerVerifiedEmail,
-    sendJobseekerRejectedEmail,
-    sendEmployerRegistrationEmail,
-    sendEmployerApprovedEmail,
-    sendEmployerRejectedEmail,
-    sendApplicationReceivedEmail,
-    sendNewApplicantEmail,
-    sendApplicationStatusEmail,
+    sendRegistrationReceivedEmail,
 }

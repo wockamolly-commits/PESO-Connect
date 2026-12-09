@@ -11,7 +11,7 @@ const { mockUseAuth, mockSaveStep, mockResolveSchoolPair, mockNavigate } = vi.ho
 }))
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => mockUseAuth() }))
-vi.mock('../services/emailService', () => ({ sendJobseekerRegistrationEmail: vi.fn() }))
+vi.mock('../services/emailService', () => ({ sendRegistrationReceivedEmail: vi.fn() }))
 vi.mock('../services/schoolService', () => ({
     resolveSchoolPair: (pair) => mockResolveSchoolPair(pair),
 }))

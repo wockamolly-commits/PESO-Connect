@@ -21,7 +21,6 @@ import ResumeUpload from '../components/common/ResumeUpload'
 import ResumeLink from '../components/common/ResumeLink'
 import EmployerAvatar from '../components/EmployerAvatar'
 import { insertNotification } from '../services/notificationService'
-import { sendApplicationReceivedEmail, sendNewApplicantEmail } from '../services/emailService'
 import { XCircle } from 'lucide-react'
 import { getEmployerDisplayName } from '../utils/employerBranding'
 import KycStatusNotice from '../components/kyc/KycStatusNotice'
@@ -329,35 +328,8 @@ const JobDetail = () => {
                 console.error('Failed to send employer notification:', err)
             }
 
-            // Send lifecycle emails (fail-silent)
-            const applicantName = userData?.display_name || userData?.full_name || userData?.name || 'Applicant'
-            try {
-                await sendApplicationReceivedEmail(userData?.email, applicantName, job.title)
-            } catch (err) {
-                console.error('Failed to send application received email:', err)
-            }
-            try {
-                if (job.employer_id) {
-                    const { data: employer } = await supabase
-                        .from('users')
-                        .select('email, full_name, name, first_name, surname')
-                        .eq('id', job.employer_id)
-                        .maybeSingle()
-                    if (employer?.email) {
-                        const employerName = (employer.first_name && employer.surname)
-                            ? `${employer.first_name} ${employer.surname}`
-                            : employer.full_name || employer.name || job.employer_name || 'Employer'
-                        await sendNewApplicantEmail(
-                            employer.email,
-                            employerName,
-                            applicantName,
-                            job.title
-                        )
-                    }
-                }
-            } catch (err) {
-                console.error('Failed to send new applicant email:', err)
-            }
+            // The two notifications above are emailed by the notifications
+            // webhook (send-notification-email resolves each recipient itself).
         } catch (err) {
             console.error('Error applying:', err)
             // The DB trigger applications_guard_vacancies raises job_full /
