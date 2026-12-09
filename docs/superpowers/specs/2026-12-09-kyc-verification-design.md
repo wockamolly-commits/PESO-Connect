@@ -1,4 +1,4 @@
-> On approval: save this as `docs/superpowers/specs/2026-12-09-kyc-verification-design.md`, commit, then write the implementation plan (superpowers:writing-plans).
+# KYC Identity Verification — Design
 
 ## Context / why
 Fraud is the driver: fake employers posting scam jobs and people registering with someone else's identity. Today "verification" is one manual admin approve/reject click (`src/pages/admin/Dashboard.jsx` `handleApprove`/`handleReject`, direct table updates from the browser). Nothing proves identity:
