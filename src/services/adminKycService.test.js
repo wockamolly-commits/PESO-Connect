@@ -64,6 +64,22 @@ describe('adminKycService', () => {
         expect(supabase.functions.invoke).toHaveBeenCalledWith('kyc-admin-files', { body: { submission_id: 's1' } })
     })
 
+    it('getKycFiles re-bases signed URLs onto the client storage URL (local kong:8000)', async () => {
+        supabase.storage = {
+            from: vi.fn(() => ({
+                getPublicUrl: () => ({ data: { publicUrl: 'http://localhost:5174/storage/v1/object/public/kyc-documents/x' } }),
+            })),
+        }
+        supabase.functions.invoke.mockResolvedValue({
+            data: { files: [{ kind: 'selfie', url: 'http://kong:8000/storage/v1/object/sign/kyc-documents/u/s/selfie.jpg?token=abc' }] },
+            error: null,
+        })
+        await expect(getKycFiles('s1')).resolves.toEqual([
+            { kind: 'selfie', url: 'http://localhost:5174/storage/v1/object/sign/kyc-documents/u/s/selfie.jpg?token=abc' },
+        ])
+        delete supabase.storage
+    })
+
     it('getKycFiles reports purged images (410) with a code', async () => {
         supabase.functions.invoke.mockResolvedValue({ data: null, error: { message: 'non-2xx', context: { status: 410 } } })
         await expect(getKycFiles('s1')).rejects.toMatchObject({ code: 'kyc_images_purged' })

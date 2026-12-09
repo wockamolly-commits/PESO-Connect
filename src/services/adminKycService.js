@@ -63,7 +63,29 @@ export async function getKycFiles(submissionId) {
         err.code = status === 410 ? 'kyc_images_purged' : status === 403 ? 'kyc_forbidden' : 'kyc_files_failed'
         throw err
     }
-    return Array.isArray(data?.files) ? data.files : []
+    const files = Array.isArray(data?.files) ? data.files : []
+    return files.map((f) => ({ ...f, url: toClientStorageUrl(f.url) }))
+}
+
+/**
+ * The edge function signs URLs with its own SUPABASE_URL. Locally that is the
+ * Docker-internal http://kong:8000, which a browser cannot reach, so re-base
+ * the signed path (and its token) onto the storage URL this client uses. In
+ * production both are the same public URL, so nothing changes there.
+ */
+function toClientStorageUrl(url) {
+    try {
+        const signed = new URL(url)
+        const marker = '/storage/v1/'
+        const at = signed.pathname.indexOf(marker)
+        if (at === -1) return url
+        const probe = supabase.storage.from('kyc-documents').getPublicUrl('x').data.publicUrl
+        const base = probe.slice(0, probe.indexOf(marker))
+        if (!base) return url
+        return base + signed.pathname.slice(at) + signed.search
+    } catch {
+        return url
+    }
 }
 
 /** Approve or reject a jobseeker's credentials. Reject needs a reason. */
