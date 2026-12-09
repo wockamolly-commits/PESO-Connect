@@ -29,12 +29,17 @@ export async function countKycNeedsReview() {
     return Number(rows[0]?.total_count ?? 0)
 }
 
-/** Approve or reject a needs_review submission. Reject needs a reason. */
-export async function decideKyc(submissionId, action, reason = null) {
+/**
+ * Approve or reject a needs_review submission. Reject needs a reason. Approve
+ * takes the ID's expiry date (YYYY-MM-DD) when the checker did not read one;
+ * the server refuses to approve an ID type that expires without one.
+ */
+export async function decideKyc(submissionId, action, reason = null, idExpiresOn = null) {
     const { error } = await supabase.rpc('admin_kyc_decide', {
         p_submission_id: submissionId,
         p_action: action,
         p_reason: toReason(reason),
+        p_id_expires_on: action === 'approve' && idExpiresOn ? idExpiresOn : null,
     })
     if (error) throw rpcError(error, `Failed to ${action} the submission`)
 }

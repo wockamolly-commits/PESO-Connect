@@ -3,6 +3,7 @@ import {
     User, Building2, CheckCircle, XCircle, Loader2, FileText, Eye, ImageOff, ShieldCheck,
 } from 'lucide-react'
 import { getKycFiles } from '../../services/adminKycService'
+import { NO_EXPIRY_ID_TYPES } from '../../utils/kycConstants'
 
 const FILE_LABELS = {
     id_front: 'ID front',
@@ -33,6 +34,9 @@ const display = (value) => {
     if (value === null || value === undefined || value === '') return '—'
     return String(value)
 }
+
+/** Today in Asia/Manila as YYYY-MM-DD (the server checks the same calendar). */
+const manilaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
 
 const formatScore = (score) => (typeof score === 'number' ? String(Math.round(score * 100) / 100) : '—')
 
@@ -75,6 +79,7 @@ const KycSubmissionCard = ({
     const [filesLoading, setFilesLoading] = useState(false)
     const [filesError, setFilesError] = useState('')
     const [purged, setPurged] = useState(Boolean(sub.images_purged_at))
+    const [idExpiresOn, setIdExpiresOn] = useState('')
 
     const isEmployer = sub.role === 'employer'
     const displayName = isEmployer
@@ -85,9 +90,18 @@ const KycSubmissionCard = ({
     const providerName = extractedInfo.provider
         ? (PROVIDER_LABELS[extractedInfo.provider] || humanize(extractedInfo.provider))
         : null
-    const providerWarnings = Array.isArray(extractedInfo.provider_warnings) ? extractedInfo.provider_warnings : []
+    const providerWarnings = Array.isArray(extractedInfo.provider_warnings)
+        ? extractedInfo.provider_warnings.filter(w => typeof w === 'string')
+        : []
     const reasonLabel = REASON_LABELS[sub.reason_code] || null
     const canDecide = sub.status === 'needs_review'
+    // The approval records the ID's expiry (it drives the annual reset). When the
+    // checker read none (e.g. manual review) and the ID type expires, the admin
+    // must enter it from the document; the server enforces the same rule.
+    const needsExpiryInput = canDecide && !extractedInfo.expiry_date && !NO_EXPIRY_ID_TYPES.includes(sub.id_type)
+    const today = manilaToday()
+    const expiryValid = !needsExpiryInput || (/^\d{4}-\d{2}-\d{2}$/.test(idExpiresOn) && idExpiresOn >= today)
+    const expiryInputId = `kyc-id-expiry-${sub.id}`
     const decidedLabel = sub.status === 'needs_review'
         ? null
         : sub.decided_by ? 'Decided by an admin' : 'Decided automatically'
@@ -181,7 +195,7 @@ const KycSubmissionCard = ({
                                 )}
                                 {providerWarnings.length > 0 && (
                                     <ul className="list-disc list-inside text-amber-400">
-                                        {providerWarnings.map(w => <li key={w}>{w}</li>)}
+                                        {providerWarnings.map((w, i) => <li key={i}>{w}</li>)}
                                     </ul>
                                 )}
                             </div>
@@ -274,11 +288,28 @@ const KycSubmissionCard = ({
                         {decidedLabel && ` • ${decidedLabel}`}
                     </span>
                     {canDecide && (
-                        <div className="ml-auto flex items-center gap-3">
+                        <div className="ml-auto flex items-center gap-3 flex-wrap">
+                            {needsExpiryInput && (
+                                <div className="flex items-center gap-2">
+                                    <label htmlFor={expiryInputId} className="text-xs text-slate-400">
+                                        ID expiry date <span className="text-red-400">*</span>
+                                    </label>
+                                    <input
+                                        id={expiryInputId}
+                                        type="date"
+                                        required
+                                        min={today}
+                                        value={idExpiresOn}
+                                        onChange={(e) => setIdExpiresOn(e.target.value)}
+                                        className="px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-slate-200"
+                                    />
+                                </div>
+                            )}
                             <button
                                 type="button"
-                                onClick={() => onApprove?.(sub)}
-                                disabled={busy}
+                                onClick={() => onApprove?.(sub, needsExpiryInput ? { idExpiresOn } : undefined)}
+                                disabled={busy || !expiryValid}
+                                title={expiryValid ? undefined : 'Enter the expiry date printed on the ID (today or later) to approve'}
                                 className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-500 transition-colors font-medium text-sm disabled:opacity-50"
                             >
                                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}

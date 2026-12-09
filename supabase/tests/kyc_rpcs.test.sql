@@ -87,7 +87,7 @@ BEGIN
     'public.kyc_start_submission(text,text,text)',
     'public.kyc_my_latest()',
     'public.admin_kyc_queue(text,text,integer,integer)',
-    'public.admin_kyc_decide(uuid,text,text)',
+    'public.admin_kyc_decide(uuid,text,text,date)',
     'public.verify_homeowner_self()',
     'public.switch_subtype(text)',
     'public.admin_review_credentials(uuid,text,text)'

@@ -67,6 +67,14 @@ the SQL editor. Every file is idempotent.
    removes the access of a legacy user (verified without ever passing KYC) before their
    deadline, however many attempts fail. Every `kyc_status` notification carries
    `data.source` (`auto` = the checker, `admin` = `admin_kyc_decide`).
+   `admin_kyc_decide(p_submission_id, p_action, p_reason, p_id_expires_on date)`: an
+   approval records the ID's expiry in `users.kyc_id_expires_on` (it drives the annual
+   reset) from `p_id_expires_on` (today or later, Asia/Manila) or else the checker's
+   `extracted.expiry_date`; an ID type that expires (all but `philsys`, `senior_citizen`,
+   `pwd`) cannot be approved without one (`kyc_id_expiry_required`), e.g. after manual
+   review. The file drops the earlier 3-argument overload before creating it.
+   **0002 redefines `kyc_claim_submission` and `kyc_start_submission`, which 0003 replaces:
+   if you re-run 0002, re-run 0003 after it.**
 3. `202612100003_kyc_enforcement.sql`:
    - **stops before changing anything** (`kyc_insert_policy_conflict`) if `job_postings` or
      `applications` has any permissive INSERT/ALL policy other than the two it manages

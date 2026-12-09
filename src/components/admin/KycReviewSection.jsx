@@ -92,10 +92,10 @@ const KycReviewSection = ({ highlightSubmissionId = null, onChanged }) => {
         el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
     }, [highlightSubmissionId, loading, rows])
 
-    const decide = async (sub, action, reason = null) => {
+    const decide = async (sub, action, reason = null, idExpiresOn = null) => {
         setActionLoading(sub.id)
         try {
-            await decideKyc(sub.id, action, reason)
+            await decideKyc(sub.id, action, reason, idExpiresOn)
             toast.success(action === 'approve' ? 'Identity approved.' : 'Identity rejected.')
             setRejectTarget(null)
             setRejectReason('')
@@ -171,7 +171,7 @@ const KycReviewSection = ({ highlightSubmissionId = null, onChanged }) => {
                             submission={sub}
                             busy={actionLoading === sub.id}
                             highlighted={sub.id === highlightSubmissionId}
-                            onApprove={(s) => decide(s, 'approve')}
+                            onApprove={(s, opts) => decide(s, 'approve', null, opts?.idExpiresOn ?? null)}
                             onReject={(s) => { setRejectReason(''); setRejectTarget(s) }}
                             onViewDocument={(src, title) => setDocumentViewer({ src, title })}
                         />

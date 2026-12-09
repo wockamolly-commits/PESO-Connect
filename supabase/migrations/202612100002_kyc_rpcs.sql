@@ -574,12 +574,22 @@ REVOKE ALL ON FUNCTION public.admin_kyc_queue(text, text, int, int) FROM PUBLIC,
 GRANT EXECUTE ON FUNCTION public.admin_kyc_queue(text, text, int, int) TO authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- admin_kyc_decide (review_kyc): approve | reject a needs_review submission
+-- admin_kyc_decide (review_kyc): approve | reject a needs_review submission.
+-- An approval records the ID's expiry date (kyc_id_expires_on drives the
+-- annual reset): p_id_expires_on when the admin gives one (today or later,
+-- Asia/Manila), else the checker's extracted expiry_date. An ID type that
+-- normally expires (all but philsys / senior_citizen / pwd, mirroring
+-- NO_EXPIRY_ID_TYPES in _shared/kycDecision.ts) cannot be approved without one,
+-- e.g. after manual review where nothing was extracted.
 -- ---------------------------------------------------------------------------
+-- the signature gained p_id_expires_on: drop the old overload so only one exists
+DROP FUNCTION IF EXISTS public.admin_kyc_decide(uuid, text, text);
+
 CREATE OR REPLACE FUNCTION public.admin_kyc_decide(
   p_submission_id uuid,
   p_action        text,
-  p_reason        text DEFAULT NULL
+  p_reason        text DEFAULT NULL,
+  p_id_expires_on date DEFAULT NULL
 )
 RETURNS void
 LANGUAGE plpgsql
@@ -617,6 +627,16 @@ BEGIN
   END;
 
   IF p_action = 'approve' THEN
+    IF p_id_expires_on IS NOT NULL THEN
+      IF p_id_expires_on < (now() AT TIME ZONE 'Asia/Manila')::date THEN
+        RAISE EXCEPTION 'kyc_id_expiry_in_past: the ID expiry date must be today or later' USING errcode = '22023';
+      END IF;
+      v_expiry := p_id_expires_on;
+    END IF;
+    IF v_expiry IS NULL AND v_sub.id_type NOT IN ('philsys', 'senior_citizen', 'pwd') THEN
+      RAISE EXCEPTION 'kyc_id_expiry_required: enter the expiry date printed on the ID to approve'
+        USING errcode = '22023';
+    END IF;
     PERFORM public.kyc__apply(p_submission_id, 'approved', 'admin_approved', 'Your identity has been verified.',
                               v_sub.extracted, v_sub.checks, v_expiry, v_uid);
   ELSE
@@ -626,8 +646,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.admin_kyc_decide(uuid, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.admin_kyc_decide(uuid, text, text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_kyc_decide(uuid, text, text, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_kyc_decide(uuid, text, text, date) TO authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- verify_homeowner_self: homeowners are exempt from KYC. A KYC outcome that

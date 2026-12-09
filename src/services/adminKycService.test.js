@@ -42,7 +42,15 @@ describe('adminKycService', () => {
         supabase.rpc.mockResolvedValue({ data: null, error: null })
         await decideKyc('s1', 'reject', '  blurry  ')
         expect(supabase.rpc).toHaveBeenCalledWith('admin_kyc_decide', {
-            p_submission_id: 's1', p_action: 'reject', p_reason: 'blurry',
+            p_submission_id: 's1', p_action: 'reject', p_reason: 'blurry', p_id_expires_on: null,
+        })
+        await decideKyc('s1', 'approve', null, '2031-05-06')
+        expect(supabase.rpc).toHaveBeenCalledWith('admin_kyc_decide', {
+            p_submission_id: 's1', p_action: 'approve', p_reason: null, p_id_expires_on: '2031-05-06',
+        })
+        await decideKyc('s1', 'reject', 'x', '2031-05-06')
+        expect(supabase.rpc).toHaveBeenLastCalledWith('admin_kyc_decide', {
+            p_submission_id: 's1', p_action: 'reject', p_reason: 'x', p_id_expires_on: null,
         })
         await reviewCredentials('u1', 'approve')
         expect(supabase.rpc).toHaveBeenCalledWith('admin_review_credentials', {

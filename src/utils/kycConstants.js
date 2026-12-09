@@ -16,6 +16,10 @@ export const ID_TYPES = [
     { value: 'pwd', label: 'PWD ID' },
 ]
 
+// ID types that carry no expiry date; must stay identical to NO_EXPIRY_ID_TYPES
+// in kycDecision.ts and to the list in admin_kyc_decide (migration 202612100002).
+export const NO_EXPIRY_ID_TYPES = ['philsys', 'senior_citizen', 'pwd']
+
 export const BUSINESS_DOC_TYPES = [
     { value: 'dti', label: 'DTI Certificate of Business Name Registration' },
     { value: 'sec', label: 'SEC Certificate of Registration' },

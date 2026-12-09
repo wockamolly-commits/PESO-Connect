@@ -101,9 +101,26 @@ describe('KycReviewSection', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
 
         await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith('admin_kyc_decide', {
-            p_submission_id: 'sub-1', p_action: 'approve', p_reason: null,
+            p_submission_id: 'sub-1', p_action: 'approve', p_reason: null, p_id_expires_on: null,
         }))
         await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    })
+
+    it('manual-review approve sends the ID expiry date the admin entered', async () => {
+        const manualRow = { ...needsRow, id_type: 'drivers_license', reason_code: 'manual_review', extracted: null, checks: {} }
+        supabase.rpc.mockImplementation(async (name, params) => {
+            if (name === 'admin_kyc_queue') return { data: params.p_status === 'needs_review' ? [manualRow] : [], error: null }
+            return { data: null, error: null }
+        })
+        render(<KycReviewSection />)
+        await screen.findByText('juan@example.com')
+
+        fireEvent.change(screen.getByLabelText(/ID expiry date/), { target: { value: '2099-05-06' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+
+        await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith('admin_kyc_decide', {
+            p_submission_id: 'sub-1', p_action: 'approve', p_reason: null, p_id_expires_on: '2099-05-06',
+        }))
     })
 
     it('reject requires a reason', async () => {
@@ -124,7 +141,7 @@ describe('KycReviewSection', () => {
         fireEvent.click(confirm)
 
         await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith('admin_kyc_decide', {
-            p_submission_id: 'sub-1', p_action: 'reject', p_reason: 'Blurry ID photo',
+            p_submission_id: 'sub-1', p_action: 'reject', p_reason: 'Blurry ID photo', p_id_expires_on: null,
         }))
     })
 
