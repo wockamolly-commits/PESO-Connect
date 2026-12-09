@@ -161,6 +161,8 @@ BEGIN
   END LOOP;
   IF (SELECT count(*) FROM public.school_legacy_map_log WHERE profile_id::text LIKE '00000000-0000-0000-0000-00000000c1%') <> 4
      OR EXISTS (SELECT 1 FROM public.school_legacy_map_log
+                WHERE profile_id::text LIKE '00000000-0000-0000-0000-00000000c1%' AND source <> 'migration')
+     OR EXISTS (SELECT 1 FROM public.school_legacy_map_log
                 WHERE profile_id::text LIKE '00000000-0000-0000-0000-00000000c1%'
                   AND profile_id NOT IN ('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000c102',
                                          '00000000-0000-0000-0000-00000000c111', '00000000-0000-0000-0000-00000000c112')) THEN
@@ -210,17 +212,33 @@ UPDATE public.jobseeker_profiles
    SET school_id = (SELECT id FROM public.schools WHERE name = 'Tañon College' AND status = 'approved')
  WHERE id = '00000000-0000-0000-0000-00000000c101';
 
-SELECT set_config('peso.school_system_update', '1', false);
+-- c105 was linked by an admin (source = 'admin' in the shared log): the revert of this
+-- migration must leave it alone.
+INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, source)
+SELECT '00000000-0000-0000-0000-00000000c105', 'Typed Before The Admin Link', '2020-01-01 00:00:00+00', id, 'admin'
+  FROM public.schools WHERE name = 'Tañon College' AND status = 'approved';
+
+-- The documented revert, statement for statement. Its BEGIN; / COMMIT; are left out only
+-- because this whole test is already one transaction (a COMMIT here would keep the fixtures).
+SELECT set_config('peso.school_system_update', '1', true);
 UPDATE public.jobseeker_profiles
    SET school_id = NULL, school_name = l.old_school_name
   FROM public.school_legacy_map_log l
  WHERE l.profile_id = jobseeker_profiles.id
+   AND l.source = 'migration'
    AND jobseeker_profiles.school_id = l.new_school_id;
-SELECT set_config('peso.school_system_update', '', false);
+SELECT set_config('peso.school_system_update', '', true);
 
 DO $$
 DECLARE v text; sid uuid;
 BEGIN
+  IF coalesce(current_setting('peso.school_system_update', true), '') <> '' THEN
+    RAISE EXCEPTION 'bypass flag left on after the revert: %', current_setting('peso.school_system_update', true);
+  END IF;
+  SELECT school_name, school_id INTO v, sid FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c105';
+  IF v <> 'Tañon College' OR sid IS NULL THEN
+    RAISE EXCEPTION 'revert reset a profile an admin linked: [%] %', v, sid;
+  END IF;
   SELECT school_name, school_id INTO v, sid FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c102';
   IF v <> '  Central Philippine State University - San Carlos Campus ' OR sid IS NOT NULL THEN
     RAISE EXCEPTION 'revert did not restore c102: [%] %', v, sid;
@@ -228,6 +246,22 @@ BEGIN
   SELECT school_name, school_id INTO v, sid FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c101';
   IF v <> 'Tañon College' OR sid IS NULL THEN
     RAISE EXCEPTION 'revert reset a profile whose owner chose another school: [%] %', v, sid;
+  END IF;
+END $$;
+
+-- 5. Reverted profiles are skipped on re-run: their log rows are still there.
+\i /tmp/map_legacy_schools.sql
+
+DO $$
+DECLARE v text; sid uuid;
+BEGIN
+  SELECT school_name, school_id INTO v, sid FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c102';
+  IF v <> '  Central Philippine State University - San Carlos Campus ' OR sid IS NOT NULL THEN
+    RAISE EXCEPTION 're-running the mapping re-linked a reverted profile: [%] %', v, sid;
+  END IF;
+  IF (SELECT count(*) FROM public.school_legacy_map_log
+       WHERE profile_id::text LIKE '00000000-0000-0000-0000-00000000c1%' AND source = 'migration') <> 4 THEN
+    RAISE EXCEPTION 're-running the mapping after a revert changed the log';
   END IF;
 END $$;
 

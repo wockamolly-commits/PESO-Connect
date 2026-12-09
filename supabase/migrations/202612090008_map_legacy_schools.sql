@@ -19,20 +19,38 @@
 -- is kept in school_legacy_map_log.old_updated_at.
 --
 -- Each DO block is independent and idempotent (school_id is set after the first
--- run; the log is unique per profile), so the file is safe to run again whether or
--- not the migration runner wraps it in one transaction. No BEGIN/COMMIT here.
+-- run, and a profile that already has a log row is never mapped again), so the
+-- file is safe to run again whether or not the migration runner wraps it in one
+-- transaction. No transaction control in the statements below.
 --
--- Revert (only profiles still pointing at the school this migration set):
---   SELECT set_config('peso.school_system_update', '1', false);
+-- The log is shared with admin_link_typed_school (migration 202612090009), which
+-- writes rows with source = 'admin'. This migration's rows have source =
+-- 'migration'. 202612090009 replaces the one-row-per-profile constraint created
+-- here with a unique index on (profile_id, mapped_at); this file does not depend
+-- on either.
+--
+-- Revert (only profiles still pointing at the school this migration set). Run it
+-- as ONE transaction exactly as written: the bypass flag is transaction-local
+-- (third argument true), so it can never stay behind on a pooled connection,
+-- where it would switch off the re-verification and school-link checks for
+-- other users' profile updates.
+--   BEGIN;
+--   SELECT set_config('peso.school_system_update', '1', true);
 --   UPDATE public.jobseeker_profiles
 --      SET school_id = NULL, school_name = l.old_school_name
 --     FROM public.school_legacy_map_log l
 --    WHERE l.profile_id = jobseeker_profiles.id
+--      AND l.source = 'migration'
 --      AND jobseeker_profiles.school_id = l.new_school_id;
---   SELECT set_config('peso.school_system_update', '', false);
+--   SELECT set_config('peso.school_system_update', '', true);
+--   COMMIT;
 -- This restores school_name from the log. updated_at cannot be restored by the
 -- UPDATE (the guard trigger overwrites it with now()); old_updated_at is kept for
 -- the record and can be re-applied with the guard trigger disabled.
+-- Do not run the revert twice: a profile that was linked again to the same school
+-- after the first revert (by its owner or an admin) would be reset a second time.
+-- Reverted profiles are skipped on re-run (delete their log rows to re-map): the
+-- log row stays, and this file never maps a profile that has one.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS public.school_legacy_map_log (
@@ -41,8 +59,12 @@ CREATE TABLE IF NOT EXISTS public.school_legacy_map_log (
   old_updated_at  timestamptz,
   new_school_id   uuid        NOT NULL REFERENCES public.schools(id),
   mapped_at       timestamptz NOT NULL DEFAULT now(),
+  source          text        NOT NULL DEFAULT 'migration',
   CONSTRAINT school_legacy_map_log_profile_uniq UNIQUE (profile_id)
 );
+-- a log table created by an earlier version of this file has no source column
+ALTER TABLE public.school_legacy_map_log
+  ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'migration';
 ALTER TABLE public.school_legacy_map_log ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.school_legacy_map_log FROM PUBLIC, anon, authenticated;
 
@@ -69,9 +91,10 @@ BEGIN
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'University of Negros Occidental - Recoletos'
     FOR UPDATE
   ), hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
-    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
-    ON CONFLICT (profile_id) DO NOTHING
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, source)
+    SELECT c.id, c.school_name, c.updated_at, v_school, 'migration' FROM cand c
+    WHERE NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log x WHERE x.profile_id = c.id)
+    ON CONFLICT DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
@@ -105,9 +128,10 @@ BEGIN
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'Binalatongan Community College'
     FOR UPDATE
   ), hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
-    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
-    ON CONFLICT (profile_id) DO NOTHING
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, source)
+    SELECT c.id, c.school_name, c.updated_at, v_school, 'migration' FROM cand c
+    WHERE NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log x WHERE x.profile_id = c.id)
+    ON CONFLICT DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
@@ -141,9 +165,10 @@ BEGIN
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'Central Philippine State University - San Carlos Campus'
     FOR UPDATE
   ), hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
-    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
-    ON CONFLICT (profile_id) DO NOTHING
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, source)
+    SELECT c.id, c.school_name, c.updated_at, v_school, 'migration' FROM cand c
+    WHERE NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log x WHERE x.profile_id = c.id)
+    ON CONFLICT DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
@@ -177,9 +202,10 @@ BEGIN
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'Julio Ledesma National High School'
     FOR UPDATE
   ), hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
-    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
-    ON CONFLICT (profile_id) DO NOTHING
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, source)
+    SELECT c.id, c.school_name, c.updated_at, v_school, 'migration' FROM cand c
+    WHERE NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log x WHERE x.profile_id = c.id)
+    ON CONFLICT DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
@@ -213,9 +239,10 @@ BEGIN
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'La Consolacion College - Bacolod'
     FOR UPDATE
   ), hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
-    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
-    ON CONFLICT (profile_id) DO NOTHING
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, source)
+    SELECT c.id, c.school_name, c.updated_at, v_school, 'migration' FROM cand c
+    WHERE NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log x WHERE x.profile_id = c.id)
+    ON CONFLICT DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
@@ -249,9 +276,10 @@ BEGIN
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'St. Paul University Dumaguete'
     FOR UPDATE
   ), hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
-    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
-    ON CONFLICT (profile_id) DO NOTHING
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, source)
+    SELECT c.id, c.school_name, c.updated_at, v_school, 'migration' FROM cand c
+    WHERE NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log x WHERE x.profile_id = c.id)
+    ON CONFLICT DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
@@ -285,9 +313,10 @@ BEGIN
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'Tañon College'
     FOR UPDATE
   ), hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
-    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
-    ON CONFLICT (profile_id) DO NOTHING
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, source)
+    SELECT c.id, c.school_name, c.updated_at, v_school, 'migration' FROM cand c
+    WHERE NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log x WHERE x.profile_id = c.id)
+    ON CONFLICT DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
@@ -321,9 +350,10 @@ BEGIN
     WHERE jp.school_id IS NULL AND trim(jp.school_name) = 'University of the Philippines Diliman'
     FOR UPDATE
   ), hit AS (
-    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id)
-    SELECT c.id, c.school_name, c.updated_at, v_school FROM cand c
-    ON CONFLICT (profile_id) DO NOTHING
+    INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, source)
+    SELECT c.id, c.school_name, c.updated_at, v_school, 'migration' FROM cand c
+    WHERE NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log x WHERE x.profile_id = c.id)
+    ON CONFLICT DO NOTHING
     RETURNING profile_id
   )
   UPDATE public.jobseeker_profiles jp
