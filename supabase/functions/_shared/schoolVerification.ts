@@ -5,7 +5,6 @@
  * trusted on its own: decideVerification() is the only thing that can lead to
  * an approval, and it fails closed (anything doubtful is 'review').
  */
-import { normalizeSchoolName } from './schoolName.ts'
 
 export type Confidence = 'high' | 'medium' | 'low'
 
@@ -40,62 +39,119 @@ export const MAX_RESULT_CONTENT_CHARS = 1500
 export const DATA_START = '<<<UNTRUSTED_DATA_START>>>'
 export const DATA_END = '<<<UNTRUSTED_DATA_END>>>'
 
-const GENERIC_WORDS = new Set([
-  'school', 'elementary', 'high', 'national', 'senior', 'junior', 'integrated',
-  'central', 'college', 'university', 'institute', 'academy', 'of', 'the', 'and',
-  'inc', 'incorporated', 'city', 'campus', 'main', 'extension', 'annex', 'memorial',
-  'state', 'technical', 'vocational', 'science', 'de', 'del', 'la', 'ng', 'sa', 'at',
-  'for', 'in', 'philippines', 'colegio', 'foundation', 'polytechnic', 'center',
-  'centre', 'learning', 'christian',
-])
 const ACRONYM_SKIP = new Set(['of', 'the', 'and', 'de', 'del', 'ng', 'sa', 'at', 'for', 'in'])
 const CANON: Record<string, string> = { st: 'saint', sta: 'santa', sto: 'santo' }
+const STOPWORDS = new Set([
+  'the', 'of', 'a', 'in', 'this', 'our', 'division', 'heart', 'capital', 'component',
+  'highly', 'urbanized', 'lone', 'entire', 'whole', 'same',
+])
 export const WINDOW_CHARS = 300
 export const RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000
 
-/** Normalised, accent-folded (n-tilde -> n) form used for all comparisons. */
-const fold = (s: string | null | undefined): string =>
-  normalizeSchoolName(s).normalize('NFD').replace(/\p{M}+/gu, '').replace(/\s+/g, ' ').trim()
+type Span = { start: number; end: number }
+type Tok = { w: string; f: string; s: number; e: number }
 
-const foldTokens = (s: string | null | undefined): string[] => fold(s).split(' ').filter(Boolean)
-const canonTokens = (s: string | null | undefined): string[] =>
-  foldTokens(s).map((t) => CANON[t] ?? t)
-
-const isGeneric = (t: string): boolean =>
-  GENERIC_WORDS.has(t) || (t.length > 3 && t.endsWith('s') && GENERIC_WORDS.has(t.slice(0, -1)))
-
-/** Tokens of a name that are not generic school words (st/sta/sto canonicalised). */
-export function significantTokens(name: string | null | undefined): string[] {
-  return canonTokens(name).filter((t) => !isGeneric(t))
+const foldWord = (w: string): string => {
+  const x = w
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .replace(/['\u2019]s$/, '')
+    .replace(/['\u2019]/g, '')
+  return CANON[x] ?? x
 }
 
-/** True when typed (>= 3 letters) is exactly the initials of the official name. */
+/** Words of a string with raw positions; folded form is lower-case, accent-free, possessive-free. */
+export function tokenize(str: string | null | undefined): Tok[] {
+  const out: Tok[] = []
+  for (const m of String(str ?? '').matchAll(/&|[\p{L}\p{N}]+(?:['\u2019][\p{L}\p{N}]+)*/gu)) {
+    const w = m[0]
+    out.push({ w, f: w === '&' ? 'and' : foldWord(w), s: m.index!, e: m.index! + w.length })
+  }
+  return out
+}
+
+const seqOf = (str: string | null | undefined): string[] => tokenize(str).map((t) => t.f)
+
+const endsWithSeq = (t: string[], p: string[], minRest: number): boolean =>
+  p.length > 0 && t.length - p.length >= minRest && p.every((x, k) => t[t.length - p.length + k] === x)
+
+/** Name tokens for path A: trailing inc dropped, one trailing city/province run removed. */
+function comparableSeq(name: string, submitted: SubmittedSchool): string[] {
+  let t = seqOf(name)
+  if (t.length && ['inc', 'incorporated'].includes(t[t.length - 1])) t = t.slice(0, -1)
+  const prov = seqOf(submitted.province)
+  const cityFull = seqOf(submitted.city)
+  const cityBase = cityFull[cityFull.length - 1] === 'city' ? cityFull.slice(0, -1) : cityFull
+  const cityPhrases = [cityFull, cityBase].filter((p) => p.length > 0).sort((a, b) => b.length - a.length)
+  let doneProv = false
+  let doneCity = false
+  for (let i = 0; i < 2; i++) {
+    if (!doneProv && endsWithSeq(t, prov, 2)) {
+      t = t.slice(0, -prov.length)
+      doneProv = true
+      continue
+    }
+    if (!doneCity) {
+      const p = cityPhrases.find((c) => endsWithSeq(t, c, 2))
+      if (p) {
+        t = t.slice(0, -p.length)
+        doneCity = true
+        continue
+      }
+    }
+    break
+  }
+  return t
+}
+
+const sameSeq = (a: string[], b: string[]): boolean =>
+  a.length > 0 && a.length === b.length && a.every((x, i) => x === b[i])
+
+/** Typed acronym as letters only (hyphens/dots removed), or null when not a single 3+ letter token. */
+function acronymCompact(typed: string | null | undefined): string | null {
+  const t = String(typed ?? '').trim()
+  if (!t || /\s/.test(t)) return null
+  const c = t.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[-.'\u2019]/g, '')
+  return /^[a-z]{3,}$/.test(c) ? c : null
+}
+
+/** Typed is exactly the initials of official's tokens; of/the/and/de/del/ng/sa/at/for/in optional. */
 export function isAcronymOf(typed: string | null | undefined, official: string | null | undefined): boolean {
-  const compact = foldTokens(typed).join('')
-  if (!/^[a-z]{3,}$/.test(compact)) return false
-  const words = foldTokens(official).filter((t) => !ACRONYM_SKIP.has(t))
-  if (words.length < 3) return false
-  return words.map((t) => t[0]).join('') === compact
+  const c = acronymCompact(typed)
+  const toks = seqOf(official)
+  if (!c || toks.length < 3) return false
+  const walk = (i: number, pos: number): boolean => {
+    if (i === toks.length) return pos === c.length
+    const t = toks[i]
+    const take = pos < c.length && c[pos] === t[0] && walk(i + 1, pos + 1)
+    return take || (ACRONYM_SKIP.has(t) && walk(i + 1, pos))
+  }
+  return walk(0, 0)
 }
 
-/**
- * Same institution: the checker may fix generic words, punctuation, casing and
- * expand an exact acronym; it may never add, drop or change a distinguishing word.
- */
-export function isSameInstitution(
-  typed: string,
-  official: string,
-  location: { city?: string; province?: string } = {},
-): boolean {
-  const t = new Set(significantTokens(typed))
-  const o = new Set(significantTokens(official))
-  if (t.size === 0 || o.size === 0) return false
-  const loc = new Set([...foldTokens(location.city), ...foldTokens(location.province)])
-  const diff = [...t].filter((x) => !o.has(x)).concat([...o].filter((x) => !t.has(x)))
-  const shared = [...t].some((x) => o.has(x))
-  if (shared && diff.every((x) => loc.has(x))) return true
-  return isAcronymOf(typed, official)
+const findSeq = (words: Tok[], seq: string[]): Span[] => {
+  const out: Span[] = []
+  if (seq.length === 0) return out
+  for (let i = 0; i + seq.length <= words.length; i++) {
+    let ok = true
+    for (let k = 0; k < seq.length; k++) {
+      if (words[i + k].f !== seq[k]) { ok = false; break }
+    }
+    if (ok) out.push({ start: words[i].s, end: words[i + seq.length - 1].e })
+  }
+  return out
 }
+
+const acronymInWords = (typed: string, words: Tok[]): boolean => {
+  const c = acronymCompact(typed)
+  if (!c) return false
+  return findSeq(words, seqOf(typed)).length > 0 || words.some((w) => w.f === c)
+}
+
+const gap = (a: Span, b: Span): number =>
+  a.end <= b.start ? b.start - a.end : b.end <= a.start ? a.start - b.end : 0
+const overlaps = (a: Span, b: Span): boolean => a.start < b.end && b.start < a.end
 
 const cleanUrl = (u: unknown): string => String(u ?? '').trim().replace(/\/+$/, '')
 const isHttpUrl = (u: string): boolean => /^https?:\/\/\S+$/i.test(u)
@@ -113,60 +169,70 @@ export function isOfficialHost(url: string): boolean {
   }
 }
 
-/** Start indexes of whole-token occurrences of needle in hay (both already folded). */
-const occurrences = (hay: string, needle: string): number[] => {
-  const out: number[] = []
-  if (!needle) return out
-  const padded = ` ${hay} `
-  const key = ` ${needle} `
-  let from = 0
-  for (;;) {
-    const i = padded.indexOf(key, from)
-    if (i < 0) break
-    out.push(i) // index in padded of the leading space == start in unpadded
-    from = i + 1
+const isCapitalised = (w: string): boolean => /^\p{Lu}/u.test(w)
+
+/**
+ * Raw-character check that the text pins the school to the submitted city.
+ * Returns null when it does, else a reason.
+ */
+function checkCity(
+  raw: string,
+  words: Tok[],
+  names: Span[],
+  submitted: SubmittedSchool,
+): string | null {
+  const cityFull = seqOf(submitted.city)
+  if (cityFull.length === 0) return 'location_missing'
+  const isCity = cityFull[cityFull.length - 1] === 'city'
+  const base = isCity ? cityFull.slice(0, -1) : cityFull
+  if (base.length === 0) return 'location_missing'
+  const prov = seqOf(submitted.province)
+
+  const forms: string[][] = isCity
+    ? [[...base, 'city'], ['city', 'of', ...base]]
+    : [[...base, ...prov], ['municipality', 'of', ...base]]
+  const allMentions = forms.flatMap((f) => findSeq(words, f))
+  const mentions = allMentions.filter((m) => !names.some((n) => overlaps(n, m)))
+
+  // different "<Word(s)> City" / "City of <Word(s)>" candidates
+  const others: Span[] = []
+  const adjacent = (i: number): boolean => /^\s+$/.test(raw.slice(words[i].e, words[i + 1].s))
+  for (let i = 0; i < words.length; i++) {
+    if (words[i].f !== 'city') continue
+    const here: Span = { start: words[i].s, end: words[i].e }
+    if (names.some((n) => overlaps(n, here)) || allMentions.some((m) => overlaps(m, here))) continue
+    let j = i - 1
+    let first = -1
+    while (j >= 0 && i - j <= 3 && isCapitalised(words[j].w) && !STOPWORDS.has(words[j].f) && adjacent(j)) {
+      first = j
+      j--
+    }
+    if (first >= 0) others.push({ start: words[first].s, end: words[i].e })
+    if (i + 2 < words.length && words[i + 1].f === 'of' && adjacent(i)) {
+      let k = i + 2
+      let last = -1
+      while (k < words.length && k - (i + 2) < 3 && isCapitalised(words[k].w) && !STOPWORDS.has(words[k].f) &&
+        (k === i + 2 || adjacent(k - 1))) {
+        last = k
+        k++
+      }
+      if (last >= 0 && adjacent(i + 1)) others.push({ start: words[i].s, end: words[last].e })
+    }
   }
-  return out
-}
 
-type Span = { start: number; end: number }
-const gap = (a: Span, b: Span): number =>
-  a.end < b.start ? b.start - a.end : b.end < a.start ? a.start - b.end : 0
-const overlaps = (a: Span, b: Span): boolean => a.start < b.end && b.start < a.end
-
-/** null when the text pins the school to the submitted city and province, else a reason. */
-function checkLocation(text: string, officialName: string, submitted: SubmittedSchool): string | null {
-  const hay = fold(text)
-  const province = fold(submitted.province)
-  const cityFolded = fold(submitted.city)
-  if (!province || !cityFolded) return 'location_missing'
-  if (occurrences(hay, province).length === 0) return 'province_not_in_evidence'
-
-  const isCity = / city$/.test(cityFolded)
-  const base = cityFolded.replace(/ city$/, '').trim()
-  if (!base) return 'location_missing'
-  const forms = isCity ? [`${base} city`, `city of ${base}`] : [base]
-  const mentions: Span[] = forms.flatMap((f) =>
-    occurrences(hay, f).map((start) => ({ start, end: start + f.length })),
-  )
-  const name = fold(officialName)
-  const names: Span[] = occurrences(hay, name).map((start) => ({ start, end: start + name.length }))
-  if (names.length === 0) return 'official_name_not_in_evidence'
-
-  let sawNear = false
+  let anySubmitted = false
+  let violation = false
   for (const n of names) {
-    // a city that is merely part of the school's own name does not pin its location
-    const near = mentions.filter((m) => !overlaps(n, m) && gap(n, m) <= WINDOW_CHARS)
-    if (near.length === 0) continue
-    sawNear = true
-    const best = Math.min(...near.map((m) => gap(n, m)))
-    const others = occurrences(hay, 'city')
-      .map((start) => ({ start, end: start + 4 }))
-      .filter((c) => !overlaps(c, n) && !mentions.some((m) => overlaps(c, m)) && gap(n, c) <= WINDOW_CHARS)
-    if (others.some((c) => gap(n, c) < best)) continue
-    return null
+    const subs = mentions.map((m) => gap(n, m)).filter((g) => g <= WINDOW_CHARS)
+    const oth = others.map((o) => gap(n, o)).filter((g) => g <= WINDOW_CHARS)
+    if (subs.length === 0 && oth.length === 0) continue
+    const ds = subs.length ? Math.min(...subs) : Infinity
+    const dother = oth.length ? Math.min(...oth) : Infinity
+    if (ds !== Infinity) anySubmitted = true
+    if (!(ds < dother)) violation = true
   }
-  return sawNear ? 'different_city_nearer' : 'city_not_in_evidence'
+  if (violation) return 'different_city_nearer'
+  return anySubmitted ? null : 'city_not_in_evidence'
 }
 
 const review = (reason: string): Decision => ({ action: 'review', reason })
@@ -174,12 +240,17 @@ const review = (reason: string): Decision => ({ action: 'review', reason })
 /**
  * Approve conditions, in order (anything else is review):
  *  1 judgement well-formed; 2 exists; 3 in_city; 4 confidence high;
- *  5 official name 3-200 chars; 6 not generic-only; 7 typed name has a significant token;
- *  8 same institution (token-for-token, or exact acronym); 9 results present;
- *  10 a cited http(s) url equals a result url; 11 that result's title/content has the
- *  official name as whole tokens; 12 its host is .gov.ph/.edu.ph; 13 province present;
- *  14 city (literal "<x> city"/"city of <x>" when it ends in City) within 300 chars of
- *  the name; 15 no different "<x> city" nearer the name than the submitted city.
+ *  5 official name 3-200 chars; 6 official name is not only city/province words;
+ *  7 typed name has tokens; 8 identity: path A (token sequences identical after
+ *    st/sta/sto, &, trailing inc, one trailing city/province run) or path B (typed is a
+ *    single 3+ letter token equal to the initials of a 3+ token official name);
+ *  9 results present; 10 a cited http(s) url equals a result url; 11 that result's
+ *    title/content has the official name as whole tokens; 12 its host is .gov.ph/.edu.ph;
+ *  13 path B only: the acronym appears as a whole token in that result;
+ *  14 province present as whole tokens in that result;
+ *  15 city form ("<x> city"/"city of <x>", or "<x>, <province>"/"municipality of <x>")
+ *     within 300 raw chars of an official-name occurrence, not overlapping it;
+ *  16 every occurrence with any city mention nearby has the submitted city strictly nearest.
  */
 export function decideVerification(
   judgement: unknown,
@@ -202,11 +273,15 @@ export function decideVerification(
 
   const officialName = j.official_name.trim()
   if (officialName.length < 3 || officialName.length > 200) return review('official_name_length')
-  if (significantTokens(officialName).length === 0) return review('official_name_generic')
-
   if (!submitted || typeof submitted.name !== 'string') return review('missing_submission')
-  if (significantTokens(submitted.name).length === 0) return review('typed_name_generic')
-  if (!isSameInstitution(submitted.name, officialName, submitted)) return review('different_institution')
+
+  const officialSeq = seqOf(officialName)
+  const place = new Set([...seqOf(submitted.city), ...seqOf(submitted.province), 'city', 'province', 'of'])
+  if (officialSeq.length === 0 || officialSeq.every((t) => place.has(t))) return review('official_name_is_place')
+  if (seqOf(submitted.name).length === 0) return review('typed_name_empty')
+
+  const pathA = sameSeq(comparableSeq(submitted.name, submitted), comparableSeq(officialName, submitted))
+  if (!pathA && !isAcronymOf(submitted.name, officialName)) return review('different_institution')
 
   if (!Array.isArray(results) || results.length === 0) return review('no_results')
   const cited = new Set(
@@ -219,31 +294,35 @@ export function decideVerification(
   )
   if (matchingUrl.length === 0) return review('evidence_url_not_in_results')
 
-  const key = fold(officialName)
   const withName = matchingUrl.filter((r) =>
-    occurrences(fold(String(r.title ?? '')), key).length > 0 ||
-    occurrences(fold(String(r.content ?? '')), key).length > 0
+    findSeq(tokenize(String(r.title ?? '')), officialSeq).length > 0 ||
+    findSeq(tokenize(String(r.content ?? '')), officialSeq).length > 0
   )
   if (withName.length === 0) return review('official_name_not_in_evidence')
 
   const official = withName.filter((r) => isOfficialHost(r.url))
   if (official.length === 0) return review('no_official_source')
 
-  let firstFailure = 'city_not_in_evidence'
-  for (let i = 0; i < official.length; i++) {
-    const r = official[i]
-    const failure = checkLocation(`${r.title ?? ''} ${r.content ?? ''}`, officialName, submitted)
-    if (failure === null) {
-      return {
-        action: 'approve',
-        officialName,
-        reason: 'verified',
-        evidenceUrls: [cleanUrl(r.url)],
-      }
+  const provSeq = seqOf(submitted.province)
+  let firstFailure = ''
+  for (const r of official) {
+    const title = String(r.title ?? '')
+    const raw = `${title}\n${String(r.content ?? '')}`
+    const words = tokenize(raw)
+    let failure: string | null = null
+    if (!pathA && !acronymInWords(submitted.name, words)) failure = 'acronym_not_in_evidence'
+    else if (provSeq.length === 0 || findSeq(words, provSeq).length === 0) failure = 'province_not_in_evidence'
+    else {
+      // name occurrences must not straddle the title/content boundary
+      const names = findSeq(words, officialSeq).filter((n) => !(n.start < title.length && n.end > title.length))
+      failure = names.length === 0 ? 'official_name_not_in_evidence' : checkCity(raw, words, names, submitted)
     }
-    if (i === 0) firstFailure = failure
+    if (failure === null) {
+      return { action: 'approve', officialName, reason: 'verified', evidenceUrls: [cleanUrl(r.url)] }
+    }
+    if (!firstFailure) firstFailure = failure
   }
-  return review(firstFailure)
+  return review(firstFailure || 'city_not_in_evidence')
 }
 
 /** Cited urls that are http(s) AND the exact url of a search result (cleaned). */
@@ -259,19 +338,20 @@ export function filterResultUrls(urls: unknown, results: SearchResult[]): string
 }
 
 /**
- * True when evidence says this row was checked less than 24h ago, so no API call
+ * True when evidence says this row was checked 0 <= age < 24h ago, so no API call
  * should be made. Missing-key outcomes never block (the key may have been added).
- * Tolerant of malformed evidence (returns false).
+ * Future or malformed timestamps never skip.
  */
 export function shouldSkipRecheck(evidence: unknown, now: number = Date.now()): boolean {
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) return false
   const e = evidence as Record<string, unknown>
   if (typeof e.checked_at !== 'string') return false
-  const reason = typeof e.reason === 'string' ? e.reason : ''
+  const reason = typeof e.reason === 'string' ? e.reason.trim() : ''
   if (reason === 'missing_tavily_key' || reason === 'missing_cohere_key') return false
   const at = Date.parse(e.checked_at)
   if (!Number.isFinite(at)) return false
-  return now - at < RECHECK_WINDOW_MS
+  const age = now - at
+  return age >= 0 && age < RECHECK_WINDOW_MS
 }
 
 export function buildSearchQuery(submitted: SubmittedSchool): string {

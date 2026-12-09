@@ -18,6 +18,7 @@ const TAVILY_API_URL = 'https://api.tavily.com/search'
 const COHERE_API_URL = 'https://api.cohere.com/v2/chat'
 const COHERE_MODEL = 'command-a-03-2025'
 const EXTERNAL_TIMEOUT_MS = 10_000
+const CLAIM_TTL_MS = 2 * 60 * 1000
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** POST/parse under one 10 s abort: the timer also covers reading the body. */
@@ -128,6 +129,24 @@ Deno.serve(async (req) => {
     if (!cohereKey) return await pending('missing_cohere_key')
 
     const submitted = { name, province, city }
+
+    // Atomically claim the row so a burst of requests makes one paid check: the update
+    // only matches while no claim is newer than 2 minutes, and only one request wins it.
+    const nowIso = new Date().toISOString()
+    const staleIso = new Date(Date.now() - CLAIM_TTL_MS).toISOString()
+    const base = school.evidence && typeof school.evidence === 'object' && !Array.isArray(school.evidence)
+      ? school.evidence
+      : {}
+    const { data: claimed, error: claimError } = await supabase
+      .from('schools')
+      .update({ evidence: { ...base, checking_at: nowIso } })
+      .eq('id', school.id)
+      .eq('status', 'pending')
+      .or(`evidence->>checking_at.is.null,evidence->>checking_at.lt.${staleIso}`)
+      .select('id')
+    if (claimError || !Array.isArray(claimed) || claimed.length !== 1) {
+      return jsonResponse({ status: 'pending' })
+    }
 
     // One search.
     let results: SearchResult[] = []
