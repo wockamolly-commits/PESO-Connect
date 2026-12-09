@@ -97,3 +97,43 @@ called through the API is NOT exempt just because `postgres` owns it. Until the 
 and admin changes of this branch are deployed, the old admin approve/reject buttons fail
 with `verification fields are system-managed` (and, before 0003, so does the `revoke`
 action of `admin_process_reverification`), so deploy 0001-0003 together with them.
+
+### KYC deploy checklist
+
+Do these in order; items 1 and 5 are the ones that cause incidents if skipped.
+
+1. **Before applying anything in production**, list the `storage.objects` policies
+   (`select policyname, qual, with_check from pg_policies where schemaname='storage' and tablename='objects'`)
+   and confirm every one is scoped to a bucket (`bucket_id = '...'`). A policy that is not
+   bucket-scoped would also apply to the private `kyc-documents` bucket and could expose it.
+2. Apply 0001 → 0003 as described above.
+3. Deploy the Edge Functions `kyc-verify`, `kyc-admin-files` and `kyc-purge-images`. Set the
+   secrets `GEMINI_API_KEY` (**paid tier**: free-tier data may be used for training, which is
+   not acceptable for ID images) and `GEMINI_MODEL` (the current Gemini Flash vision model;
+   the default in the code may be outdated). Redeploy `invite-admin` (knows `review_kyc`).
+4. Deploy `kyc-verify` and `kyc-admin-files` together with the client build of this branch:
+   the new wizard, admin queue and route guard expect them, and the old admin approve/reject
+   buttons no longer work once the guard is in place.
+5. **Schedule both jobs DAILY** (UTC cron, service-role bearer token):
+   - `annual-verification-reset`: `5 16 * * *` (00:05 Asia/Manila); replace any yearly schedule.
+   - `kyc-purge-images`: `15 16 * * *`. It deletes the stored images of approved/rejected
+     submissions 90 days after the decision (`decided_at`), stamps `images_purged_at`, and
+     returns `{"purged": n}`. It only accepts the service role key, never touches
+     in-progress / `needs_review` / `error` submissions, and retries failures on the next run.
+6. Grant `review_kyc` to sub-admins who used to review employers or jobseekers: they lose
+   the old employer/jobseeker review sections (super-admins have it already).
+7. Move the legacy Base64 employer documents out of the database (one time, after 0001 and
+   with the service role key; the default is a dry run that prints counts only):
+
+   ```bash
+   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/migrate-employer-legacy-docs.js          # dry run
+   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/migrate-employer-legacy-docs.js --apply  # move
+   ```
+
+   Each `employer_profiles.gov_id_url` / `business_permit_url` that starts with `data:` is
+   uploaded to `kyc-documents/{uid}/legacy/{gov_id|business_permit}.{ext}`, then the column is
+   set to null. Re-running is safe. `legacy/` files are never purged by `kyc-purge-images`.
+8. Smoke-check: complete the verify-identity wizard as a jobseeker and an employer; open the
+   case in Admin → KYC review (images load, access is audited); approve/reject; confirm an
+   unverified employer cannot post a job and an unverified jobseeker cannot apply; run
+   `kyc-purge-images` manually and expect `{"purged": 0}` on a fresh install.

@@ -65,6 +65,13 @@ Migrations `supabase/migrations/202612090002`–`0009` (order and warnings in `s
 - UI: `src/components/forms/SchoolPicker.jsx` (registration step 4 and profile edit), `src/components/admin/SchoolDirectorySection.jsx` (admin Schools section), `src/pages/admin/SchoolHiring.jsx`.
 - Edge function `verify-school` checks a school a jobseeker typed (one Tavily search + one Cohere call; decision logic in `_shared/schoolVerification.ts`, which fails closed) and applies the result through `school_apply_verification` (service role only). It needs the `TAVILY_API_KEY` secret (and the existing `COHERE_API_KEY`); without it schools stay pending for an admin.
 
+#### KYC
+Migrations `supabase/migrations/202612100001`–`0003` (deploy checklist in `supabase/migrations/README.md`).
+- Tables/columns: `public.kyc_submissions` (RLS on, no client policies; `status`, `decided_at`, `images_purged_at`), `users.kyc_*`, `jobseeker_profiles.credentials_*`, private bucket `kyc-documents` (`{uid}/{submission_id}/{kind}.{ext}`; employer legacy files in `{uid}/legacy/`).
+- A guard trigger on `users`, `jobseeker_profiles` and `employer_profiles` rejects client changes to verification columns (`is_verified`, `kyc_*`, `verified_for_year`, `*_status`, `credentials_*`) and to `users.role`. It is skipped only while the transaction-local setting `peso.kyc_system_update` is `'1'`. Set it only inside SECURITY DEFINER system functions, via `kyc_system_begin()` / `kyc_system_end()` around their own UPDATE; never session-wide, never from a function that lets a client choose the values. Being owned by `postgres` does not exempt a function called through the API.
+- The only paths to `is_verified = true`: `kyc_apply_decision` (service role, called by `kyc-verify`), `admin_kyc_decide` (`review_kyc`) and the system RPCs (`verify_homeowner_self`, `admin_review_credentials`, `reset_expired_verifications`, `admin_process_reverification`). The client never writes verification columns or `users.role`.
+- Edge functions: `kyc-verify` (Gemini vision check), `kyc-admin-files` (audited signed URLs for admins with `review_kyc`), `kyc-purge-images` (service role only, daily: deletes images 90 days after a final decision). `annual-verification-reset` also runs daily.
+
 ### Messaging
 `src/services/messagingService.js` wraps conversations/messages and subscribes to Supabase Realtime (`postgres_changes`). Messaging UI components in `src/components/messaging` use **snake_case** field names that mirror the DB (`participant_info`, `unread_count`, …) — do not camelCase them at the component boundary.
 
@@ -87,5 +94,6 @@ Test files live next to source (`*.test.jsx`/`*.test.js`). `src/test/setup.js` w
 - **"Homeowner" vs "individual"**: UI/routes say `homeowner`; DB role + table say `individual`. `/register/individual` is redirected to `/register/homeowner`. Don't "fix" one to match the other.
 - Firebase migration is complete. `src/config/firebase.js` may still exist but nothing should import it — always use `src/config/supabase.js`.
 - **School pair**: never write `school_id` or `school_name` on their own. Call `resolveSchoolPair()` right before saving and write both values it returns (see Architecture → Database → Schools).
+- **KYC**: never update verification columns, `kyc_*`, `credentials_*` or `users.role` from the client, or from a function that lets a client pick the values. Go through `kyc_apply_decision` / `admin_kyc_decide` / the system RPCs, and wrap any new system UPDATE in `kyc_system_begin()` / `kyc_system_end()`.
 - Every route in `App.jsx` is individually wrapped in `<ErrorBoundary>` — keep that pattern when adding new routes.
 - After any mutation of a user's own profile, call `fetchUserData(user.id)` from `AuthContext` so the merged cache + localStorage stay current.
