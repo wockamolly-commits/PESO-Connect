@@ -374,8 +374,10 @@ export function registrableDomain(url: string): string | null {
   const last2 = labels.slice(-2).join('.')
   // Wikipedia and its mirror Wikiwand are one source, in any language
   if (last2 === 'wikipedia.org' || last2 === 'wikiwand.com') return 'wikipedia.org'
-  if (labels.length < 3) return host
-  return SECOND_LEVEL_SUFFIXES.has(last2) ? labels.slice(-3).join('.') : last2
+  const dom = labels.length >= 3 && SECOND_LEVEL_SUFFIXES.has(last2) ? labels.slice(-3).join('.') : labels.length < 3 ? host : last2
+  // name.com and name.com.ph (likewise org, net, edu) are one source
+  const twin = dom.match(/^([^.]+)\.(com|org|net|edu)(?:\.ph)?$/)
+  return twin ? `${twin[1]}.${twin[2]}` : dom
 }
 
 /** Social media, job boards, review/forum sites and maps never count as evidence. Unparseable urls are blocked. */
@@ -734,9 +736,9 @@ const toMatch = (hits: Array<{ id: string; name: string }>): DuplicateMatch => {
   return unique.length === 1 ? { kind: 'one', id: unique[0].id, name: unique[0].name } : { kind: 'many' }
 }
 
-/** Typed or directory name specific enough to identify one school (not just "High School"). */
-function isSpecificSchoolName(seq: string[], place: Set<string>): boolean {
-  return seq.length >= 2 && seq.some((t) => !LEVEL_WORDS.has(t) && !place.has(t)) && seq.some((t) => SCHOOL_SHAPE.has(t))
+/** Typed name has at least one word that is not a generic level word ("High School" alone never merges). */
+function hasDistinctiveWord(seq: string[]): boolean {
+  return seq.some((t) => !LEVEL_WORDS.has(t))
 }
 
 /**
@@ -747,7 +749,7 @@ function isSpecificSchoolName(seq: string[], place: Set<string>): boolean {
  */
 export function findDuplicateOfTyped(typed: string, rows: SchoolRow[], submitted: SubmittedSchool): DuplicateMatch {
   const typedSeq = expandTypedName(typed)
-  if (!isSpecificSchoolName(typedSeq, placeTokens(submitted))) return { kind: 'none' }
+  if (!hasDistinctiveWord(typedSeq)) return { kind: 'none' }
   return toMatch(
     rows
       .filter((r) => r.status === 'approved' && samePlace(r, submitted))
@@ -774,3 +776,16 @@ export function findExistingByOfficialName(official: string, rows: SchoolRow[], 
   }
   return toMatch(hits)
 }
+
+/** Every reason code the checker module or the verify-school function can write. */
+export const REASON_CODES = [
+  'verified', 'malformed_judgement', 'school_not_found', 'not_in_city', 'low_confidence',
+  'official_name_length', 'missing_submission', 'official_name_generic', 'official_name_not_school',
+  'typed_name_empty', 'different_institution', 'no_results', 'no_valid_evidence_url',
+  'evidence_url_not_in_results', 'official_name_not_in_evidence', 'no_official_source',
+  'acronym_not_in_evidence', 'province_not_in_evidence', 'location_missing', 'city_not_in_evidence',
+  'different_city_nearer', 'unrecognised_location', 'missing_tavily_key', 'missing_cohere_key',
+  'search_failed', 'llm_failed', 'unparseable_judgement', 'apply_failed', 'apply_unchanged',
+  'merge_failed', 'merge_target_changed', 'max_attempts', 'ambiguous_duplicate',
+  'duplicate_of_existing', 'unexpected_error',
+] as const

@@ -15,7 +15,8 @@ import {
     adminListSchools, adminReviewSchool, adminAddSchool,
     adminListUnlinkedSchoolNames, adminLinkTypedSchool, getSchool,
 } from '../../services/schoolService'
-import { SchoolDirectorySection } from './SchoolDirectorySection'
+import { SchoolDirectorySection, reasonSentence } from './SchoolDirectorySection'
+import { REASON_CODES } from '../../../supabase/functions/_shared/schoolVerification'
 
 const pendingSchool = {
     id: 's1',
@@ -527,5 +528,12 @@ describe('SchoolDirectorySection: checker evidence', () => {
         expect(await screen.findByText(/Merged into Julio Ledesma National High School: Merged into an approved school with the same or nearly the same name\./)).toBeInTheDocument()
         expect(screen.getByText('(high confidence)')).toBeInTheDocument()
         expect(getSchool).toHaveBeenCalledWith('m1')
+    })
+})
+
+describe('reason sentences', () => {
+    it('has a plain sentence for every code the checker can emit', () => {
+        for (const code of REASON_CODES) expect(reasonSentence(code), code).toBeTruthy()
+        expect(reasonSentence('merge_target_changed')).toMatch(/changed while it was being checked/)
     })
 })

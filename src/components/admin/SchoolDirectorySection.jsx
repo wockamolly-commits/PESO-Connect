@@ -89,6 +89,7 @@ const REASON_TEXT = {
     llm_failed: 'The AI check failed or timed out.',
     apply_failed: 'The check passed but saving the result failed.',
     apply_unchanged: 'The check passed but the school had already been handled.',
+    merge_target_changed: 'The school it matched changed while it was being checked; please review.',
     merge_failed: 'A matching school was found but the merge could not be saved.',
     max_attempts: 'The automatic check has already run the maximum number of times.',
     duplicate_of_existing: 'Merged into an approved school with the same or nearly the same name.',

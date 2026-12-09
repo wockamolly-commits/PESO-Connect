@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import {
     DATA_END,
@@ -8,6 +9,7 @@ import {
     decideVerification,
     MAX_HISTORY_ENTRIES,
     appendHistory,
+    REASON_CODES,
     compareNames,
     isOfficialHost,
     hasCampusSuffix,
@@ -659,8 +661,8 @@ describe('checker v2: sources, spelling, abbreviations', () => {
 describe('sources: registrable domain and blocklist', () => {
     it('computes registrable domains', () => {
         expect(registrableDomain('https://www.example.com/x')).toBe('example.com')
-        expect(registrableDomain('https://a.b.example.com.ph/x')).toBe('example.com.ph')
-        expect(registrableDomain('https://www.silliman.edu.ph/')).toBe('silliman.edu.ph')
+        expect(registrableDomain('https://a.b.example.com.ph/x')).toBe('example.com')
+        expect(registrableDomain('https://www.silliman.edu.ph/')).toBe('silliman.edu')
         expect(registrableDomain('https://en.wikipedia.org/wiki/X')).toBe('wikipedia.org')
         expect(registrableDomain('not a url')).toBeNull()
     })
@@ -724,10 +726,17 @@ describe('duplicates', () => {
         expect(expandTypedName('E-Tech Global Training Academy Inc.')).toContain('tech')
         expect(findDuplicateOfTyped('E-Tech Global Training Academy', [approved('a1', 'E-Technical Global Training Academy')], sub).kind).toBe('none')
     })
-    it('never merges a generic typed name into an approved generic one', () => {
-        expect(findDuplicateOfTyped('High School', [approved('a1', 'High School')], sub).kind).toBe('none')
-        expect(findDuplicateOfTyped('NHS', [approved('a1', 'National High School')], sub).kind).toBe('none')
-        expect(findDuplicateOfTyped('San Carlos City High School', [approved('a1', 'San Carlos City High School')], sub).kind).toBe('none')
+    it('never merges a purely generic typed name into an approved generic one', () => {
+        for (const g of ['High School', 'National High School', 'NHS', 'Elementary School']) {
+            expect(findDuplicateOfTyped(g, [approved('a1', g)], sub).kind, g).toBe('none')
+        }
+    })
+    it('merges an exact name even when it is place-only or not school-shaped', () => {
+        const city = { name: 'x', province: 'Negros Occidental', city: 'Bacolod City' }
+        expect(findDuplicateOfTyped('Bacolod City NHS', [approved('a1', 'Bacolod City National High School')], city).kind).toBe('one')
+        for (const n of ['Bacolod City College', 'NU Bacolod', 'Mahgargar Inc.', 'Go Global Healthcare Review']) {
+            expect(findDuplicateOfTyped(n, [approved('a1', n)], city).kind, n).toBe('one')
+        }
     })
     it('ignores pending and rejected schools when matching the typed name', () => {
         const rows = [{ id: 'p1', name: 'Julio Ledesma National High School', status: 'pending' }, { id: 'r1', name: 'Julio Ledesma National High School', status: 'rejected', merged_into: 'a9' }]
@@ -866,6 +875,32 @@ describe('sources: extended blocklist', () => {
         for (const [u1, u2] of pairs) {
             const rs = [page(u1, OFFICIAL), page(u2, OFFICIAL)]
             expect(many(rs).action, u1).toBe('review')
+        }
+    })
+})
+
+describe('same-label domains', () => {
+    it('counts name.com and name.com.ph (and org/net/edu twins) as one source', () => {
+        for (const [a, b] of [['com', 'com.ph'], ['org', 'org.ph'], ['net', 'net.ph'], ['edu', 'edu.ph']]) {
+            expect(registrableDomain(`https://www.tanoncollege.${a}/`)).toBe(registrableDomain(`https://tanoncollege.${b}/x`))
+        }
+        expect(registrableDomain('https://tanoncollege.com/')).not.toBe(registrableDomain('https://tanoncollege.org/'))
+        const pg = (url) => ({ url, title: OFFICIAL, content: `${OFFICIAL} is located in ${CITY}, ${PROV}.` })
+        const rs = [pg('https://tanoncollege.com/'), pg('https://tanoncollege.com.ph/')]
+        expect(decideVerification(j({ official_name: OFFICIAL, evidence_urls: rs.map((r) => r.url) }), rs, { name: OFFICIAL, province: PROV, city: CITY }).action).toBe('review')
+    })
+})
+
+describe('reason codes', () => {
+    it('lists every code the module and the function can emit', () => {
+        const root = 'supabase/functions/'
+        const src = readFileSync(root + '_shared/schoolVerification.ts', 'utf8') + readFileSync(root + 'verify-school/index.ts', 'utf8')
+        const emitted = new Set()
+        for (const m of src.matchAll(/(?:review|pending)\('([a-z_]+)'|failure: '([a-z_]+)'|reason: '([a-z_]+)'|return '([a-z_]+)'/g)) {
+            emitted.add(m[1] || m[2] || m[3] || m[4])
+        }
+        for (const c of emitted) if (!['checked_recently', 'approved', 'merged', 'pending', 'one', 'many', 'none'].includes(c)) {
+            expect(REASON_CODES, c).toContain(c)
         }
     })
 })
