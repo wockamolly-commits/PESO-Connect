@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-    classifyGeminiStatus,
+    classifyGeminiResponse,
     resolveKycProviders,
     verifyBusinessRegistry,
 } from '../../supabase/functions/_shared/kycProviders.ts'
@@ -47,13 +47,40 @@ describe('resolveKycProviders', () => {
     })
 })
 
-describe('classifyGeminiStatus', () => {
+// Google's documented error shape (google.rpc.Status with ErrorInfo details).
+const googleError = (code, status, reason) => ({
+    error: {
+        code,
+        message: 'error message',
+        status,
+        details: reason
+            ? [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason, domain: 'googleapis.com', metadata: { service: 'generativelanguage.googleapis.com' } }]
+            : [],
+    },
+})
+
+describe('classifyGeminiResponse', () => {
     it.each([
-        [200, 'ok'], [402, 'quota'], [401, 'not_configured'], [403, 'not_configured'],
-        [429, 'transient'], [500, 'transient'], [503, 'transient'], [0, 'transient'],
-        [400, 'transient'], [404, 'transient'],
-    ])('%i -> %s', (status, expected) => {
-        expect(classifyGeminiStatus(status)).toBe(expected)
+        [200, null, 'ok'],
+        [400, googleError(400, 'INVALID_ARGUMENT', 'API_KEY_INVALID'), 'not_configured'],
+        [403, googleError(403, 'PERMISSION_DENIED', 'SERVICE_DISABLED'), 'not_configured'],
+        [401, googleError(401, 'UNAUTHENTICATED'), 'not_configured'],
+        [400, googleError(400, 'PERMISSION_DENIED'), 'not_configured'],
+        [401, null, 'not_configured'],
+        [403, null, 'not_configured'],
+        [402, null, 'quota'],
+        [429, googleError(429, 'RESOURCE_EXHAUSTED'), 'transient'],
+        [400, googleError(400, 'INVALID_ARGUMENT'), 'transient'],
+        [400, googleError(400, 'FAILED_PRECONDITION', 'SOMETHING_ELSE'), 'transient'],
+        [400, null, 'transient'],
+        [400, 'not json', 'transient'],
+        [500, googleError(500, 'INTERNAL'), 'transient'],
+        [503, null, 'transient'],
+        [0, null, 'transient'],
+        [404, googleError(404, 'NOT_FOUND'), 'transient'],
+        [500, googleError(500, 'PERMISSION_DENIED', 'API_KEY_INVALID'), 'transient'],
+    ])('%i %j -> %s', (status, body, expected) => {
+        expect(classifyGeminiResponse(status, body)).toBe(expected)
     })
 })
 

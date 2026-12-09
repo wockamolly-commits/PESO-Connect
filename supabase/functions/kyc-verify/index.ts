@@ -23,16 +23,13 @@ import {
   type KycDecisionInput,
   type KycExtraction,
   type KycProfile,
-  type ProviderOutcome,
 } from '../_shared/kycDecision.ts'
-import { buildGeminiRequest, buildKycPrompt, parseKycResponse } from '../_shared/kycGemini.ts'
-import { classifyGeminiStatus, resolveKycProviders, verifyBusinessRegistry } from '../_shared/kycProviders.ts'
+import { runIdentityCheck } from '../_shared/kycIdentityCheck.ts'
+import { verifyBusinessRegistry } from '../_shared/kycProviders.ts'
 import { decodeQrPayloads } from './qr.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash'
-const GEMINI_TIMEOUT_MS = 45_000
 const EMAIL_TIMEOUT_MS = 10_000
 const BUCKET = 'kyc-documents'
 const MAX_FILE_BYTES = 8 * 1024 * 1024
@@ -406,45 +403,25 @@ Deno.serve(async (req) => {
       for (const payload of await decodeQrPayloads(u.bytes, u.mime)) qrPayloads.push({ source, payload })
     }
 
-    // 6. Identity check. KYC_IDENTITY_PROVIDER picks the provider; anything not
-    // configured goes to staff review without any external call. Only status codes
-    // and the classification are logged.
-    let extraction: KycExtraction | null = null
-    let providerOutcome: ProviderOutcome = 'ok'
-    const providers = resolveKycProviders((k) => Deno.env.get(k))
-    if (providers.identity === 'manual') {
-      providerOutcome = 'not_configured'
-      console.log('kyc-verify: manual review,', providers.notConfiguredReason)
-    } else {
-      const geminiKey = (Deno.env.get('GEMINI_API_KEY') ?? '').trim()
-      const prompt = buildKycPrompt({
+    // 6. Identity check (_shared/kycIdentityCheck.ts). KYC_IDENTITY_PROVIDER picks
+    // the provider; anything not configured goes to staff review without any
+    // external call. Only status codes and the classification are logged.
+    const { extraction, providerOutcome } = await runIdentityCheck(
+      {
         role,
         idType: sub.id_type,
         businessDocType: isEmployer ? sub.business_doc_type : null,
         pose: sub.pose_challenge,
-      })
-      // fixed order: id_front, id_back, selfie[, business_doc] (required[] is in that order)
-      const images = uploads.map((u) => ({ mime: u.mime, base64: toBase64(u.bytes) }))
-      let status = 0
-      try {
-        const res = await postJson(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,
-          { 'x-goog-api-key': geminiKey },
-          buildGeminiRequest(prompt, images),
-          GEMINI_TIMEOUT_MS,
-        )
-        status = res.status
-        if (status === 200) {
-          // an unparseable 200 stays 'ok' with a null extraction (decideKyc's error rule)
-          extraction = parseKycResponse(res.body)
-          if (!extraction) console.error('kyc-verify: gemini response unparseable')
-        }
-      } catch (e) {
-        console.error('kyc-verify: gemini request failed', e instanceof Error ? e.name : 'unknown')
-      }
-      providerOutcome = classifyGeminiStatus(status)
-      if (providerOutcome !== 'ok') console.error('kyc-verify: gemini http', status, providerOutcome)
-    }
+        // fixed order: id_front, id_back, selfie[, business_doc] (required[] is in that order)
+        images: () => uploads.map((u) => ({ mime: u.mime, base64: toBase64(u.bytes) })),
+      },
+      {
+        env: (k) => Deno.env.get(k),
+        fetch: (url, init) => fetch(url, init),
+        log: (...a) => console.log(...a),
+        logError: (...a) => console.error(...a),
+      },
+    )
 
     // 7. Decide and apply.
     const d = decideKyc({

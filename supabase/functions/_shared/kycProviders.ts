@@ -32,10 +32,39 @@ export function verifyBusinessRegistry(): 'unavailable' {
     return 'unavailable'
 }
 
-/** HTTP status of the Gemini call (0 = network error or timeout) -> provider outcome. */
-export function classifyGeminiStatus(status: number): 'ok' | 'quota' | 'not_configured' | 'transient' {
+const KEY_PROBLEM_STATUSES = new Set(['PERMISSION_DENIED', 'UNAUTHENTICATED'])
+const KEY_PROBLEM_REASONS = new Set(['API_KEY_INVALID'])
+
+/**
+ * Gemini HTTP status (0 = network error or timeout) plus its parsed JSON error
+ * body (or null) -> provider outcome. Google's error shape:
+ *   { error: { code, message, status: 'INVALID_ARGUMENT' | 'PERMISSION_DENIED' | ...,
+ *              details: [{ '@type': '...ErrorInfo', reason: 'API_KEY_INVALID', ... }] } }
+ * An invalid key comes back as 400 INVALID_ARGUMENT with reason API_KEY_INVALID,
+ * so the body decides. A key problem means the checker is not configured
+ * (staff review); 402 is billing (staff review). 429 RESOURCE_EXHAUSTED (rate or
+ * free-tier limit) stays transient: the first attempt ends in an error and the
+ * next attempt goes to staff review. Any other 400 is transient too.
+ */
+export function classifyGeminiResponse(
+    status: number,
+    body: unknown,
+): 'ok' | 'quota' | 'not_configured' | 'transient' {
     if (status === 200) return 'ok'
     if (status === 402) return 'quota'
-    if (status === 401 || status === 403) return 'not_configured'
+    if (status === 400 || status === 401 || status === 403) {
+        const err = (body && typeof body === 'object') ? (body as { error?: unknown }).error : null
+        const e = (err && typeof err === 'object') ? err as { status?: unknown; details?: unknown } : null
+        const errStatus = typeof e?.status === 'string' ? e.status : ''
+        const reasons = Array.isArray(e?.details)
+            ? e.details.map((d) => (d && typeof d === 'object') ? (d as { reason?: unknown }).reason : null)
+                .filter((r): r is string => typeof r === 'string')
+            : []
+        if (KEY_PROBLEM_STATUSES.has(errStatus) || reasons.some((r) => KEY_PROBLEM_REASONS.has(r))) {
+            return 'not_configured'
+        }
+        // 401 / 403 without a readable body are still an auth problem.
+        if (status === 401 || status === 403) return 'not_configured'
+    }
     return 'transient'
 }
