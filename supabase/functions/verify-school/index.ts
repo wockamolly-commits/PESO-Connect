@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
   const province = String(school.province ?? '').trim()
   const city = String(school.city ?? '').trim()
   const name = String(school.name ?? '').trim()
-  const submitted = { name, province, city }
+  const submitted = { name, province, city, id: school.id }
 
   // Checks of this row that reached the paid calls. Carried on every evidence write below.
   let attempts = checkAttempts(school.evidence)
@@ -217,7 +217,7 @@ Deno.serve(async (req) => {
         .select('id, name, status, merged_into, province, city')
         .eq('province', province)
         .eq('city', city)
-        .in('status', ['approved', 'rejected'])
+        .in('status', ['approved', 'pending', 'rejected'])
         .limit(1000)
       cityRows = Array.isArray(rows) ? rows : []
       const dup = findDuplicateOfTyped(name, cityRows, submitted)

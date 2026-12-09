@@ -929,24 +929,49 @@ describe('acronym match against the directory (pre-call)', () => {
     it('merges the real production case: "cpsu san carlos"', () => {
         expect(run('cpsu san carlos')).toEqual({ kind: 'one', id: 'c1', name: CPSU, match: 'acronym' })
     })
-    it('merges "CPSU San Carlos Campus" and the plain acronym when it is the only one in the city', () => {
+    it('merges "CPSU San Carlos Campus"; a plain "CPSU" now goes to the paid path', () => {
         expect(run('CPSU San Carlos Campus').id).toBe('c1')
-        expect(run('CPSU', [ap('c1', CPSU), ap('x1', 'San Carlos College')]).id).toBe('c1')
+        expect(run('CPSU', [ap('c1', CPSU), ap('x1', 'San Carlos College')]).kind).toBe('none')
     })
     it('does not merge when the campus words differ or have a typo', () => {
         expect(run('cpsu victorias', [ap('c1', CPSU)]).kind).toBe('none')
         expect(run('cpsu san carlo').kind).toBe('none')
         expect(run('cpsu hinigaran').kind).toBe('none')
     })
-    it('treats several CPSU schools in one city as ambiguous, never as a merge', () => {
+    it('treats several CPSU schools in one city as ambiguous or unmatched, never a merge', () => {
         const kab = { name: 'x', province: 'Negros Occidental', city: 'Kabankalan City' }
         const list = [
             ap('k1', 'Central Philippines State University - Main Campus'),
             ap('k2', 'Central Philippines State University - Hinigaran Campus'),
             ap('k3', 'Central Philippines State University (CPSU) AEOP School'),
         ]
-        expect(findDuplicateOfTyped('cpsu', list, kab).kind).toBe('many')
+        expect(findDuplicateOfTyped('cpsu', list, kab).kind).toBe('none')
         expect(findDuplicateOfTyped('cpsu main', list, kab).id).toBe('k1')
+        const dup = [...list, ap('k4', 'Central Philippines State University - Main Campus (Annex)', {})]
+        expect(findDuplicateOfTyped('cpsu hinigaran', [...list, { id: 'k5', name: 'Central Philippines State University - Hinigaran Campus', status: 'pending' }], kab).kind).toBe('many')
+        expect(dup.length).toBe(4)
+    })
+    it('a plain acronym never assumes the directory lists every school in the city', () => {
+        const city = { name: 'x', province: 'P', city: 'C' }
+        const pend = { id: 'p1', name: 'San Pedro School', status: 'pending' }
+        expect(findDuplicateOfTyped('SPS', [ap('a1', 'St. Paul School'), pend], city).kind).toBe('none')
+        expect(findDuplicateOfTyped('MES', [ap('a1', 'Montevista Elementary School')], city).kind).toBe('none')
+        expect(findDuplicateOfTyped('BNHS', [ap('a1', 'Burgos National High School')], city).kind).toBe('none')
+        expect(findDuplicateOfTyped('CES', [ap('a1', 'Cervantes Elementary School')], city).kind).toBe('none')
+        expect(findDuplicateOfTyped('SHS', [ap('a1', 'SPED High School')], city).kind).toBe('none')
+    })
+    it('acronym plus only marker words is not acronym plus campus', () => {
+        const city = { name: 'x', province: 'P', city: 'C' }
+        expect(findDuplicateOfTyped('NHS Annex', [ap('a1', 'Namonbon High School')], city).kind).toBe('none')
+        expect(findDuplicateOfTyped('CPSU Campus', [ap('c1', 'Central Philippines State University - San Carlos Campus')], city).kind).toBe('none')
+    })
+    it('a pending or unmerged rejected row with the same acronym and campus makes it ambiguous', () => {
+        const base = ap('c1', CPSU)
+        expect(findDuplicateOfTyped('cpsu san carlos', [base, { id: 'p9', name: 'Central Philippines State University - San Carlos Campus', status: 'pending' }], sub).kind).toBe('many')
+        expect(findDuplicateOfTyped('cpsu san carlos', [base, { id: 'r9', name: 'Central Philippines State University - San Carlos Campus', status: 'rejected', merged_into: null }], sub).kind).toBe('many')
+        expect(findDuplicateOfTyped('cpsu san carlos', [base, { id: 'r8', name: 'Central Philippines State University - San Carlos Campus', status: 'rejected', merged_into: 'c1' }], sub).kind).toBe('one')
+        expect(findDuplicateOfTyped('cpsu san carlos', [base, { id: 'me', name: 'Central Philippines State University - San Carlos Campus', status: 'pending' }], { ...sub, id: 'me' }).kind).toBe('one')
+        expect(findDuplicateOfTyped('cpsu san carlos', [{ id: 'p9', name: CPSU, status: 'pending' }], sub).kind).toBe('none')
     })
     it('does not read a single campus letter as a campus word: UNO-R goes to the paid path', () => {
         const bac = { name: 'x', province: 'Negros Occidental', city: 'Bacolod City' }
@@ -955,6 +980,8 @@ describe('acronym match against the directory (pre-call)', () => {
     })
     it('uses a parenthesised acronym in the directory name and never crosses cities', () => {
         expect(run('cpsu', [ap('p1', 'Central Philippines State University (CPSU)')]).id).toBe('p1')
+        expect(run('UNO-R', [ap('u1', 'University of Negros Occidental - Recoletos (UNO-R)')]).id).toBe('u1')
+        expect(run('cpsu', [ap('p1', 'Central Philippines State University (CPSU)'), { id: 'p2', name: 'Other Place (CPSU)', status: 'pending' }]).kind).toBe('many')
         expect(run('cpsu san carlos', [ap('o1', CPSU, { city: 'Bacolod City' })]).kind).toBe('none')
     })
     it('matches an acronym that is listed in the name even when it is not the initials', () => {

@@ -26,6 +26,8 @@ export interface SubmittedSchool {
   name: string
   province: string
   city: string
+  /** The submitted row itself, excluded from duplicate checks. */
+  id?: string
 }
 
 export interface Decision {
@@ -757,7 +759,14 @@ export function findDuplicateOfTyped(typed: string, rows: SchoolRow[], submitted
   if (!hasDistinctiveWord(typedSeq)) return { kind: 'none' }
   const approved = rows.filter((r) => r.status === 'approved' && samePlace(r, submitted))
   const exact = toMatch(approved.filter((r) => sameSeq(typedSeq, expandTypedName(r.name))))
-  return exact.kind !== 'none' ? exact : findAcronymMatch(typed, approved)
+  if (exact.kind !== 'none') return exact
+  // Acronyms are judged against every live row of the city (approved, pending, or rejected
+  // without a merge) except the submitter's own, so a school missing from the directory can
+  // never be mistaken for one that is listed.
+  const pool = rows.filter((r) =>
+    samePlace(r, submitted) && r.id !== submitted.id &&
+    (r.status === 'approved' || r.status === 'pending' || (r.status === 'rejected' && !r.merged_into)))
+  return findAcronymMatch(typed, pool)
 }
 
 // ---- acronym matching ("cpsu san carlos" -> "Central Philippines State University - San Carlos Campus")
@@ -813,19 +822,28 @@ function acronymOf(first: string, parts: NameParts): boolean {
   return walk(0, 0)
 }
 
-function findAcronymMatch(typed: string, approved: SchoolRow[]): DuplicateMatch {
+/**
+ * Typed acronym against the live rows of one city. Only two forms merge:
+ * - acronym + campus words (initials of the base, or the listed acronym, and CAMPUS words
+ *   exactly equal; at least one non-marker word), or
+ * - the bare acronym (marker words alone do not count as campus words), only when it equals
+ *   the all-caps acronym written in parentheses in a row that has no campus part.
+ * Exactly one row of the pool may fit and it must be approved; any other fit is ambiguous.
+ */
+function findAcronymMatch(typed: string, pool: SchoolRow[]): DuplicateMatch {
   const words = String(typed ?? '').trim().split(/\s+/)
   const first = acronymCompact(words[0])
   if (!first || first.length > 8 || ACRONYM_SKIP.has(first) || STOPWORDS.has(first)) return { kind: 'none' }
   const rest = expandTypedName(words.slice(1).join(' ')).filter((t) => !MARKER_WORDS.has(t))
-  const hits = approved.filter((r) => {
+  const hits = pool.filter((r) => {
     const parts = splitName(r.name)
-    if (!acronymOf(first, parts)) return false
-    // REST empty: the plain acronym; the caller merges only when exactly one school fits
-    return rest.length === 0 || sameSeq(rest, parts.campus)
+    if (rest.length === 0) return parts.acronym === first
+    return acronymOf(first, parts) && sameSeq(rest, parts.campus)
   })
-  const m = toMatch(hits)
-  return m.kind === 'one' ? { ...m, match: 'acronym' } : m
+  const fits = rest.length === 0 ? hits.filter((r) => splitName(r.name).campus.length === 0) : hits
+  if (hits.length > 1) return { kind: 'many' }
+  if (fits.length !== 1 || fits[0].status !== 'approved') return { kind: 'none' }
+  return { kind: 'one', id: fits[0].id, name: fits[0].name, match: 'acronym' }
 }
 
 /**
