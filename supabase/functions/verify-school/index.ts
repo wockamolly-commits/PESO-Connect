@@ -93,11 +93,27 @@ Deno.serve(async (req) => {
   let attempts = checkAttempts(school.evidence)
   // Evidence as last read; the original typed name and the history are carried forward from it.
   let previous: unknown = school.evidence
+  // Until the row is claimed another request may write evidence at any time, so each write
+  // before the claim re-reads it first and builds on what is stored now (history, attempts).
+  let claimed = false
+  const refresh = async () => {
+    if (claimed) return
+    try {
+      const { data } = await supabase.from('schools').select('evidence').eq('id', school.id).maybeSingle()
+      if (data) {
+        previous = data.evidence
+        attempts = checkAttempts(data.evidence)
+      }
+    } catch {
+      // keep the copy read earlier
+    }
+  }
 
   // Fail closed: every outcome that is not a verified approval or merge ends here.
   // Evidence is only written while the row is still pending; no other column changes.
   const pending = async (reason: string, extra: Record<string, unknown> = {}) => {
     try {
+      await refresh()
       const evidence = buildEvidence({
         checkedAt: new Date().toISOString(),
         outcome: 'pending',
@@ -117,29 +133,74 @@ Deno.serve(async (req) => {
   // Merge this row into an approved school of the SAME province and city through the existing
   // RPC (it relinks the submitter's profile). The RPC's merge branch does not store evidence,
   // so the audit trail is written to the merged row afterwards.
-  const mergeInto = async (target: { id: string; name: string }, extra: Record<string, unknown> = {}) => {
-    const evidence = buildEvidence({
+  const mergedEvidence = (targetId: string, extra: Record<string, unknown>) =>
+    buildEvidence({
       checkedAt: new Date().toISOString(),
       outcome: 'merged',
       reason: 'duplicate_of_existing',
-      matchedSchoolId: target.id,
+      matchedSchoolId: targetId,
       attempts,
       previous,
       submittedName: school.name,
       ...(extra as { officialName?: string; confidence?: string; evidenceUrls?: string[] }),
     })
+
+  // The merge RPC discards evidence, so write it to the merged row; retry once, log on failure.
+  const writeMergedEvidence = async (evidence: Record<string, unknown>, targetId: string) => {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const { error } = await supabase
+          .from('schools')
+          .update({ evidence })
+          .eq('id', school.id)
+          .eq('merged_into', targetId)
+        if (!error) return
+        console.error('verify-school: merged evidence write failed', error.code ?? '')
+      } catch {
+        console.error('verify-school: merged evidence write threw')
+      }
+    }
+  }
+
+  const mergeInto = async (target: { id: string; name: string }, extra: Record<string, unknown> = {}) => {
+    await refresh()
+    const evidence = mergedEvidence(target.id, extra)
     const { data: applied, error: applyError } = await supabase.rpc('school_apply_verification', {
       p_school_id: school.id,
       p_official_name: target.name,
       p_evidence: evidence,
     })
-    if (applyError || applied !== 'merged') return await pending('merge_failed')
-    try {
-      await supabase.from('schools').update({ evidence }).eq('id', school.id).eq('merged_into', target.id)
-    } catch {
-      // best effort; the merge itself is done
+    if (applyError) return await pending('merge_failed')
+    if (applied === 'merged') {
+      await writeMergedEvidence(evidence, target.id)
+      return jsonResponse({ status: 'merged' })
     }
-    return jsonResponse({ status: 'merged' })
+    if (applied === 'approved') {
+      // The target vanished between the read and the RPC, so the row was approved under that
+      // name without a check. Put it back to pending (name, source) with a history entry.
+      console.error('verify-school: merge target changed, row was approved unchecked; reverting')
+      try {
+        const reverted = buildEvidence({
+          checkedAt: new Date().toISOString(),
+          outcome: 'pending',
+          reason: 'merge_target_changed',
+          attempts,
+          previous,
+          submittedName: school.name,
+        })
+        const { error } = await supabase
+          .from('schools')
+          .update({ name: school.name, status: 'pending', source: 'user_submitted', evidence: reverted })
+          .eq('id', school.id)
+          .eq('status', 'approved')
+          .eq('source', 'ai_verified')
+        if (error) console.error('verify-school: revert failed', error.code ?? '')
+      } catch {
+        console.error('verify-school: revert threw')
+      }
+      return jsonResponse({ status: 'pending' })
+    }
+    return await pending('merge_failed')
   }
 
   try {
@@ -220,6 +281,7 @@ Deno.serve(async (req) => {
     }
     attempts = checkAttempts(claim)
     previous = claim
+    claimed = true
 
     // One search.
     let results: SearchResult[] = []
@@ -310,7 +372,26 @@ Deno.serve(async (req) => {
       p_evidence: evidence,
     })
     if (applyError) return await pending('apply_failed')
-    if (applied === 'approved' || applied === 'merged') return jsonResponse({ status: applied })
+    if (applied === 'approved') return jsonResponse({ status: 'approved' })
+    if (applied === 'merged') {
+      // another school took this name between the read and the RPC: record the merge as well
+      try {
+        const { data: row } = await supabase.from('schools').select('merged_into').eq('id', school.id).maybeSingle()
+        if (row?.merged_into) {
+          await writeMergedEvidence(
+            mergedEvidence(row.merged_into, {
+              officialName: decision.officialName,
+              confidence: judgement.confidence,
+              evidenceUrls: decision.evidenceUrls,
+            }),
+            row.merged_into,
+          )
+        }
+      } catch {
+        console.error('verify-school: could not record the race merge')
+      }
+      return jsonResponse({ status: 'merged' })
+    }
     return await pending('apply_unchanged')
   } catch {
     return await pending('unexpected_error')

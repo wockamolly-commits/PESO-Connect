@@ -7,12 +7,13 @@ vi.mock('../../services/schoolService', () => ({
     adminAddSchool: vi.fn(),
     adminListUnlinkedSchoolNames: vi.fn(),
     adminLinkTypedSchool: vi.fn(),
+    getSchool: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import {
     adminListSchools, adminReviewSchool, adminAddSchool,
-    adminListUnlinkedSchoolNames, adminLinkTypedSchool,
+    adminListUnlinkedSchoolNames, adminLinkTypedSchool, getSchool,
 } from '../../services/schoolService'
 import { SchoolDirectorySection } from './SchoolDirectorySection'
 
@@ -507,5 +508,24 @@ describe('SchoolDirectorySection: checker evidence', () => {
         expect(screen.getByText(/2026-12-01/)).toBeInTheDocument()
         expect(screen.getByText(/Approved as Tañon College: Verified by the automatic check./)).toBeInTheDocument()
         expect(screen.getByText(/Sent to review: The checker was not confident enough/)).toBeInTheDocument()
+    })
+
+    it('names the school a merged history entry points to, and shows text confidence', async () => {
+        getSchool.mockResolvedValue({ id: 'm1', name: 'Julio Ledesma National High School' })
+        const school = {
+            ...pendingSchool,
+            name: 'Julio Ledesma NHS',
+            evidence: {
+                reason: 'duplicate_of_existing',
+                official_name: 'Julio Ledesma National High School',
+                confidence: 'high',
+                history: [{ at: '2026-12-02T01:00:00Z', outcome: 'merged', reason: 'duplicate_of_existing', matched_school_id: 'm1' }],
+            },
+        }
+        listByStatus({ pending: [school], approved: [], rejected: [] })
+        render(<SchoolDirectorySection />)
+        expect(await screen.findByText(/Merged into Julio Ledesma National High School: Merged into an approved school with the same or nearly the same name\./)).toBeInTheDocument()
+        expect(screen.getByText('(high confidence)')).toBeInTheDocument()
+        expect(getSchool).toHaveBeenCalledWith('m1')
     })
 })

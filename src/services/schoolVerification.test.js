@@ -9,6 +9,7 @@ import {
     MAX_HISTORY_ENTRIES,
     appendHistory,
     compareNames,
+    isOfficialHost,
     hasCampusSuffix,
     editDistance,
     expandTypedName,
@@ -634,7 +635,7 @@ describe('checker v2: sources, spelling, abbreviations', () => {
         expect(expandTypedName('Rizal ES')).toEqual(['rizal', 'elementary', 'school'])
         expect(expandTypedName('ES Rizal Academy')).toEqual(['es', 'rizal', 'academy'])
         expect(expandTypedName('Rizal Coll Inst Acad Tech Voc Mem Intl Sch')).toEqual(
-            ['rizal', 'college', 'institute', 'academy', 'technical', 'vocational', 'memorial', 'international', 'school'])
+            ['rizal', 'college', 'institute', 'academy', 'tech', 'vocational', 'memorial', 'international', 'school'])
         const rs = [page('https://www.deped.gov.ph/x', OFFICIAL)]
         expect(many(rs, { typed: 'Julio Ledesma NHS' }).action).toBe('approve')
         const rizal = 'Rizal Elementary School'
@@ -700,14 +701,33 @@ describe('duplicates', () => {
             globalThis.fetch = original
         }
     })
-    it('accepts a small spelling correction but not one that touches a place word', () => {
-        expect(findDuplicateOfTyped('Tanon Colege', [approved('a1', 'Tañon College')], sub).kind).toBe('one')
-        expect(findDuplicateOfTyped('San Carlo Polytechnic Academy', [approved('a1', 'San Carlos Polytechnic Academy')], sub).kind).toBe('none')
-        expect(findDuplicateOfTyped('Saint Mary Academy', [approved('a1', 'Saint Mark Academy')], sub).kind).toBe('none')
+    it('never merges before the paid check on a spelling difference, however small', () => {
+        for (const [typed, name] of [
+            ['Tanon Colege', 'Tañon College'],
+            ['San Carlo Polytechnic Academy', 'San Carlos Polytechnic Academy'],
+            ['Saint Mary Academy', 'Saint Mark Academy'],
+            ['Antonio Lopez Elementary School', 'Antonia Lopez Elementary School'],
+            ['Mariano Ramos ES', 'Marciano Ramos Elementary School'],
+            ['Florentino Galang ES', 'Florentina Galang Elementary School'],
+        ]) expect(findDuplicateOfTyped(typed, [approved('a1', name)], sub).kind, typed).toBe('none')
     })
-    it('reviews when two approved schools match', () => {
-        const rows = [approved('a1', 'Julio Ledesma National High School'), approved('a2', 'Julio Ledesma National High Schoool')]
+    it('reviews when two approved schools match exactly after expansion', () => {
+        const rows = [approved('a1', 'Julio Ledesma National High School'), approved('a2', 'Julio Ledesma NHS')]
         expect(findDuplicateOfTyped('Julio Ledesma NHS', rows, sub).kind).toBe('many')
+    })
+    it('expands abbreviations on the directory side too', () => {
+        expect(findDuplicateOfTyped('Sofronio Carmona Mem. National High School', [approved('a1', 'Sofronio Carmona Mem. National High School')], sub).kind).toBe('one')
+        expect(findDuplicateOfTyped('Sofronio Carmona Memorial NHS', [approved('a1', 'Sofronio Carmona Mem. National High School')], sub).kind).toBe('one')
+        expect(findExistingByOfficialName('Julio Ledesma National High School', [approved('a1', 'Julio Ledesma NHS')], sub).kind).toBe('one')
+    })
+    it('does not expand tech, so E-Tech names stay as typed', () => {
+        expect(expandTypedName('E-Tech Global Training Academy Inc.')).toContain('tech')
+        expect(findDuplicateOfTyped('E-Tech Global Training Academy', [approved('a1', 'E-Technical Global Training Academy')], sub).kind).toBe('none')
+    })
+    it('never merges a generic typed name into an approved generic one', () => {
+        expect(findDuplicateOfTyped('High School', [approved('a1', 'High School')], sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('NHS', [approved('a1', 'National High School')], sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('San Carlos City High School', [approved('a1', 'San Carlos City High School')], sub).kind).toBe('none')
     })
     it('ignores pending and rejected schools when matching the typed name', () => {
         const rows = [{ id: 'p1', name: 'Julio Ledesma National High School', status: 'pending' }, { id: 'r1', name: 'Julio Ledesma National High School', status: 'rejected', merged_into: 'a9' }]
@@ -734,15 +754,15 @@ describe('campus and location words never get corrected', () => {
         expect(hasCampusSuffix('Tañon College')).toBe(false)
     })
     it('never corrects a spelling inside a suffix', () => {
-        expect(findDuplicateOfTyped('CPSU - Victorias Campus', [approved('a1', 'CPSU - Victoria Campus')], sub).kind).toBe('none')
-        expect(findDuplicateOfTyped('CPSU - Victoria Campus', [approved('a1', 'CPSU - Victoria Campus')], sub).kind).toBe('one')
+        expect(findDuplicateOfTyped('CPSU University - Victorias Campus', [approved('a1', 'CPSU University - Victoria Campus')], sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('CPSU University - Victoria Campus', [approved('a1', 'CPSU University - Victoria Campus')], sub).kind).toBe('one')
         expect(compareNames(['college'], ['colege'], new Set(), false).kind).toBe('none')
     })
     it('keeps different campuses apart', () => {
-        const rows = [approved('a1', 'CPSU - Victorias City Campus'), approved('a2', 'CPSU - San Carlos Campus')]
-        expect(findDuplicateOfTyped('CPSU - San Carlos Campus', rows, sub)).toEqual({ kind: 'one', id: 'a2', name: 'CPSU - San Carlos Campus' })
-        expect(findDuplicateOfTyped('CPSU - DJVV', rows, sub).kind).toBe('none')
-        expect(findDuplicateOfTyped('CPSU - San Carlos Campus', [approved('a1', 'CPSU - Victorias City Campus')], sub).kind).toBe('none')
+        const rows = [approved('a1', 'CPSU University - Victorias City Campus'), approved('a2', 'CPSU University - San Carlos Campus')]
+        expect(findDuplicateOfTyped('CPSU University - San Carlos Campus', rows, sub)).toEqual({ kind: 'one', id: 'a2', name: 'CPSU University - San Carlos Campus' })
+        expect(findDuplicateOfTyped('CPSU University - DJVV', rows, sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('CPSU University - San Carlos Campus', [approved('a1', 'CPSU University - Victorias City Campus')], sub).kind).toBe('none')
     })
     it('a name with a suffix never matches one without', () => {
         expect(findDuplicateOfTyped('Tañon College', [approved('a1', 'Tañon College - Annex')], sub).kind).toBe('none')
@@ -762,10 +782,9 @@ describe('campus and location words never get corrected', () => {
         expect(findExistingByOfficialName('Tañon College', [other], sub).kind).toBe('none')
         expect(findDuplicateOfTyped('Tañon College', [approved('a3', 'Tañon College', { province: PROV, city: CITY })], sub).kind).toBe('one')
     })
-    it('is ambiguous when two approved schools of the city are within reach, even if one is exact', () => {
+    it('an exact match is not made ambiguous by a merely similar school', () => {
         const rows = [approved('a1', 'Tañon College'), approved('a2', 'Tañon Colleje')]
-        expect(findDuplicateOfTyped('Tanon College', rows, sub).kind).toBe('many')
-        expect(findDuplicateOfTyped('Tanon Colege', [approved('a1', 'Tañon College'), approved('a2', 'Tañon Colegge')], sub).kind).toBe('many')
+        expect(findDuplicateOfTyped('Tanon College', rows, sub)).toEqual({ kind: 'one', id: 'a1', name: 'Tañon College' })
     })
 })
 
@@ -808,5 +827,45 @@ describe('original name and history', () => {
         expect(claim.submitted_name).toBe('Orig')
         expect(claim.history).toEqual(prior.history)
         expect(claimEvidence(null, 'now', 'Typed').submitted_name).toBe('Typed')
+    })
+})
+
+
+describe('sources: extended blocklist', () => {
+    const page = (url, name) => ({ url, title: name, content: `${name} is located in ${CITY}, ${PROV}.` })
+    const many = (rs) => decideVerification(j({ official_name: OFFICIAL, evidence_urls: rs.map((r) => r.url) }), rs, { name: OFFICIAL, province: PROV, city: CITY })
+    const blocked = [
+        'https://tanon.wixsite.com/x', 'https://tanon.weebly.com/', 'https://web.archive.org/web/2020/https://www.facebook.com/tanon',
+        'https://brainly.ph/question/1', 'https://www-facebook-com.translate.goog/tanon', 'https://webcache.googleusercontent.com/search?q=x',
+        'https://www.scribd.com/doc/1', 'https://www.studocu.com/ph/x', 'https://wikimapia.org/1', 'https://www.openstreetmap.org/node/1',
+        'https://maps.app.goo.gl/abc', 'https://goo.gl/maps/abc', 'https://instagr.am/p/1', 'https://www.threads.net/@x', 'https://t.co/abc',
+        'https://tanon.github.io/', 'https://tanon.netlify.app/', 'https://tanon.vercel.app/', 'https://www.mynimo.com/job/1',
+        'https://philjobnet.gov.ph/jobs/1', 'https://archive.org/details/x', 'https://forum.example.com/schools/1',
+    ]
+    it.each(blocked)('blocks %s', (url) => {
+        expect(isBlockedSource(url)).toBe(true)
+    })
+    it('does not let a government job board satisfy the official path', () => {
+        expect(isOfficialHost('https://philjobnet.gov.ph/jobs/1')).toBe(false)
+        expect(isOfficialHost('https://www.deped.gov.ph/x')).toBe(true)
+    })
+    it('treats wikipedia, its language editions and wikiwand as one domain', () => {
+        expect(registrableDomain('https://en.wikipedia.org/wiki/X')).toBe('wikipedia.org')
+        expect(registrableDomain('https://tl.wikipedia.org/wiki/X')).toBe('wikipedia.org')
+        expect(registrableDomain('https://www.wikiwand.com/en/X')).toBe('wikipedia.org')
+        expect(isBlockedSource('https://en.wikipedia.org/wiki/X')).toBe(false)
+    })
+    it('does not approve on the reviewer pairs of blocked or duplicate sources', () => {
+        const pairs = [
+            ['https://tanon.wixsite.com/x', 'https://tanon.weebly.com/'],
+            ['https://web.archive.org/web/2020/https://www.facebook.com/tanon', 'https://brainly.ph/question/1'],
+            ['https://www-facebook-com.translate.goog/tanon', 'https://webcache.googleusercontent.com/search?q=x'],
+            ['https://en.wikipedia.org/wiki/Tanon', 'https://www.wikiwand.com/en/Tanon'],
+            ['https://philjobnet.gov.ph/jobs/1', 'https://philjobnet.gov.ph/jobs/2'],
+        ]
+        for (const [u1, u2] of pairs) {
+            const rs = [page(u1, OFFICIAL), page(u2, OFFICIAL)]
+            expect(many(rs).action, u1).toBe('review')
+        }
     })
 })

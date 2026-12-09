@@ -19,6 +19,7 @@ INSERT INTO public.schools (id, name, province, city, level, status, source, sub
   (pg_temp.u(10), 'ZZ-T10 Julio Ledesma National High School', 'ZZ-T10 Province', 'ZZ-T10 City', 'tertiary', 'approved', 'seed', NULL, NULL),
   (pg_temp.u(11), 'ZZ-T10 Julio Ledesma NHS', 'ZZ-T10 Province', 'ZZ-T10 City', 'tertiary', 'pending', 'user_submitted', pg_temp.u(1),
    '{"submitted_name":"ZZ-T10 Julio Ledesma NHS","attempts":1,"history":[{"at":"2026-12-09T00:00:00Z","outcome":"pending","reason":"low_confidence","attempt":1}]}'::jsonb),
+  (pg_temp.u(13), 'ZZ-T10 Lonely Typed School', 'ZZ-T10 Province', 'ZZ-T10 City', 'tertiary', 'pending', 'user_submitted', pg_temp.u(1), '{"submitted_name":"ZZ-T10 Lonely Typed School"}'::jsonb),
   (pg_temp.u(12), 'ZZ-T10 Julio Ledesma National High School', 'ZZ-T10 Other Province', 'ZZ-T10 Other City', 'tertiary', 'approved', 'seed', NULL, NULL);
 
 INSERT INTO public.jobseeker_profiles
@@ -77,6 +78,26 @@ BEGIN
   -- a second call changes nothing
   r := public.school_apply_verification(pg_temp.u(11), 'ZZ-T10 Julio Ledesma National High School', '{}'::jsonb);
   IF r <> 'unchanged' THEN RAISE EXCEPTION 'merged row must report unchanged, got %', r; END IF;
+END $$;
+RESET ROLE;
+
+-- Merge target vanished: the RPC approves the row unchecked; the function reverts it.
+SET LOCAL ROLE service_role;
+DO $$
+DECLARE r text; s public.schools%ROWTYPE;
+BEGIN
+  r := public.school_apply_verification(pg_temp.u(13), 'ZZ-T10 Vanished Target School', '{}'::jsonb);
+  IF r <> 'approved' THEN RAISE EXCEPTION 'setup: expected approved, got %', r; END IF;
+  UPDATE public.schools
+     SET name = 'ZZ-T10 Lonely Typed School', status = 'pending', source = 'user_submitted',
+         evidence = '{"submitted_name":"ZZ-T10 Lonely Typed School","history":[{"reason":"merge_target_changed"}]}'::jsonb
+   WHERE id = pg_temp.u(13) AND status = 'approved' AND source = 'ai_verified';
+  IF NOT FOUND THEN RAISE EXCEPTION 'revert update must match the approved row'; END IF;
+  SELECT * INTO s FROM public.schools WHERE id = pg_temp.u(13);
+  IF s.status <> 'pending' OR s.name <> 'ZZ-T10 Lonely Typed School' OR s.source <> 'user_submitted'
+     OR s.name_norm <> public.school_name_norm('ZZ-T10 Lonely Typed School') THEN
+    RAISE EXCEPTION 'revert must restore name, status and source, got %', s;
+  END IF;
 END $$;
 RESET ROLE;
 

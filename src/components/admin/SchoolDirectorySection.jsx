@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { Loader2, Plus, Search } from 'lucide-react'
 import psgcData from '../../data/psgc.json'
 import {
-    adminAddSchool, adminLinkTypedSchool, adminListSchools, adminListUnlinkedSchoolNames, adminReviewSchool,
+    adminAddSchool, adminLinkTypedSchool, adminListSchools, adminListUnlinkedSchoolNames, adminReviewSchool, getSchool,
 } from '../../services/schoolService'
 
 const PAGE_SIZE = 20
@@ -91,7 +91,7 @@ const REASON_TEXT = {
     apply_unchanged: 'The check passed but the school had already been handled.',
     merge_failed: 'A matching school was found but the merge could not be saved.',
     max_attempts: 'The automatic check has already run the maximum number of times.',
-    duplicate_of_existing: 'Merged into an approved school with the same name in this city.',
+    duplicate_of_existing: 'Merged into an approved school with the same or nearly the same name.',
     ambiguous_duplicate: 'More than one approved school in this city has a similar name, so it needs a person to choose.',
     unexpected_error: 'The automatic check hit an unexpected error.',
 }
@@ -125,9 +125,11 @@ function readEvidence(evidence) {
                 outcome: text(h.outcome),
                 reason: text(h.reason),
                 officialName: text(h.official_name),
+                matchedId: text(h.matched_school_id),
             }))
             : [],
         confidence: typeof e.confidence === 'number' ? e.confidence : null,
+        confidenceText: ['high', 'medium', 'low'].includes(e.confidence) ? e.confidence : null,
     }
 }
 
@@ -323,6 +325,20 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
     const evidence = useMemo(() => readEvidence(school.evidence), [school.evidence])
     const [draft, setDraft] = useState(null)
     const [merging, setMerging] = useState(false)
+    const [matchedNames, setMatchedNames] = useState({})
+    const matchedKey = [...new Set(evidence.history.map((h) => h.matchedId).filter(Boolean))].slice(0, 3).join(',')
+    useEffect(() => {
+        let cancelled = false
+        matchedKey.split(',').filter(Boolean).forEach(async (id) => {
+            try {
+                const found = await getSchool(id)
+                if (!cancelled && found?.name) setMatchedNames((m) => ({ ...m, [id]: found.name }))
+            } catch {
+                // the history still reads fine without the name
+            }
+        })
+        return () => { cancelled = true }
+    }, [matchedKey])
     const editable = tab !== 'rejected'
     const locationIncomplete = Boolean(draft) && (!draft.province || !draft.city)
     const levelLabel = LEVELS.find((l) => l.value === school.level)?.label
@@ -364,6 +380,9 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
                     {evidence.officialName && (
                         <p>
                             <span className="text-slate-500">Checker suggests: </span>{evidence.officialName}
+                            {evidence.confidenceText && (
+                                <span className="text-slate-500"> ({evidence.confidenceText} confidence)</span>
+                            )}
                             {evidence.confidence !== null && (
                                 <span className="text-slate-500"> ({Math.round(evidence.confidence * 100)}% confidence)</span>
                             )}
@@ -398,7 +417,9 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
                                     <li key={`${i}-${h.at}`}>
                                         <span className="text-slate-500">{h.at ? h.at.slice(0, 10) : 'Unknown date'}</span>
                                         {' - '}{OUTCOME_LABELS[h.outcome] || h.outcome || 'Checked'}
-                                        {h.officialName ? ` as ${h.officialName}` : ''}
+                                        {h.outcome === 'merged' && matchedNames[h.matchedId]
+                                            ? ` into ${matchedNames[h.matchedId]}`
+                                            : h.officialName ? ` as ${h.officialName}` : ''}
                                         {h.reason ? `: ${reasonSentence(h.reason) || h.reason}` : ''}
                                     </li>
                                 ))}

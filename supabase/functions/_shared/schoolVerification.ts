@@ -187,6 +187,7 @@ export function isOfficialHost(url: string): boolean {
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return false
     if (u.username || u.password) return false
     const host = u.hostname.toLowerCase().replace(/\.$/, '')
+    if (host.includes('philjobnet')) return false // a government job board is not a school source
     return ['gov.ph', 'edu.ph'].some((d) => host === d || host.endsWith(`.${d}`))
   } catch {
     return false
@@ -268,7 +269,7 @@ function scanCity(
 const ABBREVIATIONS: Record<string, string[]> = {
   nhs: ['national', 'high', 'school'], natl: ['national'], elem: ['elementary'], sch: ['school'],
   univ: ['university'], coll: ['college'], inst: ['institute'], acad: ['academy'],
-  tech: ['technical'], voc: ['vocational'], mem: ['memorial'], intl: ['international'],
+  voc: ['vocational'], mem: ['memorial'], intl: ['international'],
 }
 /** Only expanded as the last word of the typed name. */
 const FINAL_ABBREVIATIONS: Record<string, string[]> = { es: ['elementary', 'school'], hs: ['high', 'school'] }
@@ -346,8 +347,13 @@ const BLOCKED_NAMES = new Set([
   'facebook', 'fb', 'instagram', 'tiktok', 'youtube', 'twitter', 'linkedin', 'reddit', 'quora',
   'pinterest', 'medium', 'blogspot', 'jobstreet', 'indeed', 'kalibrr', 'glassdoor', 'bebee',
   'onlinejobs', 'foursquare', 'yelp', 'tripadvisor', 'waze', 'google',
+  'scribd', 'studocu', 'wikimapia', 'openstreetmap', 'instagr', 'threads', 'mynimo', 'brainly', 'philjobnet',
 ])
-const BLOCKED_DOMAINS = new Set(['x.com', 'wordpress.com', 'youtu.be'])
+const BLOCKED_DOMAINS = new Set([
+  'x.com', 'wordpress.com', 'youtu.be', 't.co', 'goo.gl', 'github.io', 'netlify.app', 'vercel.app',
+])
+/** Mirrors, caches, translators and free site builders: never independent evidence. */
+const BLOCKED_HOST_PARTS = ['forum', 'archive', 'translate.goog', 'googleusercontent', 'wixsite', 'weebly']
 
 const hostOf = (url: string): string | null => {
   try {
@@ -365,8 +371,10 @@ export function registrableDomain(url: string): string | null {
   const host = hostOf(url)
   if (!host) return null
   const labels = host.split('.')
-  if (labels.length < 3) return host
   const last2 = labels.slice(-2).join('.')
+  // Wikipedia and its mirror Wikiwand are one source, in any language
+  if (last2 === 'wikipedia.org' || last2 === 'wikiwand.com') return 'wikipedia.org'
+  if (labels.length < 3) return host
   return SECOND_LEVEL_SUFFIXES.has(last2) ? labels.slice(-3).join('.') : last2
 }
 
@@ -375,7 +383,7 @@ export function isBlockedSource(url: string): boolean {
   const host = hostOf(url)
   const dom = registrableDomain(url)
   if (!host || !dom) return true
-  if (host.includes('forum')) return true
+  if (BLOCKED_HOST_PARTS.some((part) => host.includes(part))) return true
   return BLOCKED_DOMAINS.has(dom) || BLOCKED_NAMES.has(dom.split('.')[0])
 }
 
@@ -726,21 +734,24 @@ const toMatch = (hits: Array<{ id: string; name: string }>): DuplicateMatch => {
   return unique.length === 1 ? { kind: 'one', id: unique[0].id, name: unique[0].name } : { kind: 'many' }
 }
 
+/** Typed or directory name specific enough to identify one school (not just "High School"). */
+function isSpecificSchoolName(seq: string[], place: Set<string>): boolean {
+  return seq.length >= 2 && seq.some((t) => !LEVEL_WORDS.has(t) && !place.has(t)) && seq.some((t) => SCHOOL_SHAPE.has(t))
+}
+
 /**
- * Before any paid call: the typed name (abbreviations expanded, small spelling corrections
- * allowed, none touching the city or province) against the APPROVED schools of the same
- * province and city (rows must already be restricted to that pair).
+ * Before any paid call: the typed name against the APPROVED schools of the same province and
+ * city (rows must already be restricted to that pair). Only exact equality after the fixed
+ * abbreviations are expanded on BOTH sides: never a spelling correction, because a page has
+ * not confirmed the name yet. Two or more equal schools are ambiguous.
  */
 export function findDuplicateOfTyped(typed: string, rows: SchoolRow[], submitted: SubmittedSchool): DuplicateMatch {
   const typedSeq = expandTypedName(typed)
-  const place = placeTokens(submitted)
-  // every approved school of the city within reach of the typed name counts: one near
-  // school merges, two or more are ambiguous (an exact match does not outrank a near one)
+  if (!isSpecificSchoolName(typedSeq, placeTokens(submitted))) return { kind: 'none' }
   return toMatch(
     rows
       .filter((r) => r.status === 'approved' && samePlace(r, submitted))
-      .filter((r) =>
-        compareNames(typedSeq, comparableSeq(r.name), place, !hasCampusSuffix(typed) && !hasCampusSuffix(r.name)).kind !== 'none'),
+      .filter((r) => sameSeq(typedSeq, expandTypedName(r.name))),
   )
 }
 
@@ -749,12 +760,12 @@ export function findDuplicateOfTyped(typed: string, rows: SchoolRow[], submitted
  * school merged away under that name (follows merged_into to an approved school).
  */
 export function findExistingByOfficialName(official: string, rows: SchoolRow[], submitted: SubmittedSchool): DuplicateMatch {
-  const seq = comparableSeq(official)
+  const seq = expandTypedName(official)
   const here = rows.filter((r) => samePlace(r, submitted))
   const approved = new Map(here.filter((r) => r.status === 'approved').map((r) => [r.id, r]))
   const hits: Array<{ id: string; name: string }> = []
   for (const r of here) {
-    if (!sameSeq(comparableSeq(r.name), seq)) continue
+    if (!sameSeq(expandTypedName(r.name), seq)) continue
     if (r.status === 'approved') hits.push({ id: r.id, name: r.name })
     else if (r.status === 'rejected' && r.merged_into && approved.has(r.merged_into)) {
       const t = approved.get(r.merged_into)!
