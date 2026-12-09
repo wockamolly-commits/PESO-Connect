@@ -385,11 +385,24 @@ export const AuthProvider = ({ children }) => {
     }
 
     const upsertProfileWithCompatibility = async (profileTable, profileData) => {
+        // Update the existing row first and insert only when there is none.
+        // A plain upsert (INSERT ... ON CONFLICT) makes Postgres check CHECK
+        // constraints against the proposed INSERT row, so a partial payload
+        // (e.g. the final consent step, which carries no name) fails
+        // jobseeker_profiles_completed_name_present even though the stored row
+        // already has the name.
         const attemptUpsert = async (payload) => {
-            const { error } = await supabase
+            const { data, error: updateError } = await supabase
                 .from(profileTable)
-                .upsert(payload, { onConflict: 'id' })
-            return error
+                .update(payload)
+                .eq('id', payload.id)
+                .select('id')
+            if (updateError) return updateError
+            if (Array.isArray(data) && data.length > 0) return null
+            const { error: insertError } = await supabase
+                .from(profileTable)
+                .insert(payload)
+            return insertError
         }
 
         // Pre-convert known array fields so the first attempt succeeds

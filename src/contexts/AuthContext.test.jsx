@@ -16,12 +16,20 @@ const mockSelect = vi.fn()
 const mockInsert = vi.fn()
 const mockUpdateEq = vi.fn()
 const mockUpdate = vi.fn()
+// update().eq() is awaited directly (users) or followed by .select('id')
+// (profile rows: update first, insert only when no row was updated).
+const mockUpdateSelect = vi.fn()
+const updateEqResult = () => {
+    const p = Promise.resolve({ error: null })
+    p.select = mockUpdateSelect
+    return p
+}
 const mockFrom = vi.fn()
 
 mockSelect.mockReturnValue({ eq: mockEq })
 mockEq.mockReturnValue({ single: mockSingle, maybeSingle: mockSingle, eq: mockEq })
 mockInsert.mockResolvedValue({ error: null })
-mockUpdateEq.mockResolvedValue({ error: null })
+mockUpdateEq.mockImplementation(updateEqResult)
 mockUpdate.mockReturnValue({ eq: mockUpdateEq })
 mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate })
 
@@ -61,8 +69,9 @@ describe('AuthContext', () => {
     mockSelect.mockReturnValue({ eq: mockEq })
     mockEq.mockReturnValue({ single: mockSingle, maybeSingle: mockSingle, eq: mockEq })
     mockInsert.mockResolvedValue({ error: null })
-    mockUpdateEq.mockResolvedValue({ error: null })
+    mockUpdateEq.mockImplementation(updateEqResult)
     mockUpdate.mockReturnValue({ eq: mockUpdateEq })
+    mockUpdateSelect.mockResolvedValue({ data: [{ id: 'row' }], error: null })
     mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate })
 
     // Default: no user signed in
@@ -329,6 +338,45 @@ describe('AuthContext', () => {
 
       expect(mockUpdate).not.toHaveBeenCalled()
       expect(mockUpsert).not.toHaveBeenCalled()
+    })
+
+    it('completes a jobseeker by updating the existing profile row, never upserting', async () => {
+      const mockUser = { id: 'js1', email: 'js@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'js1', role: 'user', subtype: 'jobseeker' }, error: null })
+      const mockUpsert = vi.fn().mockResolvedValue({ error: null })
+      mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate, upsert: mockUpsert })
+
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.userData?.subtype).toBe('jobseeker'))
+
+      await act(async () => { await result.current.completeRegistration({ terms_accepted: true }) })
+
+      expect(mockUpsert).not.toHaveBeenCalled()
+      expect(mockUpdateSelect).toHaveBeenCalledWith('id')
+      const profileWrite = mockUpdate.mock.calls.map(c => c[0]).find(p => 'terms_accepted' in p)
+      expect(profileWrite).toMatchObject({ id: 'js1', terms_accepted: true, registration_complete: true })
+      expect(mockInsert).not.toHaveBeenCalledWith(expect.objectContaining({ terms_accepted: true }))
+    })
+
+    it('inserts the profile row when the update matched no row', async () => {
+      const mockUser = { id: 'js2', email: 'js2@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'js2', role: 'user', subtype: 'jobseeker' }, error: null })
+      mockUpdateSelect.mockResolvedValue({ data: [], error: null })
+
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.userData?.subtype).toBe('jobseeker'))
+
+      await act(async () => { await result.current.completeRegistration({ terms_accepted: true }) })
+
+      expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({ id: 'js2', terms_accepted: true, registration_complete: true }))
     })
 
     it('exposes getKycStatus from userData', async () => {
