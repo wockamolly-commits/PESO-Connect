@@ -47,3 +47,32 @@ After the SQL:
 - Smoke-check: pick a school in jobseeker registration and profile edit, add a
   school that is not listed, review it under Admin → Schools, link a typed name
   under Schools → Unlinked names, open Admin → School Hiring.
+
+## KYC identity verification (202612100001 → 0003)
+
+Same rules as the school migrations: **do NOT use `supabase db push`**; apply
+one file at a time, in this order, with `psql -v ON_ERROR_STOP=1 -f <file>` or
+the SQL editor. Every file is idempotent.
+
+1. `202612100001_kyc_schema.sql` adds `users.kyc_*`, `jobseeker_profiles.credentials_*`,
+   the `kyc_submissions` table (RLS on, no policies), the private `kyc-documents`
+   bucket with its single upload policy, the `kyc_review_pending` admin notification
+   type, and the verification guard trigger on `users`, `jobseeker_profiles` and
+   `employer_profiles`.
+2. `202612100002_kyc_rpcs.sql` adds the KYC RPCs: `kyc_start_submission`, `kyc_my_latest`,
+   `kyc_claim_submission` / `kyc_apply_decision` (service role only), `admin_kyc_queue` /
+   `admin_kyc_decide` (`review_kyc`), `verify_homeowner_self`, `switch_subtype` and
+   `admin_review_credentials`.
+3. `202612100003` (enforcement, name-change, renewal, revoke, legacy marking) - added by a
+   later change; apply it after 0002.
+
+**Warning - the guard changes who may write verification columns.** From 0001 on,
+`is_verified`, `kyc_*`, `verified_for_year`, `verification_expires_at`,
+`verification_expired_at`, `jobseeker_status` / `employer_status` and the
+`credentials_*` columns can only be changed by the service role, by a direct
+`postgres` session (SQL editor, cron), or by a SECURITY DEFINER function that wraps its
+own UPDATE in `kyc_system_begin()` / `kyc_system_end()`. A SECURITY DEFINER function
+called through the API is NOT exempt just because `postgres` owns it. Until the client
+and admin changes of this branch are deployed, the old admin approve/reject buttons and
+the `revoke` action of `admin_process_reverification` fail with
+`verification fields are system-managed`, so deploy 0001/0002 together with them.
