@@ -165,7 +165,7 @@ Do these in order; items 1, 2 and 6 are the ones that cause incidents if skipped
      confidential, or personal information to the Unpaid Services".
    - **Before real users: a paid Gemini key (at least $5 prepaid) in its own billing-enabled
      project, or keep `KYC_IDENTITY_PROVIDER=manual`.**
-   - A free-tier 429 (rate or quota limit) is not retried: the user's first attempt ends in
+   - A Google 500/503 (overloaded) is retried once after 2 s. A free-tier 429 (rate or quota limit) is not retried: the user's first attempt ends in
      an error, and their next attempt goes to admin review. An invalid or blocked key is
      treated as not configured and goes straight to admin review.
    - Employers are never auto-approved until an official registry check exists (records that

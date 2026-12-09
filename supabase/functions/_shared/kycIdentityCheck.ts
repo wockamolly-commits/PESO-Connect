@@ -3,6 +3,10 @@
 // fetch and the env getter are injected, so Vitest can drive it without network
 // or Deno. Logged: only the HTTP status and the classification, never the request,
 // the response body or the extracted fields.
+//
+// One retry, after a short wait, when Google answers 500/503 (overloaded) or the
+// network fails without a timeout. Never on 429, other 4xx, any 200, or a timeout,
+// and not once more than RETRY_BUDGET_MS have passed since the first attempt began.
 
 import type { KycExtraction, ProviderOutcome } from './kycDecision.ts'
 import { buildGeminiRequest, buildKycPrompt, parseKycResponse } from './kycGemini.ts'
@@ -12,6 +16,9 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'
 export const GEMINI_TIMEOUT_MS = 45_000
 /** Google's JSON error bodies are small; anything bigger is not read. */
 const MAX_ERROR_BODY_CHARS = 16 * 1024
+export const RETRY_DELAY_MS = 2_000
+/** No retry is started once this much time has passed since the first attempt began. */
+export const RETRY_BUDGET_MS = 50_000
 
 export interface IdentityCheckDeps {
     env: (k: string) => string | undefined
@@ -19,6 +26,10 @@ export interface IdentityCheckDeps {
     log?: (...args: unknown[]) => void
     logError?: (...args: unknown[]) => void
     timeoutMs?: number
+    /** Wait between the attempts; defaults to setTimeout. */
+    sleep?: (ms: number) => Promise<void>
+    /** Clock in ms for the retry budget; defaults to Date.now. */
+    now?: () => number
 }
 
 export interface IdentityCheckRequest {
@@ -78,38 +89,58 @@ export async function runIdentityCheck(
         pose: req.pose,
     })
 
+    const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+    const now = deps.now ?? (() => Date.now())
+    const startedAt = now()
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+    const requestBody = JSON.stringify(buildGeminiRequest(prompt, req.images()))
+
     let status = 0
     let body: unknown = null
     let extraction: KycExtraction | null = null
-    const controller = new AbortController()
-    // one timer covers the request and reading the body
-    const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? GEMINI_TIMEOUT_MS)
-    try {
-        const res = await deps.fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-            {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        status = 0
+        body = null
+        extraction = null
+        let timedOut = false
+        const controller = new AbortController()
+        // one timer per attempt covers the request and reading the body
+        const timer = setTimeout(() => {
+            timedOut = true
+            controller.abort()
+        }, deps.timeoutMs ?? GEMINI_TIMEOUT_MS)
+        try {
+            const res = await deps.fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-                body: JSON.stringify(buildGeminiRequest(prompt, req.images())),
+                body: requestBody,
                 signal: controller.signal,
-            },
-        )
-        if (res.status === 200) {
-            const parsed = await res.json()
-            status = 200
-            // an unparseable 200 stays 'ok' with a null extraction (decideKyc's error rule)
-            extraction = parseKycResponse(parsed)
-            if (!extraction) logError('kyc-verify: gemini response unparseable')
-        } else {
-            status = res.status
-            body = await readErrorBody(res)
+            })
+            if (res.status === 200) {
+                const parsed = await res.json()
+                status = 200
+                // an unparseable 200 stays 'ok' with a null extraction (decideKyc's error rule)
+                extraction = parseKycResponse(parsed)
+                if (!extraction) logError('kyc-verify: gemini response unparseable')
+            } else {
+                status = res.status
+                body = await readErrorBody(res)
+            }
+        } catch (e) {
+            status = 0
+            extraction = null
+            logError('kyc-verify: gemini request failed', e instanceof Error ? e.name : 'unknown')
+        } finally {
+            clearTimeout(timer)
         }
-    } catch (e) {
-        status = 0
-        extraction = null
-        logError('kyc-verify: gemini request failed', e instanceof Error ? e.name : 'unknown')
-    } finally {
-        clearTimeout(timer)
+
+        const retryable = status === 500 || status === 503 || (status === 0 && !timedOut)
+        if (attempt === 1 && retryable && now() - startedAt <= RETRY_BUDGET_MS) {
+            log('kyc-verify: gemini attempt', attempt, 'status', status, 'retrying once')
+            await sleep(RETRY_DELAY_MS)
+            continue
+        }
+        break
     }
 
     const providerOutcome = classifyGeminiResponse(status, body)

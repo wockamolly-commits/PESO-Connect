@@ -106,6 +106,7 @@ describe('runIdentityCheck wiring', () => {
 
     it('network throw -> transient', async () => {
         const d = deps(GEMINI, async () => { throw new TypeError('network down') })
+        d.sleep = async () => {}
         const r = await runIdentityCheck(request(), d)
         expect(r).toMatchObject({ providerOutcome: 'transient', extraction: null, httpStatus: 0 })
     })
@@ -118,5 +119,114 @@ describe('runIdentityCheck wiring', () => {
         const r = await runIdentityCheck(request(), d)
         expect(r).toMatchObject({ providerOutcome: 'transient', extraction: null, httpStatus: 0 })
         expect(d.logError).toHaveBeenCalledWith('kyc-verify: gemini request failed', expect.any(String))
+    })
+})
+
+describe('runIdentityCheck single retry on 500/503', () => {
+    const retryDeps = (fetchImpl, over = {}) => {
+        const d = deps(GEMINI, fetchImpl)
+        d.sleep = vi.fn(async () => {})
+        d.now = vi.fn(() => 0)
+        return Object.assign(d, over)
+    }
+    const seq = (...responses) => {
+        let i = 0
+        return async () => {
+            const r = responses[Math.min(i, responses.length - 1)]
+            i += 1
+            if (r instanceof Error) throw r
+            return r()
+        }
+    }
+    const res = (status, body) => () => jsonResponse(status, body)
+
+    it('503 then 200 -> ok with the extraction, fetch twice, one 2000 ms sleep', async () => {
+        const d = retryDeps(seq(res(503, googleError(503, 'UNAVAILABLE')), res(200, geminiBody(fixture))))
+        const r = await runIdentityCheck(request(), d)
+        expect(r).toMatchObject({ providerOutcome: 'ok', httpStatus: 200 })
+        expect(r.extraction).toMatchObject({ full_name: 'Juan Dela Cruz' })
+        expect(d.fetch).toHaveBeenCalledTimes(2)
+        expect(d.sleep).toHaveBeenCalledTimes(1)
+        expect(d.sleep).toHaveBeenCalledWith(2000)
+    })
+
+    it('503 twice -> transient, fetch twice only', async () => {
+        const d = retryDeps(seq(res(503, googleError(503, 'UNAVAILABLE'))))
+        const r = await runIdentityCheck(request(), d)
+        expect(r).toMatchObject({ providerOutcome: 'transient', extraction: null, httpStatus: 503 })
+        expect(d.fetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('500 then 200 -> ok', async () => {
+        const d = retryDeps(seq(res(500, googleError(500, 'INTERNAL')), res(200, geminiBody(fixture))))
+        const r = await runIdentityCheck(request(), d)
+        expect(r.providerOutcome).toBe('ok')
+        expect(d.fetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('network error then 200 -> ok (one retry)', async () => {
+        const d = retryDeps(seq(new TypeError('network down'), res(200, geminiBody(fixture))))
+        const r = await runIdentityCheck(request(), d)
+        expect(r.providerOutcome).toBe('ok')
+        expect(d.fetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('429 -> no retry', async () => {
+        const d = retryDeps(seq(res(429, googleError(429, 'RESOURCE_EXHAUSTED'))))
+        const r = await runIdentityCheck(request(), d)
+        expect(r.providerOutcome).toBe('transient')
+        expect(d.fetch).toHaveBeenCalledTimes(1)
+        expect(d.sleep).not.toHaveBeenCalled()
+    })
+
+    it('400 API_KEY_INVALID -> no retry, not_configured', async () => {
+        const d = retryDeps(seq(res(400, googleError(400, 'INVALID_ARGUMENT', 'API_KEY_INVALID'))))
+        const r = await runIdentityCheck(request(), d)
+        expect(r.providerOutcome).toBe('not_configured')
+        expect(d.fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('unparseable 200 -> no retry', async () => {
+        const d = retryDeps(seq(res(200, geminiBody('not the schema'))))
+        const r = await runIdentityCheck(request(), d)
+        expect(r).toMatchObject({ providerOutcome: 'ok', extraction: null })
+        expect(d.fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('timeout/abort -> no retry', async () => {
+        const d = retryDeps((_url, init) => new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        }))
+        d.timeoutMs = 10
+        const r = await runIdentityCheck(request(), d)
+        expect(r).toMatchObject({ providerOutcome: 'transient', httpStatus: 0 })
+        expect(d.fetch).toHaveBeenCalledTimes(1)
+        expect(d.sleep).not.toHaveBeenCalled()
+    })
+
+    it('budget exceeded (more than 50 s since the first attempt) -> no retry', async () => {
+        let t = 0
+        const d = retryDeps(seq(res(503, googleError(503, 'UNAVAILABLE')), res(200, geminiBody(fixture))), {
+            now: vi.fn(() => { const v = t; t += 51_000; return v }),
+        })
+        const r = await runIdentityCheck(request(), d)
+        expect(r).toMatchObject({ providerOutcome: 'transient', httpStatus: 503 })
+        expect(d.fetch).toHaveBeenCalledTimes(1)
+        expect(d.sleep).not.toHaveBeenCalled()
+    })
+
+    it('logs only status, attempt and classification, never a body', async () => {
+        const d = retryDeps(seq(res(503, googleError(503, 'UNAVAILABLE')), res(503, googleError(503, 'UNAVAILABLE'))))
+        await runIdentityCheck(request(), d)
+        const logged = JSON.stringify([...d.log.mock.calls, ...d.logError.mock.calls])
+        expect(logged).not.toMatch(/API key not valid|UNAVAILABLE|test-key|AAAA/)
+    })
+
+    it('manual mode still makes zero fetch calls', async () => {
+        const d = retryDeps(seq(res(200, geminiBody(fixture))))
+        d.env = env({})
+        await runIdentityCheck(request(), d)
+        expect(d.fetch).not.toHaveBeenCalled()
+        expect(d.sleep).not.toHaveBeenCalled()
     })
 })
