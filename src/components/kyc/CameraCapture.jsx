@@ -20,7 +20,11 @@ const CameraCapture = ({ pose, onCapture }) => {
         streamRef.current = null
     }, [])
 
-    const startStream = useCallback(async () => {
+    // Each start owns the stream it gets. A start that was cancelled while
+    // waiting for the camera (unmount, or React StrictMode's double mount in
+    // development) stops only its own stream and never touches the live one;
+    // stopping streamRef there used to leave the preview black.
+    const startStream = useCallback(async (isCancelled = () => false) => {
         setStatus('starting')
         if (!navigator.mediaDevices?.getUserMedia) {
             setStatus('unavailable')
@@ -28,21 +32,22 @@ const CameraCapture = ({ pose, onCapture }) => {
         }
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+            if (isCancelled()) {
+                stream.getTracks().forEach(t => t.stop())
+                return
+            }
+            stopStream()
             streamRef.current = stream
+            if (videoRef.current) videoRef.current.srcObject = stream
             setStatus('live')
         } catch {
-            setStatus('unavailable')
+            if (!isCancelled()) setStatus('unavailable')
         }
-    }, [])
+    }, [stopStream])
 
     useEffect(() => {
         let cancelled = false
-        const run = async () => {
-            await startStream()
-            // unmounted while waiting for permission: release the camera at once
-            if (cancelled) stopStream()
-        }
-        run()
+        startStream(() => cancelled)
         return () => {
             cancelled = true
             stopStream()
@@ -51,7 +56,8 @@ const CameraCapture = ({ pose, onCapture }) => {
 
     // Attach the stream once the <video> exists.
     useEffect(() => {
-        if (status === 'live' && videoRef.current && streamRef.current) {
+        if (status === 'live' && videoRef.current && streamRef.current
+            && videoRef.current.srcObject !== streamRef.current) {
             videoRef.current.srcObject = streamRef.current
         }
     }, [status])

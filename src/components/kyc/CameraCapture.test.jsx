@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CameraCapture from './CameraCapture'
@@ -35,6 +36,31 @@ describe('CameraCapture', () => {
         await screen.findByRole('button', { name: /take photo/i })
         unmount()
         expect(stop).toHaveBeenCalled()
+    })
+
+    it('shows the live stream under StrictMode double mount (cancelled start stops only its own stream)', async () => {
+        const stopFirst = vi.fn()
+        const stopSecond = vi.fn()
+        const first = { id: 'first', getTracks: () => [{ stop: stopFirst }] }
+        const second = { id: 'second', getTracks: () => [{ stop: stopSecond }] }
+        // The first (cancelled) start resolves before the second, as in Chrome
+        // after the permission prompt.
+        let releaseFirst
+        let releaseSecond
+        const getUserMedia = vi.fn()
+            .mockImplementationOnce(() => new Promise((r) => { releaseFirst = () => r(first) }))
+            .mockImplementationOnce(() => new Promise((r) => { releaseSecond = () => r(second) }))
+        setMediaDevices({ getUserMedia })
+        const { container } = render(
+            <StrictMode><CameraCapture pose="Raise two fingers." onCapture={vi.fn()} /></StrictMode>,
+        )
+        await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2))
+        await act(async () => { releaseFirst() })
+        await act(async () => { releaseSecond() })
+        await screen.findByRole('button', { name: /take photo/i })
+        expect(stopFirst).toHaveBeenCalled()
+        expect(stopSecond).not.toHaveBeenCalled()
+        expect(container.querySelector('video').srcObject).toBe(second)
     })
 
     it('stops the stream and calls onCapture with a JPEG blob on capture', async () => {
