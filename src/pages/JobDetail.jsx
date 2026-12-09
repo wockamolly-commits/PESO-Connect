@@ -24,6 +24,8 @@ import { insertNotification } from '../services/notificationService'
 import { sendApplicationReceivedEmail, sendNewApplicantEmail } from '../services/emailService'
 import { XCircle } from 'lucide-react'
 import { getEmployerDisplayName } from '../utils/employerBranding'
+import KycStatusNotice from '../components/kyc/KycStatusNotice'
+import { isKycBlocking, KYC_APPLY_BLOCKED_COPY } from '../utils/kycStatusCopy'
 
 const getAllSkills = (userData) => [...(userData?.predefined_skills || []), ...(userData?.skills || [])]
 
@@ -206,7 +208,9 @@ const JobDetail = () => {
         }
 
         if (!isVerified()) {
-            setError('Your account must be verified by PESO to apply for jobs.')
+            setError(isKycBlocking(userData?.kyc_status)
+                ? KYC_APPLY_BLOCKED_COPY
+                : 'Your account must be verified by PESO to apply for jobs.')
             return
         }
 
@@ -987,7 +991,9 @@ const JobDetail = () => {
                                             onClick={() => {
                                                 setError('')
                                                 if (!isVerified()) {
-                                                    setError('Your account must be verified to apply for jobs.')
+                                                    setError(isKycBlocking(userData?.kyc_status)
+                                                        ? KYC_APPLY_BLOCKED_COPY
+                                                        : 'Your account must be verified to apply for jobs.')
                                                     return
                                                 }
                                                 if (job?.filter_mode === 'strict' && !checkSkillMatch()) {
@@ -1010,11 +1016,16 @@ const JobDetail = () => {
                                 </div>
                             ) : (
                                 <div>
-                                    {!isVerified() && (
+                                    {!isVerified() && (isKycBlocking(userData?.kyc_status) ? (
+                                        <KycStatusNotice
+                                            status={userData.kyc_status}
+                                            className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-800 text-sm mb-4"
+                                        />
+                                    ) : (
                                         <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-800 text-sm mb-4">
                                             Your account must be verified to apply
                                         </div>
-                                    )}
+                                    ))}
                                     {job.filter_mode === 'strict' && !checkSkillMatch() && (
                                         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm mb-4">
                                             Your profile does not currently match the requirements for this position.

@@ -21,6 +21,8 @@ import {
     Mail
 } from 'lucide-react'
 import PendingReverificationBadge from '../components/common/PendingReverificationBadge'
+import KycStatusNotice from '../components/kyc/KycStatusNotice'
+import { isKycBlocking, LEGACY_DEADLINE_COPY, VERIFY_IDENTITY_PATH } from '../utils/kycStatusCopy'
 
 const Dashboard = () => {
     const { userData, currentUser, fetchUserData, isVerified, isEmailVerified, isEmployer, isJobseeker, isAdmin, isHomeowner } = useAuth()
@@ -125,6 +127,19 @@ const Dashboard = () => {
                     </div>
                 )}
 
+                {/* Legacy accounts keep full access until the KYC deadline */}
+                {userData?.kyc_status === 'legacy' && !isHomeowner() && (
+                    <div className="card mb-8 bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200">
+                        <div className="flex items-center gap-4">
+                            <AlertCircle className="w-6 h-6 text-yellow-600 flex-shrink-0" />
+                            <p className="flex-1 text-sm font-medium text-yellow-800">{LEGACY_DEADLINE_COPY}</p>
+                            <Link to={VERIFY_IDENTITY_PATH} className="btn-primary text-sm py-2 px-4">
+                                Verify your identity
+                            </Link>
+                        </div>
+                    </div>
+                )}
+
                 {/* Verification Status Banner (not shown for homeowner accounts) */}
                 {!isVerified() && !isHomeowner() && (() => {
                     const verificationStatus = isJobseeker() ? userData?.jobseeker_status : userData?.employer_status;
@@ -153,7 +168,25 @@ const Dashboard = () => {
                                                 )}
                                             </p>
                                         )}
+                                        {userData?.kyc_status !== 'exempt' && (
+                                            <Link to={VERIFY_IDENTITY_PATH} className="btn-primary text-sm py-2 px-4 inline-block mt-3">
+                                                Verify your identity
+                                            </Link>
+                                        )}
                                     </div>
+                                </div>
+                            </div>
+                        );
+                    }
+
+                    if (isKycBlocking(userData?.kyc_status)) {
+                        return (
+                            <div className="card mb-8 bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200">
+                                <div className="flex items-start gap-4">
+                                    <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                                        <Clock className="w-6 h-6 text-yellow-600" />
+                                    </div>
+                                    <KycStatusNotice status={userData.kyc_status} className="flex-1 text-yellow-800" />
                                 </div>
                             </div>
                         );

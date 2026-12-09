@@ -35,6 +35,8 @@ import coursesData from '../../data/courses.json'
 import { SearchableSelect } from '../../components/forms/SearchableSelect'
 import { SKILL_VOCAB, getSuggestedSkillsFromTitle, getSuggestedSkillsFromDescription, getSuggestedSkillsFromVocab } from '../../utils/jobSkillRecommender'
 import { getMarketTrendSkills, getSkillSupplyCounts } from '../../utils/employerSkillSuggestions'
+import KycStatusNotice from '../../components/kyc/KycStatusNotice'
+import { isKycBlocking } from '../../utils/kycStatusCopy'
 
 // --- PSGC helpers ---
 const CITY_OR_MUNICIPALITY_SUFFIX = /\b(city|municipality)\b/gi
@@ -692,9 +694,16 @@ const PostJobWizard = () => {
                         <AlertCircle className="w-8 h-8 text-yellow-600" />
                     </div>
                     <h2 className="text-2xl font-bold text-gray-900 mb-2">Verification Required</h2>
-                    <p className="text-gray-600 mb-6">
-                        Your account must be verified by the PESO administrator before you can post job openings.
-                    </p>
+                    {isKycBlocking(userData?.kyc_status) ? (
+                        <KycStatusNotice
+                            status={userData.kyc_status}
+                            className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6 text-yellow-900"
+                        />
+                    ) : (
+                        <p className="text-gray-600 mb-6">
+                            Your account must be verified by the PESO administrator before you can post job openings.
+                        </p>
+                    )}
                     <button onClick={() => navigate('/dashboard')} className="btn-primary">
                         Return to Dashboard
                     </button>

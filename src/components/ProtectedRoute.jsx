@@ -2,6 +2,8 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { Loader2 } from 'lucide-react'
 import { isVerificationExpired } from '../utils/verificationUtils'
+import { isKycBlocking } from '../utils/kycStatusCopy'
+import KycStatusNotice from './kyc/KycStatusNotice'
 
 const ProtectedRoute = ({ children, requireVerified = false, allowedRoles = [] }) => {
     const { currentUser, userData, loading, isVerified, isEmailVerified } = useAuth()
@@ -49,8 +51,17 @@ const ProtectedRoute = ({ children, requireVerified = false, allowedRoles = [] }
             || jobseekerStatus === 'expired'
             || isVerificationExpired(userData)
 
+        const kycStatus = userData?.kyc_status
+        const showKyc = !isExpired && isKycBlocking(kycStatus)
+        const canReverify = kycStatus !== 'exempt'
+
         let heading, body, iconColor, bgColor
-        if (isExpired) {
+        if (showKyc) {
+            heading = 'Identity Verification Required'
+            body = 'To keep using PESO Connect, we need to verify your identity.'
+            iconColor = 'text-yellow-600'
+            bgColor = 'bg-yellow-100'
+        } else if (isExpired) {
             heading = 'Annual Verification Expired'
             body = 'Your PESO verification from the previous year has expired. Annual re-verification is required. Please contact your local PESO office to renew your verification for this year.'
             iconColor = 'text-orange-500'
@@ -77,7 +88,13 @@ const ProtectedRoute = ({ children, requireVerified = false, allowedRoles = [] }
                     </div>
                     <h2 className="text-2xl font-bold text-gray-900 mb-2">{heading}</h2>
                     <p className="text-gray-600 mb-4">{body}</p>
-                    {isRejected && userData?.rejection_reason && (
+                    {showKyc && (
+                        <KycStatusNotice
+                            status={kycStatus}
+                            className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4 text-left text-yellow-900"
+                        />
+                    )}
+                    {!showKyc && isRejected && userData?.rejection_reason && (
                         <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4 text-left">
                             <p className="text-sm text-red-800">
                                 <strong>Reason:</strong> {userData.rejection_reason}
@@ -93,11 +110,19 @@ const ProtectedRoute = ({ children, requireVerified = false, allowedRoles = [] }
                       Neither destination is gated by requireVerified, so
                       there is no redirect loop back into this screen.
                     */}
+                    {isExpired && canReverify && (
+                        <button
+                            onClick={() => navigate('/verify-identity')}
+                            className="btn-primary mr-2"
+                        >
+                            Verify your identity
+                        </button>
+                    )}
                     <button
-                        onClick={() => navigate(isRejected ? '/profile' : '/dashboard')}
+                        onClick={() => navigate(isRejected && !showKyc ? '/profile' : '/dashboard')}
                         className="btn-secondary"
                     >
-                        {isRejected ? 'Update Profile' : 'Return to Dashboard'}
+                        {isRejected && !showKyc ? 'Update Profile' : 'Return to Dashboard'}
                     </button>
                 </div>
             </div>

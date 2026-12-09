@@ -15,6 +15,7 @@ import {
     Camera
 } from 'lucide-react'
 import PendingReverificationBadge from '../components/common/PendingReverificationBadge'
+import KycStatusNotice from '../components/kyc/KycStatusNotice'
 
 const Profile = () => {
     const { currentUser, userData, isJobseeker } = useAuth()
@@ -124,6 +125,12 @@ const Profile = () => {
                                 <PendingReverificationBadge />
                             )}
                         </div>
+                        {!userData?.is_verified && (
+                            <KycStatusNotice
+                                status={userData?.kyc_status}
+                                className="mt-3 max-w-md text-center text-yellow-800 bg-yellow-50 border border-yellow-200 rounded-xl p-3"
+                            />
+                        )}
                     </div>
 
                     {/* Form */}

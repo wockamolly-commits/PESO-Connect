@@ -22,6 +22,7 @@ vi.mock('../components/EmployerAvatar', () => ({
     default: () => <div data-testid="employer-avatar" />,
 }))
 
+vi.mock('../services/kycService', () => ({ getMyLatestKyc: vi.fn().mockResolvedValue(null) }))
 vi.mock('../services/notificationService', () => ({
     insertNotification: vi.fn(),
 }))
@@ -130,6 +131,23 @@ describe('JobDetail', () => {
             isEmailVerified: () => true,
             isJobseeker: () => true,
         })
+    })
+
+    it('shows the KYC prompt and disables Apply Now when kyc_status is none', async () => {
+        baseJob.filter_mode = 'flexible'
+        mockUseAuth.mockReturnValue({
+            currentUser: { uid: 'user-1' },
+            userData: { skills: [], email: 'j@example.com', display_name: 'J', kyc_status: 'none' },
+            isVerified: () => false,
+            isEmailVerified: () => true,
+            isJobseeker: () => true,
+        })
+        mockUseJobDetailMatch.mockReturnValue(returnMatch(null))
+
+        renderPage()
+
+        expect(await screen.findByRole('link', { name: 'Verify your identity' })).toHaveAttribute('href', '/verify-identity')
+        expect(screen.getAllByRole('button', { name: /apply now/i })[0]).toBeDisabled()
     })
 
     it('renders the server match score and blocks strict apply when every requirement is a gap', async () => {
