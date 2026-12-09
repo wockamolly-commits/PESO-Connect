@@ -1,21 +1,38 @@
 import { useEffect, useRef, useState } from 'react'
-import { Upload, Loader2, FileText } from 'lucide-react'
+import { Upload, Loader2, FileText, Camera } from 'lucide-react'
 import { resizeImageToJpeg } from '../../utils/fileUtils'
+import IdCameraCapture from './IdCameraCapture'
 
 const MAX_BYTES = 8 * 1024 * 1024
+const CAMERA_UNAVAILABLE = 'The camera is not available. Allow camera access, or upload a photo instead.'
 
 /**
- * Picks one document image (or, with allowPdf, a PDF). Images are downscaled to
- * <=1600px JPEG (which also strips EXIF/GPS) before being handed to onChange.
+ * Picks one document image (or, with allowPdf, a PDF), from a file or the
+ * in-app camera. Uploaded images are downscaled to <=1600px JPEG (which also
+ * strips EXIF/GPS) before being handed to onChange; camera photos are captured
+ * at that size. `value` shows an already chosen file (e.g. kept for a retry)
+ * that the user can replace.
  */
-const IdImageInput = ({ label, onChange, allowPdf = false }) => {
+const IdImageInput = ({ label, onChange, allowPdf = false, value = null }) => {
     const inputRef = useRef(null)
+    const [chosen, setChosen] = useState(value) // the blob handed to onChange (or kept)
     const [previewUrl, setPreviewUrl] = useState(null)
-    const [fileName, setFileName] = useState('')
+    const [fileName, setFileName] = useState(() =>
+        value?.type === 'application/pdf' ? 'Previously chosen document' : '')
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
+    const [cameraOpen, setCameraOpen] = useState(false)
 
-    useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl) }, [previewUrl])
+    // One object URL per chosen image, revoked when replaced or on unmount.
+    useEffect(() => {
+        if (!chosen || chosen.type === 'application/pdf') {
+            setPreviewUrl(null)
+            return undefined
+        }
+        const url = URL.createObjectURL(chosen)
+        setPreviewUrl(url)
+        return () => URL.revokeObjectURL(url)
+    }, [chosen])
 
     const accept = allowPdf ? 'image/jpeg,image/png,application/pdf' : 'image/jpeg,image/png'
 
@@ -41,13 +58,53 @@ const IdImageInput = ({ label, onChange, allowPdf = false }) => {
                 return
             }
             setFileName(file.name)
-            setPreviewUrl(isPdf ? null : URL.createObjectURL(blob))
+            setChosen(blob)
             onChange(blob)
         } catch (err) {
             setError(err.message || 'Could not process that file.')
         } finally {
             setBusy(false)
         }
+    }
+
+    const acceptPhoto = (blob) => {
+        setError('')
+        setFileName('')
+        setChosen(blob)
+        setCameraOpen(false)
+        onChange(blob)
+    }
+
+    const openCamera = () => {
+        setError('')
+        setCameraOpen(true)
+    }
+
+    // Unmounting the camera view releases the camera.
+    const cameraUnavailable = () => {
+        setCameraOpen(false)
+        setError(CAMERA_UNAVAILABLE)
+    }
+
+    if (cameraOpen) {
+        return (
+            <div>
+                <span className="label">{label}</span>
+                <IdCameraCapture
+                    label={label}
+                    shape={allowPdf ? 'document' : 'card'}
+                    onUse={acceptPhoto}
+                    onUnavailable={cameraUnavailable}
+                />
+                <button
+                    type="button"
+                    onClick={() => setCameraOpen(false)}
+                    className="mt-3 flex items-center gap-2 text-sm font-medium text-primary-700"
+                >
+                    <Upload className="h-4 w-4" /> Upload a file instead
+                </button>
+            </div>
+        )
     }
 
     return (
@@ -64,7 +121,9 @@ const IdImageInput = ({ label, onChange, allowPdf = false }) => {
                     <Upload className="h-8 w-8 text-gray-400" />
                 )}
                 <span className="mt-2 text-sm text-gray-600">
-                    {fileName || (allowPdf ? 'Choose a JPEG, PNG or PDF (max 8 MB)' : 'Choose a JPEG or PNG (max 8 MB)')}
+                    {fileName || (previewUrl ? 'Tap to upload a different file' : (allowPdf
+                        ? 'Upload file: JPEG, PNG or PDF (max 8 MB)'
+                        : 'Upload file: JPEG or PNG (max 8 MB)'))}
                 </span>
                 <input
                     ref={inputRef}
@@ -75,6 +134,9 @@ const IdImageInput = ({ label, onChange, allowPdf = false }) => {
                     onChange={handleFile}
                 />
             </label>
+            <button type="button" onClick={openCamera} className="btn-secondary mt-3 flex w-full items-center justify-center gap-2 sm:w-auto">
+                <Camera className="h-5 w-5" /> Take photo
+            </button>
             {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
         </div>
     )
