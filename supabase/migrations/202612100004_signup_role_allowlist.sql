@@ -23,7 +23,9 @@
 --     auth.users that runs handle_new_user() is dropped, then
 --     on_auth_user_created is created. Local stacks built from a public-only
 --     schema dump had no trigger at all; this makes local and production equal.
---  3. The INSERT policy "Users can insert own row" on public.users is dropped.
+--  3. The INSERT policy "Users can insert own row" on public.users is dropped,
+--     and so is any other INSERT policy on public.users (ALL policies are
+--     reported, not dropped).
 --     The trigger creates every users row; the client never inserts one, and
 --     the KYC guard does not check users.role on INSERT, so the policy let a
 --     user whose row was missing insert one with role 'admin'.
@@ -84,5 +86,27 @@ CREATE TRIGGER on_auth_user_created
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
 DROP POLICY IF EXISTS "Users can insert own row" ON public.users;
+
+-- Any other INSERT policy on public.users, whatever its name, goes too. An ALL
+-- policy is NOT dropped (it also grants reads/updates the app may rely on): it
+-- is reported, and 202612100006's guard refuses a non-allow-listed role on
+-- INSERT for every non-system caller anyway. Review and split such a policy.
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT policyname, cmd
+      FROM pg_policies
+     WHERE schemaname = 'public' AND tablename = 'users' AND cmd IN ('INSERT', 'ALL')
+  LOOP
+    IF r.cmd = 'INSERT' THEN
+      EXECUTE format('DROP POLICY %I ON public.users', r.policyname);
+      RAISE NOTICE 'dropped INSERT policy % on public.users', r.policyname;
+    ELSE
+      RAISE WARNING 'public.users has an ALL policy % that also allows INSERT; review it (see supabase/migrations/README.md)', r.policyname;
+    END IF;
+  END LOOP;
+END $$;
 
 COMMIT;

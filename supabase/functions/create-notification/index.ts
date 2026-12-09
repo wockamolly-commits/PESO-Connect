@@ -1,9 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getAuthenticatedUser, isAdminUser } from '../_shared/auth.ts'
 import { handleCorsPreflightRequest, jsonResponse } from '../_shared/cors.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 
 const MAX_TITLE_LENGTH = 140
 const MAX_MESSAGE_LENGTH = 500
@@ -69,11 +70,13 @@ const validateNotification = async (
   recipientId: string,
   type: string,
   data: Record<string, unknown>,
-): Promise<{ skip?: boolean; data?: Record<string, unknown> }> => {
+): Promise<{ dedupeKey?: string; data?: Record<string, unknown> }> => {
   if (!ALLOWED_TYPES.has(type)) throw new Error('Unsupported notification type')
 
-  // The notifications webhook emails these rows, so the job title comes from
-  // the database, not from the client.
+  // The notifications webhook emails application and registration rows, so
+  // everything an email shows is set here from the database (never from the
+  // client), and each row carries a dedupe_key: the partial unique index of
+  // migration 202612100006 lets each one exist only once per recipient.
   if (type === 'application_submitted') {
     if (recipientId !== actorId) throw new Error('Forbidden')
     const jobId = requireUuidish(data.job_id, 'job_id')
@@ -81,7 +84,10 @@ const validateNotification = async (
     const application = await getApplication(supabase, { applicationId, jobId, userId: actorId })
     if (application.job_id !== jobId) throw new Error('Forbidden')
     const job = await getJob(supabase, jobId)
-    return { data: { ...data, job_title: job.title } }
+    return {
+      dedupeKey: `application:${application.id}`,
+      data: { ...data, application_id: application.id, job_title: job.title },
+    }
   }
 
   if (type === 'new_application') {
@@ -91,17 +97,18 @@ const validateNotification = async (
     const applicationId = data.application_id ? requireUuidish(data.application_id, 'application_id') : undefined
     const application = await getApplication(supabase, { applicationId, jobId, userId: actorId })
     return {
+      dedupeKey: `application:${application.id}`,
       data: {
         ...data,
+        application_id: application.id,
         job_title: job.title,
-        // set server-side from the jobseeker's profile (trigger on applications)
-        applicant_name: application.applicant_name || data.applicant_name,
+        applicant_name: await applicantName(supabase, application),
       },
     }
   }
 
-  // Registration confirmation (emailed by the webhook): only to oneself, only
-  // once the registration is complete, and only once per account.
+  // Registration confirmation: only to oneself, only once the registration
+  // is complete, once per account (unique index; a repeat is skipped).
   if (type === 'registration_received') {
     if (recipientId !== actorId) throw new Error('Forbidden')
     const { data: user, error } = await supabase
@@ -111,27 +118,35 @@ const validateNotification = async (
       .maybeSingle()
     if (error) throw error
     if (!user?.registration_complete) throw new Error('Forbidden')
-    const { count, error: countError } = await supabase
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', actorId)
-      .eq('type', 'registration_received')
-    if (countError) throw countError
-    return { skip: (count ?? 0) > 0, data: {} }
+    return { dedupeKey: 'registration', data: {} }
   }
 
   if (type === 'application_status_change') {
     const applicationId = requireUuidish(data.application_id, 'application_id')
-    const status = cleanText(data.status, 40)
-    if (!ALLOWED_APPLICATION_STATUSES.has(status)) throw new Error('Invalid application status')
     const application = await getApplication(supabase, { applicationId })
     if (application.user_id !== recipientId) throw new Error('Forbidden')
     const job = await getJob(supabase, application.job_id)
     const actorIsAdmin = await isAdminUser(supabase, actorId)
     if (job.employer_id !== actorId && !actorIsAdmin) throw new Error('Forbidden')
-    return { data: { ...data, job_title: job.title } }
+    // the status the application really has now, not the client's claim
+    const status = cleanText(application.status, 40)
+    if (!ALLOWED_APPLICATION_STATUSES.has(status) || cleanText(data.status, 40) !== status) {
+      throw new Error('Invalid application status')
+    }
+    return {
+      // one email per application and status
+      dedupeKey: `application:${application.id}:${status}`,
+      data: {
+        ...data,
+        application_id: application.id,
+        status,
+        job_title: job.title,
+        employer_name: await employerName(supabase, job.employer_id),
+      },
+    }
   }
 
+  // Admin only; not emailed (no template), so no dedupe.
   if (type === 'account_status') {
     const actorIsAdmin = await isAdminUser(supabase, actorId)
     const status = cleanText(data.status, 40)
@@ -139,6 +154,36 @@ const validateNotification = async (
     if (!ALLOWED_ACCOUNT_STATUSES.has(status)) throw new Error('Invalid account status')
   }
   return {}
+}
+
+// Company name, else the employer's own name, from the database.
+const employerName = async (supabase: SupabaseClient, employerId: string) => {
+  const { data: profile } = await supabase
+    .from('employer_profiles')
+    .select('company_name')
+    .eq('id', employerId)
+    .maybeSingle()
+  const company = cleanText(profile?.company_name, 200)
+  if (company) return company
+  const { data: user } = await supabase.from('users').select('name').eq('id', employerId).maybeSingle()
+  return cleanText(user?.name, 200) || 'The employer'
+}
+
+// applications.applicant_name is set by a trigger from the jobseeker's profile;
+// fall back to the profile / users name, never to client text.
+const applicantName = async (
+  supabase: SupabaseClient,
+  application: { user_id: string; applicant_name?: string | null },
+) => {
+  const stored = cleanText(application.applicant_name, 200)
+  if (stored) return stored
+  const { data: user } = await supabase
+    .from('users')
+    .select('name, first_name, surname')
+    .eq('id', application.user_id)
+    .maybeSingle()
+  const personal = [user?.first_name, user?.surname].map((p) => cleanText(p, 100)).filter(Boolean).join(' ')
+  return cleanText(user?.name, 200) || personal || 'A jobseeker'
 }
 
 Deno.serve(async (req) => {
@@ -160,14 +205,24 @@ Deno.serve(async (req) => {
     }
 
     const checked = await validateNotification(supabase, actor.id, recipientId, type, data)
-    if (checked.skip) return jsonResponse({ success: true, skipped: true })
 
     const { data: inserted, error } = await supabase
       .from('notifications')
-      .insert({ user_id: recipientId, type, title, message, data: checked.data ?? data })
+      .insert({
+        user_id: recipientId,
+        type,
+        title,
+        message,
+        data: checked.data ?? data,
+        dedupe_key: checked.dedupeKey ?? null,
+      })
       .select('id')
       .single()
 
+    // Already sent once (unique dedupe index): not an error for the caller.
+    if (error?.code === '23505' && checked.dedupeKey) {
+      return jsonResponse({ success: true, skipped: true })
+    }
     if (error) throw error
     return jsonResponse({ success: true, id: inserted.id })
   } catch (err) {

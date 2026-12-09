@@ -24,7 +24,10 @@
 --     WARNING: the notification INSERT never fails because of the email.
 --  3. Every trigger on public.notifications that runs
 --     supabase_functions.http_request() is dropped (the old webhook, whatever
---     its name), then notifications_email_webhook is created.
+--     its name), and so is any trigger on it whose function body or definition
+--     holds a bearer token / JWT / sb_secret_ key (a hand-made pg_net webhook).
+--     Other functions holding such a value are reported with a WARNING.
+--     Then notifications_email_webhook is created.
 --
 -- No secret value is in this file. Create the vault secrets separately (see
 -- supabase/migrations/README.md). Without them no email is sent from here.
@@ -105,6 +108,40 @@ BEGIN
       EXECUTE format('DROP TRIGGER %I ON public.notifications', r.tgname);
     END LOOP;
   END IF;
+END $$;
+
+-- Hand-made webhook triggers: any trigger on public.notifications (other than
+-- the one created below) whose function body holds a bearer token, a JWT or an
+-- sb_secret_ key is dropped. Functions anywhere in the database whose body
+-- holds such a value are reported (not dropped): review them by hand.
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT t.tgname, p.oid::regprocedure AS fn
+      FROM pg_trigger t
+      JOIN pg_proc p ON p.oid = t.tgfoid
+     WHERE t.tgrelid = 'public.notifications'::regclass
+       AND NOT t.tgisinternal
+       AND t.tgname <> 'notifications_email_webhook'
+       AND (p.prosrc ILIKE '%bearer%' OR p.prosrc ~ 'eyJ[A-Za-z0-9_-]{10,}' OR p.prosrc ILIKE '%sb_secret_%'
+            OR pg_get_triggerdef(t.oid) ILIKE '%bearer%' OR pg_get_triggerdef(t.oid) ~ 'eyJ[A-Za-z0-9_-]{10,}')
+  LOOP
+    EXECUTE format('DROP TRIGGER %I ON public.notifications', r.tgname);
+    RAISE NOTICE 'dropped trigger % on public.notifications (function % holds a key)', r.tgname, r.fn;
+  END LOOP;
+
+  FOR r IN
+    SELECT p.oid::regprocedure AS fn
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'vault', 'net', 'supabase_functions', 'extensions', 'graphql', 'graphql_public', 'pgsodium', 'auth', 'storage', 'realtime')
+       AND (p.prosrc ~ 'eyJ[A-Za-z0-9_-]{10,}' OR p.prosrc ILIKE '%sb_secret_%'
+            OR p.prosrc ~* 'bearer\s+[A-Za-z0-9_.-]{20,}')
+  LOOP
+    RAISE WARNING 'function % holds what looks like a key in its body; review it', r.fn;
+  END LOOP;
 END $$;
 
 DROP TRIGGER IF EXISTS "send-notification-email" ON public.notifications;

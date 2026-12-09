@@ -208,152 +208,183 @@ Do these in order; items 1, 2 and 6 are the ones that cause incidents if skipped
    `kyc-purge-images` manually and expect `{"purged": 0, "failed": 0, "closed": 0}` on a fresh
    install; approve or reject a case as an admin and confirm the user gets the KYC email.
 
-## Security fixes (202612100004 → 0005)
+## Security fixes (202612100004 → 0006)
 
-Same rules: **do NOT use `supabase db push`**; apply one file at a time, in this order,
-with `psql -v ON_ERROR_STOP=1 -f <file>` or the SQL editor. Every file is idempotent.
+Same rules: **do NOT use `supabase db push`**; apply one file at a time with
+`psql -v ON_ERROR_STOP=1 -f <file>` or the SQL editor. Every file is idempotent.
 
-### 202612100004_signup_role_allowlist.sql — signup role injection
+### What each file does
 
-`handle_new_user()` copied `raw_user_meta_data->>'role'` into `public.users`, so
-`supabase.auth.signUp({ options: { data: { role: 'admin' } } })` created an admin.
-The file:
+**202612100004_signup_role_allowlist.sql — signup role injection.** `handle_new_user()`
+copied `raw_user_meta_data->>'role'` into `public.users`, so
+`supabase.auth.signUp({ options: { data: { role: 'admin' } } })` created an admin. Now:
+- `handle_new_user()` allows only what the registration pages send (`employer`;
+  `user` + `jobseeker`; `user` + `homeowner`); anything else (admin, unknown, missing, a
+  wrong pair) becomes `user` / `jobseeker`, unverified. EXECUTE revoked from clients.
+- Every trigger on `auth.users` running `handle_new_user()` is dropped and
+  `on_auth_user_created` recreated.
+- Every INSERT policy on `public.users` is dropped (the trigger creates every row; the
+  client never inserts). An ALL policy is **not** dropped (it may also grant reads/updates):
+  the migration prints `WARNING: public.users has an ALL policy ...`. If you see it, split
+  that policy by hand into SELECT/UPDATE policies without INSERT. 0006's guard refuses a
+  non-allow-listed role on any client INSERT meanwhile.
 
-- redefines `handle_new_user()` with an allow-list of what the registration pages send
-  (`employer`; `user` + `jobseeker`; `user` + `homeowner`). Anything else (admin, unknown,
-  missing, a wrong pair) becomes `user` / `jobseeker`, unverified. EXECUTE is revoked from
-  `PUBLIC`, `anon`, `authenticated`;
-- drops every trigger on `auth.users` that runs `handle_new_user()` (whatever its name) and
-  creates `on_auth_user_created` again;
-- drops the `public.users` INSERT policy "Users can insert own row": the trigger creates
-  every row, the client never inserts one, and the KYC guard does not check `users.role`
-  on INSERT.
+**202612100005_notification_webhook_secret.sql — service-role key in the webhook.** The
+dashboard webhook trigger on `public.notifications` carried a hard-coded
+`Authorization: Bearer <service-role JWT>`. **Treat that key as leaked.** The migration:
+- drops every `supabase_functions.http_request` trigger on `notifications`, and every other
+  trigger there whose function body or definition holds a bearer token / JWT / `sb_secret_`
+  value (hand-made pg_net webhooks); functions elsewhere holding such a value are reported
+  with `WARNING: function ... holds what looks like a key`;
+- creates `notifications_email_webhook`: SECURITY DEFINER, search_path pinned, EXECUTE
+  revoked; reads Vault secrets `project_url` and `notification_webhook_secret`, posts
+  `{ record: { id, user_id, type } }` with `net.http_post` and header `x-webhook-secret`.
+  Missing secrets or a failed call only warn; notifications still save. No secret is in
+  the file.
 
-Deploy order:
+**202612100006_email_identity_and_notification_dedupe.sql — open email relay.**
+`send-notification-email` used to accept any recipient from the browser; after the first
+fix it read `public.users.email`, which the client could still rewrite. Now:
+- `send-notification-email` takes the address from **auth.users** (GoTrue admin API) and
+  sends nothing to an address that is not confirmed (`email_confirmed_at`);
+- `public.users.email` is a mirror: `trg_users_guard_identity` refuses client changes
+  (`email is system-managed`), `on_auth_user_email_changed` copies auth email changes
+  (between `kyc_system_begin()` / `kyc_system_end()`), and a one-time backfill resets every
+  drifted value to the auth address. The same guard refuses a non-allow-listed role on a
+  client INSERT (`role is system-managed`);
+- `notifications.dedupe_key` + unique index `(user_id, type, dedupe_key)`: create-notification
+  allows `application_submitted` / `new_application` once per application,
+  `application_status_change` once per application and status, `registration_received` once
+  per account (also its own unique index); a repeat returns `{ success, skipped }`. Old rows
+  keep a NULL key, so no data is changed. `account_status` (admin only, never emailed) has no
+  key;
+- clients may update only `notifications.is_read` (column grant).
 
-1. **Before applying**, check that no account was created through the hole:
+### Edge Functions in this change
 
-   ```sql
-   select u.id, u.email, u.created_at, a.admin_level
-     from public.users u
-     left join public.admin_access a on a.user_id = u.id
-    where u.role = 'admin'
-    order by u.created_at;
-   ```
-
-   Every row should be an admin you invited (normally with an `admin_access` row). An
-   unknown admin must be demoted/removed by hand (service role or SQL editor) and
-   investigated.
-2. Apply `202612100004_signup_role_allowlist.sql`.
-3. Redeploy `invite-admin` **right after** (it no longer relies on the metadata role: it
-   promotes the invited user with the service role, and deletes the half-created account
-   if that fails). Until it is redeployed, the old version would create invited admins as
-   plain jobseekers.
-4. Smoke-check: register a jobseeker, an employer and a homeowner (each gets its role);
-   invite a sub-admin and confirm `users.role = 'admin'` and the `admin_access` row.
-
-SQL tests: `supabase/tests/signup_role.test.sql`. The older test files insert their own
-`public.users` fixtures, so each drops `on_auth_user_created` inside its own transaction
-(restored by the ROLLBACK).
-
-### 202612100005_notification_webhook_secret.sql — service-role key in the webhook, open email relay
-
-Two problems fixed together:
-
-- The dashboard webhook trigger `send-notification-email` on `public.notifications` called
-  `supabase_functions.http_request(...)` with a hard-coded `Authorization: Bearer <service-role JWT>`
-  header. The key was readable from the trigger definition and from every schema dump.
-  **Treat that key as leaked.**
-- The `send-notification-email` function accepted `{ type: 'template', data: { email } }`
-  from anyone (the browser called it directly), so it could send PESO-branded mail to any
-  address.
-
-Now:
-
-- The migration drops every `supabase_functions.http_request` trigger on `notifications` and
-  creates `notifications_email_webhook`: a SECURITY DEFINER function (search_path pinned,
-  EXECUTE revoked from `PUBLIC`/`anon`/`authenticated`) that reads the Vault secrets
-  `project_url` and `notification_webhook_secret` and posts `{ record: { id, user_id, type } }`
-  with `net.http_post` and header `x-webhook-secret`. No secret is in the file. If a secret
-  is missing or the call fails it raises a WARNING only: notifications still save.
 - `send-notification-email` (logic in `_shared/notificationEmail.ts`) accepts only
-  1. the webhook: `x-webhook-secret` = env `NOTIFICATION_WEBHOOK_SECRET` (constant-time;
-     unset or shorter than 32 characters = 401). It re-reads the row by id and emails the
-     row's `user_id` (`users.email`); nothing in the payload picks the recipient or the text;
-  2. other Edge Functions: `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>` (constant-time
-     compare), body `{ type: 'template', templateType, userId, data }`; the recipient is
-     `users.email` of `userId` (`data.email` / `data.to` are dropped). `kyc-verify` uses this.
-  End-user JWTs and the anon key get 403, calls without credentials 401. `verify_jwt = false`
-  in `supabase/config.toml` (the webhook has no JWT); the function checks every call itself.
-- The browser no longer calls the function. The emails it used to request now follow
-  notification rows that `create-notification` already validates:
-  `application_submitted` (applicant), `new_application` (employer),
-  `application_status_change` (applicant) and a new `registration_received` type (to oneself,
-  only after `registration_complete`, once per account). `create-notification` now takes
-  `job_title` (and `applicant_name` for `new_application`) from the database.
-  Admin KYC decisions are still emailed from `kyc_status` rows (`data.source = 'admin'`).
+  1. the webhook: `x-webhook-secret` = `NOTIFICATION_WEBHOOK_SECRET` (constant time; unset or
+     under 32 characters = 401); it re-reads the row by id and emails the row's `user_id`;
+  2. other functions with the server key (`Authorization: Bearer <server key>`), body
+     `{ type: 'template', templateType, userId, data }`, recipient = auth email of `userId`.
+  Anything else: 401/403. `verify_jwt = false` (the webhook sends no JWT). Emails use only
+  server-set data; a notification's client-written title/message never go into an email.
+- The browser no longer calls it. Emails follow rows that `create-notification` validates
+  (`application_submitted`, `new_application`, `application_status_change`,
+  `registration_received`); `create-notification` sets `job_title`, `status`,
+  `employer_name` and `applicant_name` from the database.
+- **Server key** (`_shared/serverKey.ts`), used by every function for `createClient`, for
+  internal calls and for the bearer checks of `kyc-purge-images`, `annual-verification-reset`
+  and `send-notification-email`: `SERVICE_KEY` (custom secret, optional override) →
+  `SUPABASE_SECRET_KEYS` (platform-injected JSON dictionary of the new secret API keys; its
+  `default` entry; documented at supabase.com/docs/guides/functions/secrets) →
+  `SUPABASE_SERVICE_ROLE_KEY` (legacy JWT). The bearer checks accept the legacy JWT **only
+  while no new key is available**: as soon as `SERVICE_KEY` or `SUPABASE_SECRET_KEYS` is
+  present, only those keys are accepted. (The Supabase docs do not say what the injected
+  `SUPABASE_SERVICE_ROLE_KEY` contains after the legacy keys are disabled, so the functions
+  never rely on it once a new key exists.)
+- `annual-verification-reset` used to accept any bearer (any signed-in user could trigger
+  it); it now requires the server key and has `verify_jwt = false` like `kyc-purge-images`.
+- `invite-admin` asks for a plain `user`/`jobseeker` row and promotes the invitee with the
+  service role (deletes the account if that fails). Works with the trigger before and after
+  0004.
 
-Deploy order (production):
+### Production deploy order
 
-1. Generate a webhook secret (keep it out of git and chat logs): `openssl rand -hex 32`.
-2. Function secret: `supabase secrets set NOTIFICATION_WEBHOOK_SECRET=<that value>`.
-3. Deploy the functions **before** applying the SQL, so the new webhook has a receiver that
-   understands it:
-   ```bash
-   supabase functions deploy send-notification-email --no-verify-jwt
-   supabase functions deploy create-notification
-   supabase functions deploy kyc-verify
+1. **Audit first** (SQL editor):
+   ```sql
+   -- admins: every row should be someone you invited
+   select u.id, u.email, u.created_at, a.admin_level
+     from public.users u left join public.admin_access a on a.user_id = u.id
+    where u.role = 'admin' order by u.created_at;
+   -- users whose mirrored email differs from their login email (possible relay abuse)
+   select u.id, u.email, a.email as auth_email
+     from public.users u join auth.users a on a.id = u.id
+    where u.email is distinct from a.email;
+   -- signup triggers on auth.users (0004 replaces those running handle_new_user)
+   select tgname, tgfoid::regproc from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal;
+   -- policies on public.users that allow INSERT
+   select policyname, cmd from pg_policies where schemaname='public' and tablename='users' and cmd in ('INSERT','ALL');
+   -- anything holding a key: triggers and function bodies
+   select tgrelid::regclass, tgname from pg_trigger
+    where not tgisinternal and (pg_get_triggerdef(oid) ilike '%bearer%' or pg_get_triggerdef(oid) ~ 'eyJ[A-Za-z0-9_-]{10,}');
+   select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname not in ('pg_catalog','information_schema')
+      and (p.prosrc ilike '%bearer%' or p.prosrc ~ 'eyJ[A-Za-z0-9_-]{10,}' or p.prosrc ilike '%sb_secret_%');
    ```
-   (`--no-verify-jwt` matches `config.toml`; without it the platform rejects the webhook.)
-   Do steps 3-5 back to back: between them the old trigger's calls are refused (400, it
-   sends no `x-webhook-secret`), so notification emails are skipped (the rows still save).
-   Browser calls from the old client build get 403 until step 6 (their emails are skipped,
-   nothing else breaks).
-4. Create the two Vault secrets in the SQL editor:
+   Demote unknown admins; note every hit of the last two queries (0005 drops the ones on
+   `notifications`; anything else must be fixed by hand).
+2. Generate a webhook secret (`openssl rand -hex 32`, keep it out of git and chats) and
+   `supabase secrets set NOTIFICATION_WEBHOOK_SECRET=<value>`.
+3. **Deploy all Edge Functions of this branch first** (safe before the SQL: invite-admin
+   works with the old trigger; create-notification only writes `dedupe_key` after 0006, so
+   deploy it in step 6 — see below):
+   ```bash
+   supabase functions deploy invite-admin
+   supabase functions deploy send-notification-email --no-verify-jwt
+   supabase functions deploy annual-verification-reset --no-verify-jwt
+   supabase functions deploy kyc-purge-images --no-verify-jwt
+   supabase functions deploy kyc-verify kyc-admin-files delete-user export-jobseekers-csv \
+     ai-json match-jobs generate-match-explanation refresh-job-embedding \
+     refresh-profile-embedding verify-school
+   ```
+   **If `SUPABASE_SECRET_KEYS` is already injected in your project** (new API keys exist),
+   these functions switch to the new key immediately and the daily cron jobs must send it
+   (step 9) before their next run, or they get 401.
+4. Apply `202612100004_signup_role_allowlist.sql`. Read its notices/warnings (ALL policy).
+5. In the SQL editor create the Vault secrets, then apply `202612100005_notification_webhook_secret.sql`:
    ```sql
    select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
    select vault.create_secret('<the same webhook secret>', 'notification_webhook_secret');
    ```
-   (To change one later: `select vault.update_secret(id, '<new value>') from vault.secrets where name = '...';`.)
-5. Apply `202612100005_notification_webhook_secret.sql`. Check that the old trigger is gone and
-   no trigger carries a bearer token:
+   Do steps 3 and 5 back to back: in between, the old trigger's calls are refused (400) and
+   those notification emails are skipped (rows still save). Delete the old webhook under
+   Dashboard → Database → Webhooks if it is still listed. Expect exactly one trigger:
    ```sql
-   select tgname, pg_get_triggerdef(oid) ilike '%authorization%' as has_auth_header
-     from pg_trigger where tgrelid = 'public.notifications'::regclass and not tgisinternal;
+   select tgname from pg_trigger where tgrelid = 'public.notifications'::regclass and not tgisinternal;
    ```
-   Expected: one row, `notifications_email_webhook | f`. Also delete the old webhook under
-   Dashboard → Database → Webhooks if it is still listed.
-6. Deploy the client build of this branch (registration / apply / status pages no longer
-   call the email function).
-7. Smoke-check: apply to a job (applicant and employer get emails), change an application
-   status, complete a jobseeker and an employer registration, approve/reject a KYC case as an
-   admin. In `net._http_response` the latest rows should have `status_code = 200`.
-8. **Rotate the leaked service-role key** (only after step 5, otherwise the old trigger would
-   stop sending emails). Two options, Dashboard → Project Settings → API Keys / JWT Keys:
-   - **Preferred: switch to the new API keys.** Create a publishable key and a secret key
-     (`sb_secret_...`), then disable the legacy JWT-based `anon` / `service_role` keys. This
-     revokes the leaked key without logging anyone out. Before disabling, move every client
-     to the new keys: the browser build (`VITE_SUPABASE_ANON_KEY` → the publishable key) and
-     every server-side user of the service key (below). Edge Functions get
-     `SUPABASE_SERVICE_ROLE_KEY` injected by the platform; check after the switch that
-     `kyc-purge-images` and `annual-verification-reset` cron jobs and the `kyc-verify` →
-     `send-notification-email` call still succeed (both compare the bearer with the injected
-     key, so update the cron jobs' bearer tokens to the new secret key).
-   - **Or rotate the legacy JWT secret.** This issues new `anon` and `service_role` keys and
-     invalidates the old ones immediately, **including the anon key and every user session**:
-     all users are logged out and the client build must be redeployed with the new anon key
-     at the same time.
-   Then update every place that holds the service key: the cron jobs' `Authorization`
-   headers (`annual-verification-reset`, `kyc-purge-images`), the local `.env`
-   (`SUPABASE_SERVICE_ROLE_KEY`, used by `scripts/seed-users.js`, `scripts/seed-diagnostic-workers.js`,
-   `scripts/backfill-*-embeddings.js`, `scripts/migrate-employer-legacy-docs.js`), and any CI or
-   password-manager copy. Schema dumps taken before step 5 (e.g. the `prod_schema.sql` used
-   for the local stack) contain the old key: delete them.
+6. Apply `202612100006_email_identity_and_notification_dedupe.sql`, then
+   `supabase functions deploy create-notification`.
+7. Deploy the client build (registration / apply / status pages no longer call the email
+   function; the profile pages no longer send `email` / `role`).
+8. Smoke-check: register a jobseeker, an employer, a homeowner; invite a sub-admin
+   (`users.role = 'admin'`, `admin_access` row); apply to a job (applicant + employer
+   emails, once each even if repeated), change a status, approve/reject a KYC case as an
+   admin; `net._http_response` should show 200s.
+9. **Rotate the leaked service-role key** (only after step 5). Safe sequence:
+   1. Dashboard → Project Settings → API Keys: create a new **secret key** (`sb_secret_...`)
+      and a publishable key if you have none. Do not disable anything yet.
+   2. `supabase secrets set SERVICE_KEY=<the new sb_secret_ key>` (explicit; the functions
+      would also pick up `SUPABASE_SECRET_KEYS` by themselves), and redeploy the functions
+      of step 3 so every instance reads it. From now on the functions accept only the new
+      key as a bearer.
+   3. Update the cron jobs `annual-verification-reset` and `kyc-purge-images` to send
+      `Authorization: Bearer <new secret key>` (they run at 16:05 / 16:15 UTC).
+   4. Update every other holder of the old key: local `.env` `SUPABASE_SERVICE_ROLE_KEY`
+      (used by `scripts/seed-users.js`, `scripts/seed-diagnostic-workers.js`,
+      `scripts/backfill-*-embeddings.js`, `scripts/migrate-employer-legacy-docs.js` — put the
+      new secret key there), CI, password managers; switch the browser build's
+      `VITE_SUPABASE_ANON_KEY` to the publishable key and redeploy the client.
+   5. Verify: invoke both cron functions manually with the new key (200), invoke one with
+      the old JWT (401), apply to a job and complete a KYC check (emails arrive),
+      `net._http_response` shows 200s.
+   6. Only then **disable the legacy JWT-based keys** (API Keys → Legacy). This revokes the
+      leaked key without logging anyone out.
+   7. Delete schema dumps taken before step 5 (e.g. the `prod_schema.sql` used for the local
+      stack): they contain the old key.
 
-Local stack: after applying 0005 the local trigger no longer points at production; with no
-Vault secrets it only logs a warning. To test emails locally, create the two Vault secrets
-with `project_url = http://supabase_kong_PESO-Connect:8000` (the gateway as seen from the DB
-container) and serve the function with `NOTIFICATION_WEBHOOK_SECRET` in its env file.
+   *Alternative:* rotate the legacy **JWT secret** (JWT Keys). New `anon` and `service_role`
+   keys are issued and the old ones stop working at once — including the anon key and every
+   user session: all users are logged out, and the client must be redeployed with the new
+   anon key at the same moment. Edge Functions get the new `SUPABASE_SERVICE_ROLE_KEY`
+   injected; update the cron jobs and every holder in 9.4 the same day.
 
-SQL tests: `supabase/tests/notification_webhook.test.sql`; Vitest:
-`src/services/notificationEmail.test.js`.
+Local stack: after 0005 the local trigger no longer points at production; with no Vault
+secrets it only logs a warning. To test emails locally, create the two Vault secrets with
+`project_url = http://supabase_kong_PESO-Connect:8000` and serve the function with
+`NOTIFICATION_WEBHOOK_SECRET` in its env file (without `RESEND_API_KEY` nothing is sent).
+
+Tests: `supabase/tests/signup_role.test.sql`, `notification_webhook.test.sql`,
+`email_identity_dedupe.test.sql`; Vitest `src/services/notificationEmail.test.js`,
+`src/services/serverKey.test.js`. The older SQL test files insert their own `public.users`
+fixtures, so each drops `on_auth_user_created` inside its own transaction.

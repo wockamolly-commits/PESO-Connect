@@ -8,15 +8,17 @@
 //     (constant time; unset or short env = nobody passes). The body only names
 //     the notification row; the row is re-read by id and the recipient is the
 //     row's user_id, so a payload can never pick the recipient or the text.
-//  2. Other Edge Functions with the service role key (kyc-verify):
-//     Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>, compared in constant
-//     time. Body { type: 'template', templateType, userId, data }; the recipient
+//  2. Other Edge Functions with the server key (kyc-verify):
+//     Authorization: Bearer <server key>, compared in constant time against the
+//     accepted service keys (_shared/serverKey.ts). Body { type: 'template', templateType, userId, data }; the recipient
 //     is users.email of userId, never an address from the body.
 // End-user JWTs, the anon key and calls without credentials are refused.
 
 import { kycEmailTemplateFor } from './kycNotificationEmail.ts'
+import { bearerToken, type EnvGetter, isServiceKey, timingSafeEqual } from './serverKey.ts'
 
-export type EnvGetter = (key: string) => string | undefined
+export { timingSafeEqual }
+export type { EnvGetter }
 export type HeaderGetter = (name: string) => string | null
 
 /** Shorter configured secrets are treated as not configured (fail closed). */
@@ -27,16 +29,6 @@ export type Caller = 'webhook' | 'service'
 export type AuthResult =
   | { ok: true; caller: Caller }
   | { ok: false; status: 401 | 403; error: string }
-
-export function timingSafeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder()
-  const x = enc.encode(a)
-  const y = enc.encode(b)
-  let diff = x.length ^ y.length
-  const len = Math.max(x.length, y.length)
-  for (let i = 0; i < len; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0)
-  return diff === 0
-}
 
 export function authorizeCaller(header: HeaderGetter, env: EnvGetter): AuthResult {
   const webhookSecret = header('x-webhook-secret')
@@ -51,13 +43,9 @@ export function authorizeCaller(header: HeaderGetter, env: EnvGetter): AuthResul
     return { ok: true, caller: 'webhook' }
   }
 
-  const auth = header('authorization') ?? ''
-  const token = /^Bearer\s+/i.test(auth) ? auth.replace(/^Bearer\s+/i, '').trim() : ''
+  const token = bearerToken(header('authorization'))
   if (!token) return { ok: false, status: 401, error: 'Unauthorized' }
-  const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-  if (serviceKey && timingSafeEqual(token, serviceKey)) {
-    return { ok: true, caller: 'service' }
-  }
+  if (isServiceKey(token, env)) return { ok: true, caller: 'service' }
   // An end-user JWT, the anon key or anything else that is not the service key
   return { ok: false, status: 403, error: 'Forbidden' }
 }
@@ -202,9 +190,14 @@ export const DIRECT_TEMPLATES: Record<string, TemplateFn> = {
 // Request handling
 // ---------------------------------------------------------------------------
 
-/** The recipient as read from the database (users + role profile). */
+/**
+ * The recipient as read from the database. `email` and `email_confirmed` must
+ * come from auth.users (never public.users.email, which is only a mirror).
+ */
 export interface Recipient {
   email: string | null
+  /** auth.users.email_confirmed_at is set; nothing is sent to an unproven address. */
+  email_confirmed?: boolean
   name?: string | null
   role?: string | null
   subtype?: string | null
@@ -250,13 +243,16 @@ export function renderNotificationEmail(
 ): RenderedEmail | null {
   const data = isObject(row.data) ? row.data : {}
   switch (row.type) {
+    // Only server-set fields of the row are used (create-notification sets
+    // status, job_title and employer_name from the database); the row's
+    // title / message are client text and never go into an email.
     case 'application_status_change':
-      return template(escapeHtml(row.title), `
-    <h2 style="color: #111827; margin-top: 0;">${escapeHtml(row.title)}</h2>
-    <p style="color: #374151; line-height: 1.6;">${escapeHtml(row.message)}</p>
-    ${data.job_title ? `<p style="color: #6B7280; font-size: 14px;"><strong>Position:</strong> ${escapeHtml(data.job_title)}</p>` : ''}
-    ${data.employer_name ? `<p style="color: #6B7280; font-size: 14px;"><strong>Company:</strong> ${escapeHtml(data.employer_name)}</p>` : ''}
-    <p><a href="${appUrl}/my-applications">View My Applications</a></p>`)
+      return DIRECT_TEMPLATES.APPLICATION_STATUS({
+        applicant_name: displayName(recipient),
+        status: data.status,
+        job_title: data.job_title,
+        employer_name: data.employer_name,
+      }, appUrl)
     case 'application_submitted':
       return DIRECT_TEMPLATES.APPLICATION_RECEIVED({
         applicant_name: displayName(recipient),
@@ -325,6 +321,7 @@ export async function handleNotificationEmail(
     const recipient = await deps.getRecipient(row.user_id)
     const to = String(recipient?.email ?? '').trim()
     if (!recipient || !to) return { status: 200, body: { skipped: true, reason: 'no_recipient' } }
+    if (recipient.email_confirmed !== true) return { status: 200, body: { skipped: true, reason: 'email_unconfirmed' } }
     if (!emailAllowed(recipient, row.type)) {
       return { status: 200, body: { skipped: true, reason: 'notifications_disabled' } }
     }
@@ -341,6 +338,7 @@ export async function handleNotificationEmail(
   const recipient = await deps.getRecipient(userId)
   const to = String(recipient?.email ?? '').trim()
   if (!recipient || !to) return { status: 200, body: { skipped: true, reason: 'no_recipient' } }
+  if (recipient.email_confirmed !== true) return { status: 200, body: { skipped: true, reason: 'email_unconfirmed' } }
   if (!emailAllowed(recipient, null)) {
     return { status: 200, body: { skipped: true, reason: 'notifications_disabled' } }
   }

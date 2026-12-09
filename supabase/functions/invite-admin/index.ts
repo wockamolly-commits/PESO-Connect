@@ -14,6 +14,7 @@
 //      the moment the invitee completes account setup
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { serverKey } from '../_shared/serverKey.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -26,7 +27,7 @@ const jsonResponse = (body: unknown, init: ResponseInit = {}) =>
 const handleCorsPreflightRequest = () => new Response('ok', { headers: corsHeaders })
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 
 // Permissions that can never be delegated to a sub-admin, regardless of what the caller sends.
 const SUPER_ADMIN_ONLY_PERMISSIONS = ['manage_admins', 'manage_system_settings']
@@ -125,14 +126,16 @@ Deno.serve(async (req) => {
 
     // ----------------------------------------------------------------
     // Send the invite — the invitee receives an email with a magic link.
-    // handle_new_user() ignores any role in user_metadata (the browser can set
-    // that metadata at signup), so it creates a plain user row; the invitee is
-    // promoted to admin with the service role right after (202612100004).
+    // handle_new_user() never makes an admin from user_metadata (the browser
+    // can set that metadata at signup), so the invite asks for a plain
+    // user/jobseeker row and the invitee is promoted to admin with the service
+    // role right after (202612100004). The explicit pair also works with the
+    // trigger from before 0004, so this function can be deployed first.
     // ----------------------------------------------------------------
     const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
       normalizedEmail,
       {
-        data: { needs_password_setup: true },
+        data: { role: 'user', subtype: 'jobseeker', needs_password_setup: true },
         redirectTo: `${Deno.env.get('APP_URL') ?? ''}/admin`,
       }
     )

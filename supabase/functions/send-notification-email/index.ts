@@ -15,11 +15,12 @@ import {
   type SendResult,
   type StoredNotification,
 } from '../_shared/notificationEmail.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 
 const env = (key: string) => Deno.env.get(key)
 const RESEND_API_KEY = env('RESEND_API_KEY') ?? ''
 const SUPABASE_URL = env('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = env('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey(env)
 const FROM_EMAIL = env('FROM_EMAIL') || 'onboarding@resend.dev'
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -43,18 +44,28 @@ async function getNotification(id: string): Promise<StoredNotification | null> {
   return data as StoredNotification | null
 }
 
+// The address comes from auth.users (GoTrue admin API), never from
+// public.users.email: that column is a mirror, and only auth.users holds the
+// address the user proved they own.
 async function getRecipient(userId: string): Promise<Recipient | null> {
   const db = supabase()
+  const { data: authData, error: authError } = await db.auth.admin.getUserById(userId)
+  if (authError && authError.status !== 404) {
+    throw new Error(`auth user lookup failed (${authError.status ?? 'unknown'})`)
+  }
+  const authUser = authData?.user
+  if (!authUser) return null
   const { data: user, error } = await db
     .from('users')
-    .select('email, name, first_name, surname, role, subtype, notification_preferences')
+    .select('name, first_name, surname, role, subtype, notification_preferences')
     .eq('id', userId)
     .maybeSingle()
   if (error) throw new Error(`user lookup failed (${error.code ?? 'unknown'})`)
   if (!user) return null
   const personal = [user.first_name, user.surname].map((p) => String(p ?? '').trim()).filter(Boolean).join(' ')
   const recipient: Recipient = {
-    email: user.email,
+    email: authUser.email ?? null,
+    email_confirmed: Boolean(authUser.email_confirmed_at),
     name: String(user.name ?? '').trim() || personal || null,
     role: user.role,
     subtype: user.subtype,

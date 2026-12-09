@@ -98,7 +98,10 @@ export const AuthProvider = ({ children }) => {
 
     // Verification state is written only by the server (RPCs / edge functions);
     // a DB guard rejects client writes, so never send these.
+    // email / role: users.email mirrors auth.users (DB guard) and users.role is
+    // set at signup or by the service role only.
     const SERVER_OWNED_FIELDS = new Set([
+        'email', 'role',
         'is_verified', 'kyc_status', 'kyc_verified_at', 'kyc_id_expires_on',
         'verified_for_year', 'verification_expires_at', 'verification_expired_at',
         'jobseeker_status', 'employer_status',

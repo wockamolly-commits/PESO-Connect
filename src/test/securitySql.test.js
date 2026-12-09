@@ -97,7 +97,10 @@ describe('security SQL hardening artifacts', () => {
 
         expect(config).toMatch(/\[functions\.send-notification-email\]\s+(#[^\n]*\n\s*)*verify_jwt\s*=\s*false/)
         expect(shared).toMatch(/NOTIFICATION_WEBHOOK_SECRET/)
-        expect(shared).toMatch(/timingSafeEqual\(token, serviceKey\)/)
+        expect(shared).toMatch(/isServiceKey\(token, env\)/)
+        // recipient address from auth.users, never public.users.email
+        expect(emailFunction).toMatch(/auth\.admin\.getUserById/)
+        expect(emailFunction).not.toMatch(/select\('email/)
         expect(shared).toMatch(/escapeHtml/)
         // the old relay read the recipient as String(data.email || '')
         expect(shared).not.toMatch(/\(\s*(data|payload|body)\.(email|to)\b/)
@@ -105,7 +108,7 @@ describe('security SQL hardening artifacts', () => {
         expect(emailService).not.toMatch(/functions\.invoke\('send-notification-email'/)
         // no secret value in the webhook migration
         expect(webhookMigration).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}/)
-        expect(webhookMigration).not.toMatch(/sb_secret_/)
+        expect(webhookMigration).not.toMatch(/sb_secret_[A-Za-z0-9]{8,}/)
         expect(webhookMigration).toMatch(/vault\.decrypted_secrets/)
         expect(webhookMigration).toMatch(/x-webhook-secret/)
     })

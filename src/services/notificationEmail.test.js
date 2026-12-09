@@ -33,12 +33,13 @@ const makeDeps = (overrides = {}) => ({
         id: NOTIF_ID,
         user_id: USER_ID,
         type: 'application_status_change',
-        title: 'You were shortlisted',
-        message: 'Good news',
-        data: { job_title: 'Welder' },
+        title: 'Client title',
+        message: 'Client message',
+        data: { job_title: 'Welder', status: 'shortlisted', employer_name: 'ACME' },
     })),
     getRecipient: vi.fn(async () => ({
         email: 'owner@test.local',
+        email_confirmed: true,
         name: 'Juan Dela Cruz',
         role: 'user',
         subtype: 'jobseeker',
@@ -135,8 +136,12 @@ describe('send-notification-email webhook path', () => {
         expect(deps.sendEmail).toHaveBeenCalledTimes(1)
         const [to, subject, html] = deps.sendEmail.mock.calls[0]
         expect(to).toBe('owner@test.local')
-        expect(subject).toBe('You were shortlisted')
+        expect(subject).toBe("You've been shortlisted - Welder")
+        expect(html).toContain('ACME')
         expect(html).not.toContain('forged')
+        // the row's title/message are client text: never in the email
+        expect(html).not.toContain('Client title')
+        expect(html).not.toContain('Client message')
         expect(html).not.toContain(ATTACKER)
     })
 
@@ -162,9 +167,9 @@ describe('send-notification-email webhook path', () => {
     })
 
     it('honours email and application-update preferences', async () => {
-        const off = makeDeps({ getRecipient: vi.fn(async () => ({ email: 'a@test.local', notification_preferences: { email_notifications: false } })) })
+        const off = makeDeps({ getRecipient: vi.fn(async () => ({ email: 'a@test.local', email_confirmed: true, notification_preferences: { email_notifications: false } })) })
         expect((await handleNotificationEmail(webhook, webhookBody(), off)).body).toMatchObject({ skipped: true, reason: 'notifications_disabled' })
-        const appOff = makeDeps({ getRecipient: vi.fn(async () => ({ email: 'a@test.local', notification_preferences: { application_updates: false } })) })
+        const appOff = makeDeps({ getRecipient: vi.fn(async () => ({ email: 'a@test.local', email_confirmed: true, notification_preferences: { application_updates: false } })) })
         expect((await handleNotificationEmail(webhook, webhookBody(), appOff)).body).toMatchObject({ skipped: true })
         expect(off.sendEmail).not.toHaveBeenCalled()
         expect(appOff.sendEmail).not.toHaveBeenCalled()
@@ -180,7 +185,7 @@ describe('send-notification-email webhook path', () => {
 
         const employer = makeDeps({
             getNotification: vi.fn(async () => ({ id: NOTIF_ID, user_id: USER_ID, type: 'new_application', title: 't', message: 'm', data: { job_title: 'Cook', applicant_name: '<script>x</script>' } })),
-            getRecipient: vi.fn(async () => ({ email: 'emp@test.local', name: 'Emp', role: 'employer', representative_name: 'Maria', company_name: 'ACME' })),
+            getRecipient: vi.fn(async () => ({ email: 'emp@test.local', email_confirmed: true, name: 'Emp', role: 'employer', representative_name: 'Maria', company_name: 'ACME' })),
         })
         await handleNotificationEmail(webhook, webhookBody(), employer)
         const [to, subject, html] = employer.sendEmail.mock.calls[0]
@@ -197,7 +202,7 @@ describe('send-notification-email webhook path', () => {
 
         const emp = makeDeps({
             getNotification: js.getNotification,
-            getRecipient: vi.fn(async () => ({ email: 'emp@test.local', role: 'employer', representative_name: 'Maria', company_name: 'ACME' })),
+            getRecipient: vi.fn(async () => ({ email: 'emp@test.local', email_confirmed: true, role: 'employer', representative_name: 'Maria', company_name: 'ACME' })),
         })
         await handleNotificationEmail(webhook, webhookBody(), emp)
         expect(emp.sendEmail.mock.calls[0][1]).toBe('PESO Connect - Employer Registration Received')
@@ -205,7 +210,7 @@ describe('send-notification-email webhook path', () => {
 
         const home = makeDeps({
             getNotification: js.getNotification,
-            getRecipient: vi.fn(async () => ({ email: 'h@test.local', role: 'user', subtype: 'homeowner' })),
+            getRecipient: vi.fn(async () => ({ email: 'h@test.local', email_confirmed: true, role: 'user', subtype: 'homeowner' })),
         })
         expect((await handleNotificationEmail(webhook, webhookBody(), home)).body).toMatchObject({ skipped: true, reason: 'no_template' })
     })
@@ -223,6 +228,42 @@ describe('send-notification-email webhook path', () => {
         })
         expect((await handleNotificationEmail(webhook, webhookBody({ type: 'kyc_status' }), auto)).body).toMatchObject({ skipped: true })
         expect(auto.sendEmail).not.toHaveBeenCalled()
+    })
+})
+
+describe('send-notification-email recipient safety', () => {
+    const webhook = headersOf({ 'x-webhook-secret': SECRET })
+    const service = headersOf({ Authorization: `Bearer ${SERVICE_KEY}` })
+
+    it('sends nothing to an address that is not confirmed in auth.users', async () => {
+        const unconfirmed = () => vi.fn(async () => ({ email: 'victim@test.local', email_confirmed: false, role: 'user', subtype: 'jobseeker' }))
+        const w = makeDeps({ getRecipient: unconfirmed() })
+        expect((await handleNotificationEmail(webhook, webhookBody(), w)).body).toMatchObject({ skipped: true, reason: 'email_unconfirmed' })
+        const sv = makeDeps({ getRecipient: unconfirmed() })
+        expect((await handleNotificationEmail(service, { type: 'template', templateType: 'KYC_APPROVED', userId: USER_ID }, sv)).body)
+            .toMatchObject({ skipped: true, reason: 'email_unconfirmed' })
+        const missingFlag = makeDeps({ getRecipient: vi.fn(async () => ({ email: 'x@test.local' })) })
+        expect((await handleNotificationEmail(webhook, webhookBody(), missingFlag)).body).toMatchObject({ reason: 'email_unconfirmed' })
+        expect(w.sendEmail).not.toHaveBeenCalled()
+        expect(sv.sendEmail).not.toHaveBeenCalled()
+        expect(missingFlag.sendEmail).not.toHaveBeenCalled()
+    })
+
+    it('skips a status row whose status has no email (pending)', async () => {
+        const deps = makeDeps({
+            getNotification: vi.fn(async () => ({ id: NOTIF_ID, user_id: USER_ID, type: 'application_status_change', title: 't', message: 'm', data: { status: 'pending', job_title: 'X' } })),
+        })
+        expect((await handleNotificationEmail(webhook, webhookBody(), deps)).body).toMatchObject({ skipped: true, reason: 'no_template' })
+    })
+
+    it('accepts the new secret API key and then refuses the legacy service JWT', async () => {
+        const env = envOf({
+            NOTIFICATION_WEBHOOK_SECRET: SECRET,
+            SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
+            SUPABASE_SECRET_KEYS: JSON.stringify({ default: 'sb_secret_new' }),
+        })
+        expect(authorizeCaller(headersOf({ Authorization: 'Bearer sb_secret_new' }), env)).toEqual({ ok: true, caller: 'service' })
+        expect(authorizeCaller(headersOf({ Authorization: `Bearer ${SERVICE_KEY}` }), env)).toMatchObject({ ok: false, status: 403 })
     })
 })
 
@@ -256,7 +297,7 @@ describe('send-notification-email service-role path', () => {
     })
 
     it('honours the email preference and falls back to the stored name', async () => {
-        const off = makeDeps({ getRecipient: vi.fn(async () => ({ email: 'a@test.local', notification_preferences: { email_notifications: false } })) })
+        const off = makeDeps({ getRecipient: vi.fn(async () => ({ email: 'a@test.local', email_confirmed: true, notification_preferences: { email_notifications: false } })) })
         expect((await handleNotificationEmail(service, { type: 'template', templateType: 'KYC_UNDER_REVIEW', userId: USER_ID }, off)).body)
             .toMatchObject({ skipped: true, reason: 'notifications_disabled' })
         const named = makeDeps()
