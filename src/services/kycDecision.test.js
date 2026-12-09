@@ -446,6 +446,28 @@ describe('provider-neutral decisions', () => {
         expect(pair(decideKyc(e))).toEqual(['needs_review', 'business_review'])
     })
 
+    it('employer with passing records but review-band identity is low_confidence, not business_review', () => {
+        for (const registry of ['unavailable', 'mismatch']) {
+            // face 0.7 (+0.05 QR boost = 0.75) is in the review band
+            const e = extraction({ selfie_face_matches_id: 0.7, business_doc: bizDoc() })
+            expect(pair(decideKyc(employer({}, { extraction: e, businessRegistry: registry })))).toEqual(['needs_review', 'low_confidence'])
+            const p = extraction({ selfie_face_matches_id: 0.6, pose_performed: 0.7, business_doc: bizDoc({ doc_type: 'sec' }) })
+            const d = decideKyc(employer({ doc_type: 'sec' }, { extraction: p, businessDocType: 'sec', qrPayloads: [], businessRegistry: registry }))
+            expect(pair(d)).toEqual(['needs_review', 'low_confidence'])
+            expect(d.checks.business).toEqual({ pass: true })
+            expect(d.checks.business_registry).toEqual({ pass: false, detail: registry })
+        }
+    })
+
+    it('employer with passing records and identity but no registry is business_review, records pass', () => {
+        const d = decideKyc(employer({}, { businessRegistry: 'unavailable' }))
+        expect(pair(d)).toEqual(['needs_review', 'business_review'])
+        expect(d.checks.business).toEqual({ pass: true })
+        expect(d.checks.business_registry).toEqual({ pass: false, detail: 'unavailable' })
+        const c = decideKyc(employer())
+        expect(c.checks.business_registry).toEqual({ pass: true, detail: 'confirmed' })
+    })
+
     it('employer with no business doc is business_review', () => {
         const d = decideKyc(employer({}, { extraction: extraction({ business_doc: null }) }))
         expect(pair(d)).toEqual(['needs_review', 'business_review'])

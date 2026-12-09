@@ -376,16 +376,11 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
             return out('needs_review', 'qr_untrusted', MSG.review, checks)
         }
         businessQrMatches = officialBizQrs.some((q) => payloadContains(q.payload, doc.registration_number))
-        // Records alone never approve an employer: the registry must confirm.
-        if (registry === 'mismatch') {
-            checks.business = { pass: false, detail: 'registry mismatch' }
-            return out('needs_review', 'business_mismatch', MSG.review, checks)
-        }
-        if (registry !== 'confirmed') {
-            checks.business = { pass: false, detail: 'registry unavailable' }
-            return out('needs_review', 'business_review', MSG.review, checks)
-        }
+        // Every record check passed. The registry result is recorded on its own and
+        // applied after the identity thresholds (step 8), so a business_review never
+        // hides an identity score in the review band.
         checks.business = { pass: true }
+        checks.business_registry = { pass: registry === 'confirmed', detail: registry }
     }
 
     // 6. QR boost
@@ -396,12 +391,16 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
     }
 
     // 7. thresholds
-    if (
+    const identityOk =
         effectiveFace >= T.faceApprove &&
         (pose === null || pose >= T.poseApprove) &&
         (liveness === null || liveness >= T.livenessApprove)
-    ) {
-        return out('approved', 'approved', 'Your identity has been verified.', checks)
+    if (!identityOk) return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
+
+    // 8. employer registry: records alone never approve an employer.
+    if (input.role === 'employer') {
+        if (registry === 'mismatch') return out('needs_review', 'business_mismatch', MSG.review, checks)
+        if (registry !== 'confirmed') return out('needs_review', 'business_review', MSG.review, checks)
     }
-    return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
+    return out('approved', 'approved', 'Your identity has been verified.', checks)
 }
