@@ -5,11 +5,13 @@ import {
   buildEvidence,
   buildJudgementPrompt,
   buildSearchQuery,
+  checkAttempts,
+  claimEvidence,
   decideVerification,
   filterResultUrls,
   parseJudgement,
   RECHECK_WINDOW_MS,
-  shouldSkipRecheck,
+  recheckBlock,
   type SearchResult,
 } from '../_shared/schoolVerification.ts'
 
@@ -79,8 +81,15 @@ Deno.serve(async (req) => {
     return jsonResponse({ status: 'pending' })
   }
 
-  // Re-check limit: one paid check per row per 24 h (missing-key outcomes excepted).
-  if (shouldSkipRecheck(school.evidence)) return jsonResponse({ status: 'pending' })
+  // Re-check limits: one paid check per row per 24 h (missing-key outcomes excepted) and
+  // MAX_CHECK_ATTEMPTS paid checks per row in total. Stored evidence is left as it is, so
+  // an admin still sees what the last check found.
+  const blocked = recheckBlock(school.evidence)
+  if (blocked === 'max_attempts') return jsonResponse({ status: 'pending', reason: 'max_attempts' })
+  if (blocked) return jsonResponse({ status: 'pending' })
+
+  // Checks of this row that reached the paid calls. Carried on every evidence write below.
+  let attempts = checkAttempts(school.evidence)
 
   // Fail closed: every outcome that is not a verified approval ends here.
   // Evidence is only written while the row is still pending; no other column changes.
@@ -90,6 +99,7 @@ Deno.serve(async (req) => {
         checkedAt: new Date().toISOString(),
         outcome: 'pending',
         reason,
+        attempts,
         ...(extra as { officialName?: string; confidence?: string; evidenceUrls?: string[] }),
       })
       await supabase.from('schools').update({ evidence }).eq('id', school.id).eq('status', 'pending')
@@ -142,17 +152,17 @@ Deno.serve(async (req) => {
       .select('status, evidence')
       .eq('id', school.id)
       .maybeSingle()
-    if (freshError || !fresh || fresh.status !== 'pending' || shouldSkipRecheck(fresh.evidence)) {
-      return jsonResponse({ status: 'pending' })
-    }
-    const claimBase = fresh.evidence && typeof fresh.evidence === 'object' && !Array.isArray(fresh.evidence)
-      ? fresh.evidence
-      : {}
+    if (freshError || !fresh || fresh.status !== 'pending') return jsonResponse({ status: 'pending' })
+    const freshBlock = recheckBlock(fresh.evidence)
+    if (freshBlock === 'max_attempts') return jsonResponse({ status: 'pending', reason: 'max_attempts' })
+    if (freshBlock) return jsonResponse({ status: 'pending' })
+    // The claim also counts this check (attempts + 1): it is the last step before the paid calls.
+    const claim = claimEvidence(fresh.evidence, new Date().toISOString())
     const claimStale = new Date(Date.now() - CLAIM_TTL_MS).toISOString()
     const checkStale = new Date(Date.now() - RECHECK_WINDOW_MS).toISOString()
     const { data: claimed, error: claimError } = await supabase
       .from('schools')
-      .update({ evidence: { ...claimBase, checking_at: new Date().toISOString() } })
+      .update({ evidence: claim })
       .eq('id', school.id)
       .eq('status', 'pending')
       .or(`evidence->>checking_at.is.null,evidence->>checking_at.lt.${claimStale}`)
@@ -161,6 +171,7 @@ Deno.serve(async (req) => {
     if (claimError || !Array.isArray(claimed) || claimed.length !== 1) {
       return jsonResponse({ status: 'pending' })
     }
+    attempts = checkAttempts(claim)
 
     // One search.
     let results: SearchResult[] = []
@@ -230,6 +241,7 @@ Deno.serve(async (req) => {
       officialName: decision.officialName,
       confidence: judgement.confidence,
       evidenceUrls: decision.evidenceUrls,
+      attempts,
     })
     const { data: applied, error: applyError } = await supabase.rpc('school_apply_verification', {
       p_school_id: school.id,

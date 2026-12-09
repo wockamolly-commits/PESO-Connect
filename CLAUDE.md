@@ -53,6 +53,18 @@ Supabase Postgres. Key tables (see `sql/` for migrations — applied in roughly 
 
 RLS policies are spread across the migration files; check `phase2_public_read_policies.sql`, `add_applicant_update_policy.sql` etc. when touching read/write access.
 
+#### Schools
+Migrations `supabase/migrations/202612090002`–`0009` (order and warnings in `supabase/migrations/README.md`; SQL tests in `supabase/tests/`, local database only).
+- Tables (RLS on, no client policies; all access through SECURITY DEFINER RPCs):
+  - `public.schools` — the directory. `status` is `approved` / `pending` / `rejected`; rows are never deleted. A merged school is `rejected` with `merged_into` set. `name_norm` is a stored generated column from `school_name_norm()`, which must stay identical to `src/utils/schoolName.js` and `supabase/functions/_shared/schoolName.ts`; changing the normaliser means rewriting the stored values.
+  - `public.hire_records` — one permanent row per hire, written by a trigger on `applications.status`; it outlives the application, job and jobseeker.
+  - `public.school_legacy_map_log` — what each profile's `school_name` was before the one-time mapping (`source = 'migration'`) or an admin link (`source = 'admin'`) changed it.
+- `jobseeker_profiles.school_id` + `school_name` are ONE value. **Write contract:** always write `school_id` together with the exact official `school_name`, resolved with `resolveSchoolPair()` (`src/services/schoolService.js`) right before saving. A school can be renamed or merged while a form is open; a stale pair loses the link.
+- Triggers on `jobseeker_profiles`: `trg_jobseeker_profiles_school_link` clears a `school_id` whose school is missing, rejected or whose normalised name differs from `school_name` (it never raises, so clients that only write `school_name` keep working); the two re-verification triggers flag a verified profile when the normalised `school_name` changes. All three are skipped only while the transaction-local setting `peso.school_system_update` is `'1'`. Set it only inside a SECURITY DEFINER system function, around its own UPDATE, with `set_config(..., true)`, and reset it straight after. It must never be settable from an exposed function that lets a client choose the profile values, and never session-wide.
+- Client RPCs: `list_schools`, `get_school` (follows `merged_into` to the surviving school), `submit_school`. Admin RPCs need `manage_schools`: `admin_list_schools`, `admin_review_school`, `admin_add_school`, `admin_list_unlinked_school_names`, `admin_link_typed_school`. `get_school_hiring_stats(p_graduates_only)` needs `view_school_hiring`. Both permissions are in `src/utils/adminPermissions.js`.
+- UI: `src/components/forms/SchoolPicker.jsx` (registration step 4 and profile edit), `src/components/admin/SchoolDirectorySection.jsx` (admin Schools section), `src/pages/admin/SchoolHiring.jsx`.
+- Edge function `verify-school` checks a school a jobseeker typed (one Tavily search + one Cohere call; decision logic in `_shared/schoolVerification.ts`, which fails closed) and applies the result through `school_apply_verification` (service role only). It needs the `TAVILY_API_KEY` secret (and the existing `COHERE_API_KEY`); without it schools stay pending for an admin.
+
 ### Messaging
 `src/services/messagingService.js` wraps conversations/messages and subscribes to Supabase Realtime (`postgres_changes`). Messaging UI components in `src/components/messaging` use **snake_case** field names that mirror the DB (`participant_info`, `unread_count`, …) — do not camelCase them at the component boundary.
 
@@ -74,5 +86,6 @@ Test files live next to source (`*.test.jsx`/`*.test.js`). `src/test/setup.js` w
 
 - **"Homeowner" vs "individual"**: UI/routes say `homeowner`; DB role + table say `individual`. `/register/individual` is redirected to `/register/homeowner`. Don't "fix" one to match the other.
 - Firebase migration is complete. `src/config/firebase.js` may still exist but nothing should import it — always use `src/config/supabase.js`.
+- **School pair**: never write `school_id` or `school_name` on their own. Call `resolveSchoolPair()` right before saving and write both values it returns (see Architecture → Database → Schools).
 - Every route in `App.jsx` is individually wrapped in `<ErrorBoundary>` — keep that pattern when adding new routes.
 - After any mutation of a user's own profile, call `fetchUserData(user.id)` from `AuthContext` so the merged cache + localStorage stay current.

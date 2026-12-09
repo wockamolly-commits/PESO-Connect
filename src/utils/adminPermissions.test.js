@@ -9,6 +9,7 @@ import {
     SUPER_ADMIN_ONLY_PERMISSIONS,
     SECTION_PERMISSIONS,
 } from './adminPermissions'
+import * as adminPermissions from './adminPermissions'
 
 const superAdminRow = {
     admin_level: 'admin',
@@ -276,6 +277,17 @@ describe('school permissions', () => {
         const visible = getVisibleAdminSections(subAdminReadOnly)
         expect(visible).not.toContain('schools')
         expect(visible).not.toContain('school_hiring')
+    })
+
+    it('a sub-admin granted every permission sees both school sections, but not admin management', () => {
+        const visible = getVisibleAdminSections(subAdminWithAll)
+        expect(visible).toContain('schools')
+        expect(visible).toContain('school_hiring')
+        expect(visible).not.toContain('admin_management')
+    })
+
+    it('gate School Hiring by permission alone: there is no separate on/off switch', () => {
+        expect(adminPermissions).not.toHaveProperty('SCHOOL_HIRING_ENABLED')
     })
 
     it('have human labels', () => {

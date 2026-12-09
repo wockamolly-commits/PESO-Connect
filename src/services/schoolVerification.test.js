@@ -9,6 +9,10 @@ import {
     filterResultUrls,
     parseJudgement,
     shouldSkipRecheck,
+    MAX_CHECK_ATTEMPTS,
+    checkAttempts,
+    claimEvidence,
+    recheckBlock,
 } from '../../supabase/functions/_shared/schoolVerification.ts'
 
 const PROV = 'Negros Occidental'
@@ -345,6 +349,78 @@ describe('shouldSkipRecheck', () => {
         for (const bad of [null, undefined, 'x', 5, [], {}, { checked_at: 5 }, { checked_at: 'garbage' }]) {
             expect(shouldSkipRecheck(bad, now)).toBe(false)
         }
+    })
+})
+
+describe('automatic check limit', () => {
+    const now = Date.parse('2026-12-09T12:00:00Z')
+    const old = { checked_at: '2026-12-01T00:00:00Z', outcome: 'pending', reason: 'low_confidence' }
+
+    it('allows three automatic checks per school', () => {
+        expect(MAX_CHECK_ATTEMPTS).toBe(3)
+    })
+
+    it('reads the number of checks already made, 0 when absent or malformed', () => {
+        expect(checkAttempts({ ...old, attempts: 2 })).toBe(2)
+        for (const bad of [null, undefined, 'x', 5, [], {}, { attempts: '2' }, { attempts: -1 }, { attempts: 1.5 }, { attempts: NaN }, { attempts: null }]) {
+            expect(checkAttempts(bad)).toBe(0)
+        }
+    })
+
+    it('does not block a school that was never checked or whose last check is over 24h old', () => {
+        expect(recheckBlock(null, now)).toBeNull()
+        expect(recheckBlock(old, now)).toBeNull()
+        expect(recheckBlock({ ...old, attempts: 1 }, now)).toBeNull()
+        expect(recheckBlock({ ...old, attempts: 2 }, now)).toBeNull()
+    })
+
+    it('blocks with max_attempts once three checks were made, however old the last one is', () => {
+        expect(recheckBlock({ ...old, attempts: 3 }, now)).toBe('max_attempts')
+        expect(recheckBlock({ ...old, attempts: 7 }, now)).toBe('max_attempts')
+        expect(recheckBlock({ attempts: 3 }, now)).toBe('max_attempts')
+        // a missing-key note does not lift the cap either
+        expect(recheckBlock({ noted_at: '2026-12-09T11:00:00Z', reason: 'missing_tavily_key', attempts: 3 }, now)).toBe('max_attempts')
+    })
+
+    it('still blocks a recent check below the cap (the 24h rule is unchanged)', () => {
+        const recent = { ...old, checked_at: '2026-12-09T06:00:00Z' }
+        expect(recheckBlock(recent, now)).toBe('checked_recently')
+        expect(recheckBlock({ ...recent, attempts: 1 }, now)).toBe('checked_recently')
+        expect(recheckBlock({ ...recent, attempts: 3 }, now)).toBe('max_attempts')
+        expect(recheckBlock({ ...recent, reason: 'missing_tavily_key', attempts: 2 }, now)).toBeNull()
+    })
+
+    it('claims a row by stamping checking_at and counting the attempt, keeping the rest', () => {
+        expect(claimEvidence(null, 'T1')).toEqual({ checking_at: 'T1', attempts: 1 })
+        expect(claimEvidence('garbage', 'T1')).toEqual({ checking_at: 'T1', attempts: 1 })
+        expect(claimEvidence([1, 2], 'T1')).toEqual({ checking_at: 'T1', attempts: 1 })
+        expect(claimEvidence({ ...old, official_name: 'X', attempts: 2, checking_at: 'T0' }, 'T1'))
+            .toEqual({ ...old, official_name: 'X', attempts: 3, checking_at: 'T1' })
+        expect(claimEvidence({ ...old, attempts: 'many' }, 'T1')).toEqual({ ...old, attempts: 1, checking_at: 'T1' })
+    })
+
+    it('three claims in a row reach the cap', () => {
+        let evidence = null
+        for (let i = 0; i < 3; i++) {
+            expect(recheckBlock(evidence, now)).toBeNull()
+            evidence = claimEvidence(evidence, 'T')
+        }
+        expect(recheckBlock(evidence, now)).toBe('max_attempts')
+    })
+
+    it('carries the attempt count through every evidence write', () => {
+        const e = buildEvidence({ checkedAt: 't', outcome: 'pending', reason: 'low_confidence', attempts: 2 })
+        expect(e.attempts).toBe(2)
+        expect(buildEvidence({ checkedAt: 't', outcome: 'pending', reason: 'missing_tavily_key', attempts: 3 }).attempts).toBe(3)
+        expect(buildEvidence({ checkedAt: 't', outcome: 'approved', reason: 'ok', attempts: 1 }).attempts).toBe(1)
+        // nothing to carry: the key is left out
+        for (const none of [undefined, 0, -1, 1.5, '2', NaN]) {
+            expect(buildEvidence({ checkedAt: 't', outcome: 'pending', reason: 'x', attempts: none })).not.toHaveProperty('attempts')
+        }
+        // a result write after a claim keeps the cap working
+        const afterClaim = claimEvidence({ ...old, attempts: 2 }, 'T')
+        const written = buildEvidence({ checkedAt: '2026-12-01T00:00:00Z', outcome: 'pending', reason: 'no_results', attempts: checkAttempts(afterClaim) })
+        expect(recheckBlock(written, now)).toBe('max_attempts')
     })
 })
 

@@ -61,6 +61,8 @@ const NEIGHBOUR_STOP = new Set([...STOPWORDS, ...ACRONYM_SKIP])
 
 export const WINDOW_CHARS = 300
 export const RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000
+/** Automatic (paid) checks allowed per school row, ever. After that only an admin decides. */
+export const MAX_CHECK_ATTEMPTS = 3
 
 type Span = { start: number; end: number }
 type Tok = { w: string; f: string; s: number; e: number }
@@ -381,6 +383,34 @@ export function shouldSkipRecheck(evidence: unknown, now: number = Date.now()): 
   return age >= 0 && age < RECHECK_WINDOW_MS
 }
 
+/** How many checks of this row already reached the paid calls (evidence.attempts); 0 when absent or malformed. */
+export function checkAttempts(evidence: unknown): number {
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) return 0
+  const n = (evidence as Record<string, unknown>).attempts
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0
+}
+
+/**
+ * Why no API call may be made for this row right now, or null when a check may run.
+ *   'max_attempts'     - MAX_CHECK_ATTEMPTS checks were already made; never lifted by time.
+ *   'checked_recently' - the 24 h rule of shouldSkipRecheck.
+ */
+export function recheckBlock(evidence: unknown, now: number = Date.now()): 'max_attempts' | 'checked_recently' | null {
+  if (checkAttempts(evidence) >= MAX_CHECK_ATTEMPTS) return 'max_attempts'
+  return shouldSkipRecheck(evidence, now) ? 'checked_recently' : null
+}
+
+/**
+ * Evidence to store when a request claims the row, just before the paid calls: everything
+ * already there, the claim time, and this check counted in attempts.
+ */
+export function claimEvidence(evidence: unknown, nowIso: string): Record<string, unknown> {
+  const base = evidence && typeof evidence === 'object' && !Array.isArray(evidence)
+    ? (evidence as Record<string, unknown>)
+    : {}
+  return { ...base, checking_at: nowIso, attempts: checkAttempts(evidence) + 1 }
+}
+
 export function buildSearchQuery(submitted: SubmittedSchool): string {
   return `${submitted.name} ${submitted.city} ${submitted.province} Philippines school`
     .replace(/\s+/g, ' ')
@@ -469,6 +499,8 @@ export function buildEvidence(input: {
   officialName?: string
   confidence?: string
   evidenceUrls?: string[]
+  /** Checks that reached the paid calls so far; carried on every write so the cap survives. */
+  attempts?: number
 }): Record<string, unknown> {
   // Missing configuration is not a check: it must never start the 24 h limit.
   const notChecked = ['missing_tavily_key', 'missing_cohere_key'].includes(String(input.reason).trim())
@@ -485,5 +517,6 @@ export function buildEvidence(input: {
     .slice(0, 5)
     .map((u) => scrub(u, 300))
   if (urls.length) out.evidence_urls = urls
+  if (typeof input.attempts === 'number' && Number.isInteger(input.attempts) && input.attempts > 0) out.attempts = input.attempts
   return out
 }

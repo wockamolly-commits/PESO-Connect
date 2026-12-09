@@ -123,10 +123,6 @@ const PERMISSION_LABELS = {
     manage_schools: 'Manage schools',
 }
 
-// The sidebar shows the School Hiring item only while this is true; it is rendered
-// in pages/admin/Dashboard.jsx.
-export const SCHOOL_HIRING_ENABLED = true
-
 /**
  * Converts a permission key to a human-readable label.
  * e.g. 'manage_system_settings' → 'Manage System Settings'

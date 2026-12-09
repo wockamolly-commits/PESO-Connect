@@ -2,7 +2,7 @@ import {
     Shield, User, LogOut, ChevronRight,
     LayoutDashboard, ClipboardList, Building2, Users, UserCog, Settings, Download, RefreshCw, Sparkles, CalendarDays, GraduationCap, School
 } from 'lucide-react'
-import { getVisibleAdminSections, isSuperAdmin, SCHOOL_HIRING_ENABLED } from '../../utils/adminPermissions'
+import { getVisibleAdminSections, isSuperAdmin } from '../../utils/adminPermissions'
 
 const ALL_NAV_ITEMS = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -20,7 +20,7 @@ const ALL_NAV_ITEMS = [
 
 const AdminSidebar = ({ activeSection, sidebarOpen, setSidebarOpen, userData, adminAccess, onLogout, onSectionChange, sectionBadges = {} }) => {
     const visibleSectionIds = getVisibleAdminSections(adminAccess)
-    const navItems = ALL_NAV_ITEMS.filter(item => visibleSectionIds.includes(item.id) && (item.id !== 'school_hiring' || SCHOOL_HIRING_ENABLED))
+    const navItems = ALL_NAV_ITEMS.filter(item => visibleSectionIds.includes(item.id))
     const isSuper = isSuperAdmin(adminAccess)
 
     return (
