@@ -204,15 +204,30 @@ describe('runIdentityCheck single retry on 500/503', () => {
         expect(d.sleep).not.toHaveBeenCalled()
     })
 
-    it('budget exceeded (more than 50 s since the first attempt) -> no retry', async () => {
-        let t = 0
+    // first now() call = start of the check, second = when the first attempt ended
+    const endsAt = (ms) => {
+        const times = [0, ms]
+        return vi.fn(() => times.shift() ?? ms)
+    }
+
+    it('first attempt ends at 41 s (over the 40 s budget) -> no retry', async () => {
         const d = retryDeps(seq(res(503, googleError(503, 'UNAVAILABLE')), res(200, geminiBody(fixture))), {
-            now: vi.fn(() => { const v = t; t += 51_000; return v }),
+            now: endsAt(41_000),
         })
         const r = await runIdentityCheck(request(), d)
         expect(r).toMatchObject({ providerOutcome: 'transient', httpStatus: 503 })
         expect(d.fetch).toHaveBeenCalledTimes(1)
         expect(d.sleep).not.toHaveBeenCalled()
+    })
+
+    it('first attempt ends at 39 s (within the 40 s budget) -> retries', async () => {
+        const d = retryDeps(seq(res(503, googleError(503, 'UNAVAILABLE')), res(200, geminiBody(fixture))), {
+            now: endsAt(39_000),
+        })
+        const r = await runIdentityCheck(request(), d)
+        expect(r).toMatchObject({ providerOutcome: 'ok', httpStatus: 200 })
+        expect(d.fetch).toHaveBeenCalledTimes(2)
+        expect(d.sleep).toHaveBeenCalledWith(2000)
     })
 
     it('logs only status, attempt and classification, never a body', async () => {

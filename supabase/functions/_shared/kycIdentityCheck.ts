@@ -13,12 +13,17 @@ import { buildGeminiRequest, buildKycPrompt, parseKycResponse } from './kycGemin
 import { classifyGeminiResponse, resolveKycProviders } from './kycProviders.ts'
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'
-export const GEMINI_TIMEOUT_MS = 45_000
+/** Free-tier calls were seen taking up to 43 s, so 45 s was too tight. */
+export const GEMINI_TIMEOUT_MS = 75_000
 /** Google's JSON error bodies are small; anything bigger is not read. */
 const MAX_ERROR_BODY_CHARS = 16 * 1024
 export const RETRY_DELAY_MS = 2_000
-/** No retry is started once this much time has passed since the first attempt began. */
-export const RETRY_BUDGET_MS = 50_000
+/**
+ * No retry is started once this much time has passed since the first attempt began.
+ * Worst case: 40 s + RETRY_DELAY_MS + GEMINI_TIMEOUT_MS = about 117 s, under the
+ * 150 s Supabase Edge Function wall-clock limit.
+ */
+export const RETRY_BUDGET_MS = 40_000
 
 export interface IdentityCheckDeps {
     env: (k: string) => string | undefined
