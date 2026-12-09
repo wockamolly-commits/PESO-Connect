@@ -5,10 +5,15 @@ vi.mock('../../services/schoolService', () => ({
     adminListSchools: vi.fn(),
     adminReviewSchool: vi.fn(),
     adminAddSchool: vi.fn(),
+    adminListUnlinkedSchoolNames: vi.fn(),
+    adminLinkTypedSchool: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-import { adminListSchools, adminReviewSchool, adminAddSchool } from '../../services/schoolService'
+import {
+    adminListSchools, adminReviewSchool, adminAddSchool,
+    adminListUnlinkedSchoolNames, adminLinkTypedSchool,
+} from '../../services/schoolService'
 import { SchoolDirectorySection } from './SchoolDirectorySection'
 
 const pendingSchool = {
@@ -42,6 +47,8 @@ beforeEach(() => {
     vi.clearAllMocks()
     adminReviewSchool.mockResolvedValue(undefined)
     listByStatus({ pending: [pendingSchool], approved: [], rejected: [] })
+    adminListUnlinkedSchoolNames.mockResolvedValue([])
+    adminLinkTypedSchool.mockResolvedValue(0)
 })
 
 describe('SchoolDirectorySection', () => {
@@ -274,5 +281,188 @@ describe('SchoolDirectorySection', () => {
         await screen.findByText('Sn Carlos Colege')
         fireEvent.click(screen.getByRole('button', { name: 'Merge' }))
         expect(await screen.findByText('Showing the first 10. Refine your search to see more.')).toBeInTheDocument()
+    })
+})
+
+describe('SchoolDirectorySection: unlinked names', () => {
+    const typedTech = { typed_name: 'San Carlos City Technical School', profiles: 25, hired_profiles: 4, total_count: 2 }
+    const typedOne = { typed_name: 'Codcod National High School', profiles: 1, hired_profiles: 0, total_count: 2 }
+
+    const openTab = async () => {
+        const utils = render(<SchoolDirectorySection onChanged={onChanged} />)
+        fireEvent.click(screen.getByRole('tab', { name: 'Unlinked names' }))
+        return utils
+    }
+    const rowFor = (name) => screen.getByText(name).closest('tr')
+    let onChanged
+
+    beforeEach(() => {
+        onChanged = vi.fn()
+        adminListUnlinkedSchoolNames.mockResolvedValue([typedTech, typedOne])
+        listByStatus({ pending: [pendingSchool], approved: [targetSchool], rejected: [] })
+    })
+
+    it('is the fourth tab, after Rejected', () => {
+        render(<SchoolDirectorySection />)
+        expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pending review', 'Approved', 'Rejected', 'Unlinked names'])
+    })
+
+    it('lists the typed names with their profile counts, the explanation and the hint', async () => {
+        await openTab()
+        expect(await screen.findByText('San Carlos City Technical School')).toBeInTheDocument()
+        expect(adminListUnlinkedSchoolNames).toHaveBeenCalledWith({ search: '', limit: 20, offset: 0 })
+        expect(adminListSchools).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'unlinked' }))
+
+        expect(screen.getByText('School names jobseekers typed before the school list existed. Link each to the matching school so their hires count under it.')).toBeInTheDocument()
+        expect(screen.getByText('School not in the list? Add it first with Add school.')).toBeInTheDocument()
+
+        expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Typed name', 'Profiles', 'Profiles with hires', 'Action'])
+        const cells = within(rowFor('San Carlos City Technical School')).getAllByRole('cell').map((c) => c.textContent)
+        expect(cells.slice(0, 3)).toEqual(['San Carlos City Technical School', '25', '4'])
+        expect(within(rowFor('Codcod National High School')).getAllByRole('cell').map((c) => c.textContent).slice(0, 3))
+            .toEqual(['Codcod National High School', '1', '0'])
+        // none of the school review actions are offered here
+        expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull()
+    })
+
+    it('opens on this tab when asked to', async () => {
+        render(<SchoolDirectorySection initialTab="unlinked" />)
+        expect(screen.getByRole('tab', { name: 'Unlinked names' })).toHaveAttribute('aria-selected', 'true')
+        expect(await screen.findByText('San Carlos City Technical School')).toBeInTheDocument()
+        expect(adminListSchools).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'pending' }))
+    })
+
+    it('shows the empty state', async () => {
+        adminListUnlinkedSchoolNames.mockResolvedValue([])
+        await openTab()
+        expect(await screen.findByText('No unlinked school names.')).toBeInTheDocument()
+        expect(screen.queryByRole('table')).toBeNull()
+    })
+
+    it('links a typed name to an approved school after confirmation, then reloads and reports the count', async () => {
+        adminLinkTypedSchool.mockResolvedValue(25)
+        await openTab()
+        await screen.findByText('San Carlos City Technical School')
+        fireEvent.click(within(rowFor('San Carlos City Technical School')).getByRole('button', { name: 'Link to school…' }))
+
+        // the approved-school search starts from the typed name
+        const searchBox = screen.getByLabelText('Search approved schools')
+        expect(searchBox).toHaveValue('San Carlos City Technical School')
+        await waitFor(() => expect(adminListSchools).toHaveBeenCalledWith(
+            expect.objectContaining({ status: 'approved', search: 'San Carlos City Technical School' })
+        ))
+
+        const continueButton = screen.getByRole('button', { name: 'Link to selected school' })
+        expect(continueButton).toBeDisabled()
+        fireEvent.click(await screen.findByRole('radio', { name: /San Carlos College/ }))
+        fireEvent.click(continueButton)
+
+        const dialog = screen.getByRole('dialog')
+        expect(dialog).toHaveTextContent(
+            'Link 25 jobseeker profiles typed as “San Carlos City Technical School” to “San Carlos College” (San Carlos City, Negros Occidental)? '
+            + 'Their school name will be changed to the official name. This does not ask them to re-verify.'
+        )
+        expect(adminLinkTypedSchool).not.toHaveBeenCalled()
+
+        // after linking, the name is gone from the list
+        adminListUnlinkedSchoolNames.mockResolvedValue([{ ...typedOne, total_count: 1 }])
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Link profiles' }))
+
+        await waitFor(() => expect(adminLinkTypedSchool).toHaveBeenCalledWith({
+            typedName: 'San Carlos City Technical School', schoolId: 's9',
+        }))
+        expect(await screen.findByText('Linked 25 jobseeker profiles to San Carlos College.')).toBeInTheDocument()
+        await waitFor(() => expect(screen.queryByText('San Carlos City Technical School')).toBeNull())
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(adminListUnlinkedSchoolNames).toHaveBeenCalledTimes(2)
+        expect(onChanged).toHaveBeenCalled()
+        expect(adminReviewSchool).not.toHaveBeenCalled()
+    })
+
+    it('words the confirmation for a single profile', async () => {
+        await openTab()
+        await screen.findByText('Codcod National High School')
+        fireEvent.click(within(rowFor('Codcod National High School')).getByRole('button', { name: 'Link to school…' }))
+        fireEvent.click(await screen.findByRole('radio', { name: /San Carlos College/ }))
+        fireEvent.click(screen.getByRole('button', { name: 'Link to selected school' }))
+        expect(screen.getByRole('dialog')).toHaveTextContent('Link 1 jobseeker profile typed as “Codcod National High School” to “San Carlos College”')
+    })
+
+    it('does nothing when the confirmation is cancelled', async () => {
+        await openTab()
+        await screen.findByText('San Carlos City Technical School')
+        fireEvent.click(within(rowFor('San Carlos City Technical School')).getByRole('button', { name: 'Link to school…' }))
+        fireEvent.click(await screen.findByRole('radio', { name: /San Carlos College/ }))
+        fireEvent.click(screen.getByRole('button', { name: 'Link to selected school' }))
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(adminLinkTypedSchool).not.toHaveBeenCalled()
+        expect(screen.getByText('San Carlos City Technical School')).toBeInTheDocument()
+    })
+
+    it('shows the error and keeps the row when linking fails', async () => {
+        adminLinkTypedSchool.mockRejectedValue(Object.assign(
+            new Error('You can only link to an approved school. Search again and choose another.'), { userFacing: true },
+        ))
+        await openTab()
+        await screen.findByText('San Carlos City Technical School')
+        fireEvent.click(within(rowFor('San Carlos City Technical School')).getByRole('button', { name: 'Link to school…' }))
+        fireEvent.click(await screen.findByRole('radio', { name: /San Carlos College/ }))
+        fireEvent.click(screen.getByRole('button', { name: 'Link to selected school' }))
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Link profiles' }))
+
+        expect(await screen.findByText('You can only link to an approved school. Search again and choose another.')).toBeInTheDocument()
+        expect(screen.getByRole('alert')).toHaveTextContent('You can only link to an approved school.')
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(screen.getByText('San Carlos City Technical School')).toBeInTheDocument()
+        expect(screen.queryByText(/^Linked /)).toBeNull()
+        expect(onChanged).not.toHaveBeenCalled()
+        expect(adminListUnlinkedSchoolNames).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows a generic message for an unexpected failure', async () => {
+        adminLinkTypedSchool.mockRejectedValue(new Error('relation does not exist'))
+        await openTab()
+        await screen.findByText('San Carlos City Technical School')
+        fireEvent.click(within(rowFor('San Carlos City Technical School')).getByRole('button', { name: 'Link to school…' }))
+        fireEvent.click(await screen.findByRole('radio', { name: /San Carlos College/ }))
+        fireEvent.click(screen.getByRole('button', { name: 'Link to selected school' }))
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Link profiles' }))
+        expect(await screen.findByText("We couldn't complete that. Please try again.")).toBeInTheDocument()
+        expect(screen.queryByText(/relation does not exist/)).toBeNull()
+    })
+
+    it('searches and pages like the other tabs', async () => {
+        const page = (offset) => Array.from({ length: offset === 40 ? 5 : 20 }, (_, i) => ({
+            typed_name: `Typed ${offset + i}`, profiles: 2, hired_profiles: 0, total_count: 45,
+        }))
+        adminListUnlinkedSchoolNames.mockImplementation(async ({ offset }) => page(offset))
+        await openTab()
+        await screen.findByText('Typed 0')
+        expect(screen.getByText('Page 1 of 3 (45 names)')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+        expect(await screen.findByText('Typed 20')).toBeInTheDocument()
+        expect(adminListUnlinkedSchoolNames).toHaveBeenLastCalledWith({ search: '', limit: 20, offset: 20 })
+
+        fireEvent.change(screen.getByLabelText('Search typed names'), { target: { value: ' tech ' } })
+        await waitFor(() => expect(adminListUnlinkedSchoolNames).toHaveBeenLastCalledWith({ search: 'tech', limit: 20, offset: 0 }))
+    })
+
+    it('shows a load error with retry', async () => {
+        adminListUnlinkedSchoolNames.mockRejectedValueOnce(Object.assign(new Error("You don't have permission to manage schools."), { userFacing: true }))
+        await openTab()
+        expect(await screen.findByText("You don't have permission to manage schools.")).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(await screen.findByText('San Carlos City Technical School')).toBeInTheDocument()
+    })
+
+    it('clears the typed names immediately when switching back to a school tab', async () => {
+        await openTab()
+        await screen.findByText('San Carlos City Technical School')
+        fireEvent.click(screen.getByRole('tab', { name: 'Pending review' }))
+        expect(screen.queryByText('San Carlos City Technical School')).toBeNull()
+        expect(screen.queryByRole('table')).toBeNull()
+        expect(await screen.findByText('Sn Carlos Colege')).toBeInTheDocument()
     })
 })

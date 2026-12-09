@@ -197,6 +197,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const [sidebarOpen, setSidebarOpen] = useState(true)
     const [reverificationQueue, setReverificationQueue] = useState([])
     const [pendingSchoolCount, setPendingSchoolCount] = useState(0)
+    const [schoolsInitialTab, setSchoolsInitialTab] = useState('pending')
     const [sectionRows, setSectionRows] = useState({
         employers: [],
         jobseekers: [],
@@ -761,6 +762,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     }
 
     const handleSectionChange = (sectionId) => {
+        setSchoolsInitialTab('pending')
         setActiveSection(sectionId)
         setSearchQuery('')
         setShowFilters(false)
@@ -1030,7 +1032,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
 
                     {activeSection === 'schools' && (
                         canManageSchools
-                            ? <SchoolDirectorySection onChanged={refreshPendingSchoolCount} />
+                            ? <SchoolDirectorySection initialTab={schoolsInitialTab} onChanged={refreshPendingSchoolCount} />
                             : renderUnauthorized('Schools')
                     )}
 
@@ -1038,7 +1040,12 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                         hasAdminPermission(adminAccess, 'view_school_hiring')
                             ? <SchoolHiring
                                 canManageSchools={canManageSchools}
-                                onOpenSchools={() => handleSectionChange('schools')}
+                                onOpenSchools={() => {
+                                    handleSectionChange('schools')
+                                    // Unverified hires come from pending schools or from typed names that
+                                    // are linked to no school: with nothing pending, open the typed names.
+                                    if (pendingSchoolCount === 0) setSchoolsInitialTab('unlinked')
+                                }}
                             />
                             : renderUnauthorized('School Hiring')
                     )}

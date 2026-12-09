@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, Plus, Search } from 'lucide-react'
 import psgcData from '../../data/psgc.json'
-import { adminAddSchool, adminListSchools, adminReviewSchool } from '../../services/schoolService'
+import {
+    adminAddSchool, adminLinkTypedSchool, adminListSchools, adminListUnlinkedSchoolNames, adminReviewSchool,
+} from '../../services/schoolService'
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
@@ -14,12 +16,16 @@ const TABS = [
     { id: 'pending', label: 'Pending review' },
     { id: 'approved', label: 'Approved' },
     { id: 'rejected', label: 'Rejected' },
+    // Not a school status: school names typed on profiles that are linked to no school.
+    { id: 'unlinked', label: 'Unlinked names' },
 ]
+const UNLINKED = 'unlinked'
 
 const EMPTY_MESSAGES = {
     pending: 'No schools waiting for review.',
     approved: 'No approved schools match.',
     rejected: 'No rejected schools match.',
+    unlinked: 'No unlinked school names.',
 }
 
 const LEVELS = [
@@ -170,8 +176,10 @@ function ConfirmDialog({ title, children, confirmLabel, danger, busy, onConfirm,
     )
 }
 
-function MergePicker({ school, disabled, onContinue, onCancel }) {
-    const [search, setSearch] = useState('')
+// Search-and-choose for one approved school. Used to pick a merge target (excludeId is the
+// school being merged) and the school a typed name is linked to (initialSearch is that name).
+function ApprovedSchoolPicker({ pickerKey, excludeId = null, initialSearch = '', actionLabel, disabled, onContinue, onCancel }) {
+    const [search, setSearch] = useState(initialSearch)
     const [results, setResults] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
@@ -188,19 +196,19 @@ function MergePicker({ school, disabled, onContinue, onCancel }) {
                 const rows = await adminListSchools({ status: 'approved', search: search.trim(), limit: MERGE_LIMIT, offset: 0 })
                 if (requestRef.current !== requestId) return
                 setCapped(rows.length >= MERGE_LIMIT)
-                setResults(rows.filter((r) => r.id !== school.id))
+                setResults(rows.filter((r) => r.id !== excludeId))
             } catch (err) {
                 if (requestRef.current !== requestId) return
                 setError(err?.userFacing ? err.message : LOAD_FAILED)
             } finally {
                 if (requestRef.current === requestId) setLoading(false)
             }
-        }, search ? SEARCH_DEBOUNCE_MS : 0)
+        }, search && search !== initialSearch ? SEARCH_DEBOUNCE_MS : 0)
         return () => clearTimeout(timer)
-    }, [search, school.id])
+    }, [search, excludeId, initialSearch])
 
     const selected = results.find((r) => r.id === selectedId) || null
-    const searchId = `merge-search-${school.id}`
+    const searchId = `merge-search-${pickerKey}`
 
     return (
         <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
@@ -229,7 +237,7 @@ function MergePicker({ school, disabled, onContinue, onCancel }) {
                                 <label className="flex items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-800/60 cursor-pointer">
                                     <input
                                         type="radio"
-                                        name={`merge-target-${school.id}`}
+                                        name={`merge-target-${pickerKey}`}
                                         checked={selectedId === r.id}
                                         onChange={() => setSelectedId(r.id)}
                                         className="mt-1"
@@ -246,7 +254,7 @@ function MergePicker({ school, disabled, onContinue, onCancel }) {
             </div>
             <div className="mt-3 flex gap-2">
                 <button type="button" className={primaryButton} disabled={disabled || !selected} onClick={() => onContinue(selected)}>
-                    Merge into selected school
+                    {actionLabel}
                 </button>
                 <button type="button" className={quietButton} disabled={disabled} onClick={onCancel}>Cancel</button>
             </div>
@@ -370,14 +378,76 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
             )}
 
             {editable && merging && (
-                <MergePicker
-                    school={school}
+                <ApprovedSchoolPicker
+                    pickerKey={school.id}
+                    excludeId={school.id}
+                    actionLabel="Merge into selected school"
                     disabled={busy}
                     onCancel={() => setMerging(false)}
                     onContinue={(target) => onAction(school, { action: 'merge', mergeInto: target.id }, true, target)}
                 />
             )}
         </li>
+    )
+}
+
+const typedKey = (typedName) => `typed:${typedName}`
+
+function UnlinkedNamesTable({ rows, busy, errors, linkingName, onToggleLink, onChoose }) {
+    return (
+        <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/60">
+            <table className="w-full text-sm">
+                <thead>
+                    <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-800">
+                        <th scope="col" className="px-4 py-3 font-medium">Typed name</th>
+                        <th scope="col" className="px-4 py-3 font-medium text-right">Profiles</th>
+                        <th scope="col" className="px-4 py-3 font-medium text-right">Profiles with hires</th>
+                        <th scope="col" className="px-4 py-3 font-medium text-right">Action</th>
+                    </tr>
+                </thead>
+                {rows.map((row, index) => {
+                    const open = linkingName === row.typed_name
+                    const error = errors[typedKey(row.typed_name)]
+                    return (
+                        <tbody key={row.typed_name} className="border-b border-slate-800 last:border-b-0">
+                            <tr>
+                                <td className="px-4 py-3 text-slate-200 break-words">{row.typed_name}</td>
+                                <td className="px-4 py-3 text-slate-300 text-right tabular-nums">{row.profiles}</td>
+                                <td className="px-4 py-3 text-slate-300 text-right tabular-nums">{row.hired_profiles}</td>
+                                <td className="px-4 py-3 text-right">
+                                    <button
+                                        type="button"
+                                        className={quietButton}
+                                        disabled={busy}
+                                        aria-expanded={open}
+                                        onClick={() => onToggleLink(row.typed_name)}
+                                    >
+                                        Link to school…
+                                    </button>
+                                </td>
+                            </tr>
+                            {(open || error) && (
+                                <tr>
+                                    <td colSpan={4} className="px-4 pb-4">
+                                        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+                                        {open && (
+                                            <ApprovedSchoolPicker
+                                                pickerKey={`typed-${index}`}
+                                                initialSearch={row.typed_name}
+                                                actionLabel="Link to selected school"
+                                                disabled={busy}
+                                                onCancel={() => onToggleLink(row.typed_name)}
+                                                onContinue={(target) => onChoose(row, target)}
+                                            />
+                                        )}
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    )
+                })}
+            </table>
+        </div>
     )
 }
 
@@ -423,8 +493,8 @@ function AddSchoolForm({ onAdded, onClose }) {
     )
 }
 
-const SchoolDirectorySection = ({ onChanged }) => {
-    const [tab, setTab] = useState('pending')
+const SchoolDirectorySection = ({ onChanged, initialTab = 'pending' }) => {
+    const [tab, setTab] = useState(() => (TABS.some((t) => t.id === initialTab) ? initialTab : 'pending'))
     const [searchInput, setSearchInput] = useState('')
     const [search, setSearch] = useState('')
     const [page, setPage] = useState(0)
@@ -436,6 +506,8 @@ const SchoolDirectorySection = ({ onChanged }) => {
     const [rowErrors, setRowErrors] = useState({})
     const [confirm, setConfirm] = useState(null)
     const [showAdd, setShowAdd] = useState(false)
+    const [linkingName, setLinkingName] = useState(null)
+    const [linkNote, setLinkNote] = useState(null)
     const requestRef = useRef(0)
     const appliedSearchRef = useRef('')
 
@@ -455,7 +527,9 @@ const SchoolDirectorySection = ({ onChanged }) => {
         setLoading(true)
         setLoadError(null)
         try {
-            const data = await adminListSchools({ status: tab, search, limit: PAGE_SIZE, offset: page * PAGE_SIZE })
+            const data = tab === UNLINKED
+                ? await adminListUnlinkedSchoolNames({ search, limit: PAGE_SIZE, offset: page * PAGE_SIZE })
+                : await adminListSchools({ status: tab, search, limit: PAGE_SIZE, offset: page * PAGE_SIZE })
             if (requestRef.current !== requestId) return
             if (data.length === 0 && page > 0) {
                 // The last row of this page was just handled: step back instead of showing an empty page.
@@ -493,6 +567,29 @@ const SchoolDirectorySection = ({ onChanged }) => {
         }
     }
 
+    // Link every profile typed exactly as row.typed_name to the chosen approved school.
+    const runLink = async (row, target) => {
+        const key = typedKey(row.typed_name)
+        setBusyId(key)
+        setRowErrors((prev) => ({ ...prev, [key]: null }))
+        setLinkNote(null)
+        try {
+            const linked = await adminLinkTypedSchool({ typedName: row.typed_name, schoolId: target.id })
+            const note = `Linked ${profilesLabel(linked)} to ${target.name}.`
+            toast.success(note)
+            setLinkNote(note)
+            setConfirm(null)
+            setLinkingName(null)
+            await load()
+            onChanged?.()
+        } catch (err) {
+            setConfirm(null)
+            setRowErrors((prev) => ({ ...prev, [key]: err?.userFacing ? err.message : ACTION_FAILED }))
+        } finally {
+            setBusyId(null)
+        }
+    }
+
     const handleAction = (school, request, needsConfirm = false, target = null) => {
         if (needsConfirm) {
             setConfirm({ school, request, target })
@@ -508,6 +605,9 @@ const SchoolDirectorySection = ({ onChanged }) => {
         setLoading(true)
         setTab(id)
         setPage(0)
+        setLinkingName(null)
+        setLinkNote(null)
+        setRowErrors({})
     }
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
     const busy = busyId !== null
@@ -552,13 +652,24 @@ const SchoolDirectorySection = ({ onChanged }) => {
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" aria-hidden="true" />
                 <input
                     type="text"
-                    aria-label="Search schools"
-                    placeholder="Search by school name, city or province..."
+                    aria-label={tab === UNLINKED ? 'Search typed names' : 'Search schools'}
+                    placeholder={tab === UNLINKED ? 'Search typed school names...' : 'Search by school name, city or province...'}
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                     className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm"
                 />
             </div>
+
+            {tab === UNLINKED && (
+                <div className="mb-4 text-sm text-slate-400 space-y-1">
+                    <p>School names jobseekers typed before the school list existed. Link each to the matching school so their hires count under it.</p>
+                    <p className="text-slate-500">School not in the list? Add it first with Add school.</p>
+                </div>
+            )}
+
+            {tab === UNLINKED && linkNote && (
+                <p role="status" className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{linkNote}</p>
+            )}
 
             <div aria-live="polite">
                 {loading && rows.length === 0 && !loadError && (
@@ -577,7 +688,18 @@ const SchoolDirectorySection = ({ onChanged }) => {
                 )}
             </div>
 
-            {rows.length > 0 && (
+            {tab === UNLINKED && rows.length > 0 && (
+                <UnlinkedNamesTable
+                    rows={rows}
+                    busy={busy}
+                    errors={rowErrors}
+                    linkingName={linkingName}
+                    onToggleLink={(name) => setLinkingName((current) => (current === name ? null : name))}
+                    onChoose={(row, target) => setConfirm({ link: { row, target } })}
+                />
+            )}
+
+            {tab !== UNLINKED && rows.length > 0 && (
                 <ul className="space-y-4">
                     {rows.map((school) => (
                         <SchoolRow
@@ -594,7 +716,7 @@ const SchoolDirectorySection = ({ onChanged }) => {
 
             {total > PAGE_SIZE && (
                 <div className="mt-6 flex items-center justify-between text-sm text-slate-400">
-                    <span>Page {page + 1} of {pageCount} ({total} schools)</span>
+                    <span>Page {page + 1} of {pageCount} ({total} {tab === UNLINKED ? 'names' : 'schools'})</span>
                     <div className="flex gap-2">
                         <button type="button" className={quietButton} disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)}>Previous</button>
                         <button type="button" className={quietButton} disabled={page + 1 >= pageCount || loading} onClick={() => setPage((p) => p + 1)}>Next</button>
@@ -602,7 +724,22 @@ const SchoolDirectorySection = ({ onChanged }) => {
                 </div>
             )}
 
-            {confirm?.request.action === 'reject' && (
+            {confirm?.link && (
+                <ConfirmDialog
+                    title="Link these profiles?"
+                    confirmLabel="Link profiles"
+                    busy={busy}
+                    onCancel={() => setConfirm(null)}
+                    onConfirm={() => runLink(confirm.link.row, confirm.link.target)}
+                >
+                    <p>
+                        Link {profilesLabel(confirm.link.row.profiles)} typed as “{confirm.link.row.typed_name}” to “{confirm.link.target.name}” ({confirm.link.target.city}, {confirm.link.target.province})?
+                        {' '}Their school name will be changed to the official name. This does not ask them to re-verify.
+                    </p>
+                </ConfirmDialog>
+            )}
+
+            {confirm?.request?.action === 'reject' && (
                 <ConfirmDialog
                     title="Reject this school?"
                     confirmLabel="Reject school"
@@ -618,7 +755,7 @@ const SchoolDirectorySection = ({ onChanged }) => {
                 </ConfirmDialog>
             )}
 
-            {confirm?.request.action === 'merge' && (
+            {confirm?.request?.action === 'merge' && (
                 <ConfirmDialog
                     title="Merge these schools?"
                     confirmLabel="Merge schools"
