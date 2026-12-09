@@ -656,7 +656,7 @@ const JobseekerRegistration = () => {
             if (!currentUser?.email_confirmed_at && !currentUser?.confirmed_at) {
                 navigate('/verify-email', { state: { email: formData.email || userData?.email } })
             } else {
-                navigate('/dashboard')
+                navigate('/verify-identity')
             }
         } catch (err) {
             console.error('Registration error:', err)

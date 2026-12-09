@@ -6,8 +6,8 @@ import { validators } from '../utils/validation'
 import psgcData from '../data/psgc.json'
 import { SearchableSelect } from '../components/forms/SearchableSelect'
 import {
-    Building2, User, Phone, FileText, Lock, Mail, ChevronRight, ChevronLeft,
-    Loader2, AlertCircle, CheckCircle, Upload, X, Briefcase, MapPin, Hash,
+    Building2, User, Phone, Lock, Mail, ChevronRight, ChevronLeft,
+    Loader2, AlertCircle, CheckCircle, Briefcase, MapPin, Hash,
     Shield, Globe, Check, Eye, EyeOff, Users, Home, ChevronDown
 } from 'lucide-react'
 
@@ -50,8 +50,9 @@ const STEPS = [
     { id: 2, title: 'Establishment', icon: Building2 },
     { id: 3, title: 'Address', icon: MapPin },
     { id: 4, title: 'Contact', icon: User },
-    { id: 5, title: 'Documents', icon: FileText },
 ]
+
+const LAST_STEP = STEPS.length
 
 const OFFICE_TYPES = [
     { value: 'main_office', label: 'Main Office' },
@@ -83,11 +84,10 @@ const EmployerRegistration = () => {
     const [currentStep, setCurrentStep] = useState(1)
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
-    const [submitted, setSubmitted] = useState(false)
     const [accountCreated, setAccountCreated] = useState(false)
     const [saving, setSaving] = useState(false)
 
-    const { createAccount, saveRegistrationStep, completeRegistration, compressAndEncode, currentUser, userData } = useAuth()
+    const { createAccount, saveRegistrationStep, completeRegistration, currentUser, userData } = useAuth()
     const navigate = useNavigate()
     const restoredRef = useRef(false)
 
@@ -121,15 +121,12 @@ const EmployerRegistration = () => {
         contact_email: '',
         contact_number: '',
         telephone_number: '',
-        // Step 5 — Agreements
+        // Step 4 — Agreements
         terms_accepted: false,
         peso_consent: false,
         labor_compliance: false,
     })
 
-    // File state
-    const [govIdFile, setGovIdFile] = useState(null)
-    const [businessPermitFile, setBusinessPermitFile] = useState(null)
     const [showPassword, setShowPassword] = useState(false)
     const [fieldErrors, setFieldErrors] = useState({})
     const [touchedFields, setTouchedFields] = useState({})
@@ -179,7 +176,7 @@ const EmployerRegistration = () => {
                 labor_compliance: userData.labor_compliance || false,
             }))
             const savedStep = userData.registration_step || 1
-            setCurrentStep(Math.min(savedStep + 1, 5))
+            setCurrentStep(Math.max(1, Math.min(savedStep + 1, LAST_STEP)))
         }
     }, [userData])
 
@@ -286,10 +283,6 @@ const EmployerRegistration = () => {
                 if (validators.email(formData.contact_email)) return 'Please enter a valid email address.'
                 if (!formData.contact_number.trim()) return 'Mobile number is required.'
                 if (validators.phone(formData.contact_number)) return 'Please enter a valid mobile number.'
-                return null
-            case 5:
-                if (!govIdFile && !userData?.gov_id_url) return 'Please upload a government-issued ID.'
-                if (!businessPermitFile && !userData?.business_permit_url) return 'Please upload a business permit or registration certificate.'
                 if (!formData.terms_accepted) return 'You must accept the Terms and Conditions.'
                 if (!formData.peso_consent) return 'You must consent to PESO verification.'
                 if (!formData.labor_compliance) return 'You must confirm compliance with labor regulations.'
@@ -355,20 +348,9 @@ const EmployerRegistration = () => {
                     barangay: formData.barangay,
                     street: formData.street,
                 }
-            } else if (currentStep === 4) {
-                stepData = {
-                    owner_name: formData.owner_name,
-                    same_as_owner: formData.same_as_owner,
-                    representative_name: formData.representative_name,
-                    representative_position: formData.representative_position,
-                    name: formData.representative_name,
-                    contact_email: formData.contact_email,
-                    contact_number: formData.contact_number,
-                    telephone_number: formData.telephone_number,
-                }
             }
             await saveRegistrationStep(stepData, currentStep)
-            setCurrentStep(prev => Math.min(prev + 1, 5))
+            setCurrentStep(prev => Math.min(prev + 1, LAST_STEP))
         } catch (err) {
             console.error('Error saving step:', err)
             setError('Failed to save progress. Please try again.')
@@ -384,7 +366,7 @@ const EmployerRegistration = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault()
-        const validationError = validateStep(5)
+        const validationError = validateStep(LAST_STEP)
         if (validationError) {
             setError(validationError)
             return
@@ -395,17 +377,19 @@ const EmployerRegistration = () => {
 
         try {
             const finalData = {
+                // Step 4 (contact) is the last step, so it is saved with the completion write.
+                owner_name: formData.owner_name,
+                same_as_owner: formData.same_as_owner,
+                representative_name: formData.representative_name,
+                representative_position: formData.representative_position,
+                name: formData.representative_name,
+                contact_email: formData.contact_email,
+                contact_number: formData.contact_number,
+                telephone_number: formData.telephone_number,
                 terms_accepted: formData.terms_accepted,
                 peso_consent: formData.peso_consent,
                 labor_compliance: formData.labor_compliance,
                 rejection_reason: '',
-            }
-
-            if (govIdFile) {
-                finalData.gov_id_url = await compressAndEncode(govIdFile)
-            }
-            if (businessPermitFile) {
-                finalData.business_permit_url = await compressAndEncode(businessPermitFile)
             }
 
             await completeRegistration(finalData)
@@ -424,7 +408,7 @@ const EmployerRegistration = () => {
             if (!currentUser?.email_confirmed_at && !currentUser?.confirmed_at) {
                 navigate('/verify-email', { state: { email: userData?.email || formData.email } })
             } else {
-                setSubmitted(true)
+                navigate('/verify-identity')
             }
         } catch (err) {
             console.error('Employer registration error:', err)
@@ -432,38 +416,6 @@ const EmployerRegistration = () => {
         } finally {
             setLoading(false)
         }
-    }
-
-    // --- Success screen ---
-    if (submitted) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
-                <div className="w-full max-w-md text-center animate-fade-in">
-                    <div className="card">
-                        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                            <CheckCircle className="w-10 h-10 text-green-600" />
-                        </div>
-                        <h2 className="text-2xl font-bold text-gray-900 mb-2">Registration Submitted!</h2>
-                        <p className="text-gray-600 mb-6">
-                            Your employer registration has been submitted for review.
-                            A PESO administrator will verify your information and documents.
-                            You will be notified once your account has been approved.
-                        </p>
-                        <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6">
-                            <p className="text-yellow-800 text-sm">
-                                <strong>Note:</strong> You will not be able to post jobs until your account is approved by PESO personnel.
-                            </p>
-                        </div>
-                        <button
-                            onClick={() => navigate('/dashboard')}
-                            className="btn-primary w-full"
-                        >
-                            Go to Dashboard
-                        </button>
-                    </div>
-                </div>
-            </div>
-        )
     }
 
     // --- Progress bar ---
@@ -500,41 +452,6 @@ const EmployerRegistration = () => {
                     </div>
                 ))}
             </div>
-        </div>
-    )
-
-    // --- File input component ---
-    const FileUpload = ({ label, file, setFile, accept = 'image/*,.pdf' }) => (
-        <div>
-            <label className="label">{label}</label>
-            {file ? (
-                <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl">
-                    <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                    <span className="text-sm text-green-800 truncate flex-1">{file.name}</span>
-                    <button type="button" onClick={() => setFile(null)} className="text-green-600 hover:text-red-500 transition-colors">
-                        <X className="w-5 h-5" />
-                    </button>
-                </div>
-            ) : (
-                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-primary-400 hover:bg-primary-50/50 transition-all">
-                    <Upload className="w-8 h-8 text-gray-400 mb-2" />
-                    <span className="text-sm text-gray-500">Click to upload</span>
-                    <span className="text-xs text-gray-400 mt-1">JPG, PNG, or PDF (max 5MB)</span>
-                    <input
-                        type="file"
-                        className="hidden"
-                        accept={accept}
-                        onChange={(e) => {
-                            const selectedFile = e.target.files[0]
-                            if (selectedFile && selectedFile.size <= 5 * 1024 * 1024) {
-                                setFile(selectedFile)
-                            } else if (selectedFile) {
-                                setError('File size must be under 5MB.')
-                            }
-                        }}
-                    />
-                </label>
-            )}
         </div>
     )
 
@@ -917,45 +834,6 @@ const EmployerRegistration = () => {
                                     className="input-field pl-12" placeholder="Optional" />
                             </div>
                         </div>
-                    </div>
-                )
-
-            case 5:
-                return (
-                    <div className="space-y-5 animate-fade-in">
-                        <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                            <FileText className="w-5 h-5 text-primary-600" />
-                            Verification Documents
-                        </h3>
-
-                        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-2">
-                            <p className="text-blue-800 text-sm">
-                                <strong>Why we need this:</strong> PESO requires business verification documents to ensure
-                                all employer accounts are legitimate and compliant with local employment regulations.
-                            </p>
-                        </div>
-
-                        <FileUpload
-                            label={<>Government-Issued ID <span className="text-red-500">*</span></>}
-                            file={govIdFile}
-                            setFile={setGovIdFile}
-                        />
-
-                        <FileUpload
-                            label={<>Business Permit or Registration Certificate <span className="text-red-500">*</span></>}
-                            file={businessPermitFile}
-                            setFile={setBusinessPermitFile}
-                        />
-
-                        <div className="bg-gray-50 rounded-xl p-4">
-                            <h4 className="font-medium text-gray-700 mb-2 text-sm">Acceptable documents:</h4>
-                            <ul className="text-sm text-gray-600 space-y-1">
-                                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-green-500" /> Mayor's / Business Permit</li>
-                                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-green-500" /> DTI Certificate of Registration</li>
-                                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-green-500" /> SEC Certificate of Registration</li>
-                                <li className="flex items-center gap-2"><Check className="w-4 h-4 text-green-500" /> BIR Certificate of Registration</li>
-                            </ul>
-                        </div>
 
                         <hr className="border-gray-200" />
 
@@ -1044,7 +922,7 @@ const EmployerRegistration = () => {
                                 </button>
                             )}
 
-                            {currentStep < 5 ? (
+                            {currentStep < LAST_STEP ? (
                                 <button type="button" onClick={nextStep} disabled={loading || saving}
                                     className="btn-primary flex items-center gap-2">
                                     {loading || saving ? (

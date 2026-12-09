@@ -39,6 +39,7 @@ const EmployerProfileEdit = lazy(() => import('./pages/EmployerProfileEdit'))
 const HomeownerProfileEdit = lazy(() => import('./pages/HomeownerProfileEdit'))
 const PublicProfile = lazy(() => import('./pages/PublicProfile'))
 const RegistrationContinue = lazy(() => import('./pages/RegistrationContinue'))
+const VerifyIdentity = lazy(() => import('./pages/VerifyIdentity'))
 
 // Employer Pages
 const PostJob = lazy(() => import('./pages/employer/PostJob'))
@@ -92,6 +93,14 @@ function AppContent() {
                             element={
                                 <ProtectedRoute allowedRoles={['user', 'employer']}>
                                     <ErrorBoundary><Dashboard /></ErrorBoundary>
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
+                            path="/verify-identity"
+                            element={
+                                <ProtectedRoute allowedRoles={['user', 'employer']}>
+                                    <ErrorBoundary><VerifyIdentity /></ErrorBoundary>
                                 </ProtectedRoute>
                             }
                         />
