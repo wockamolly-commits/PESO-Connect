@@ -69,9 +69,10 @@ the SQL editor. Every file is idempotent.
 **Warning - the guard changes who may write verification columns.** From 0001 on,
 `is_verified`, `kyc_*`, `verified_for_year`, `verification_expires_at`,
 `verification_expired_at`, `jobseeker_status` / `employer_status` and the
-`credentials_*` columns can only be changed by the service role, by a direct
+`credentials_*` columns, and `users.role`, can only be changed by the service role, by a direct
 `postgres` session (SQL editor, cron), or by a SECURITY DEFINER function that wraps its
-own UPDATE in `kyc_system_begin()` / `kyc_system_end()`. A SECURITY DEFINER function
+own UPDATE in `kyc_system_begin()` / `kyc_system_end()`. A client may still change
+`users.subtype`, but that resets `is_verified` to false (use `switch_subtype`). A SECURITY DEFINER function
 called through the API is NOT exempt just because `postgres` owns it. Until the client
 and admin changes of this branch are deployed, the old admin approve/reject buttons and
 the `revoke` action of `admin_process_reverification` fail with

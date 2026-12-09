@@ -124,6 +124,57 @@ BEGIN
   END IF;
 END $$;
 
+-- 1b2. Role and subtype (R7): role is never client-writable; a subtype change drops is_verified
+INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-0000000c2005', 'kyc-home@test.local');
+INSERT INTO public.users (id, email, role, subtype, name, is_verified, kyc_status)
+VALUES ('00000000-0000-0000-0000-0000000c2005', 'kyc-home@test.local', 'user', 'homeowner', 'Kyc Home', true, 'exempt');
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000c2005","role":"authenticated"}';
+DO $$
+DECLARE
+  stmt text;
+BEGIN
+  FOREACH stmt IN ARRAY ARRAY[
+    $q$update public.users set role = 'employer', subtype = null where id = '00000000-0000-0000-0000-0000000c2005'$q$,
+    $q$update public.users set role = 'admin', subtype = null where id = '00000000-0000-0000-0000-0000000c2005'$q$
+  ] LOOP
+    BEGIN
+      EXECUTE stmt;
+      RAISE EXCEPTION 'NOERROR: role change allowed: %', stmt;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+  -- writing the unchanged role (saveRegistrationStep's ...base) is fine
+  UPDATE public.users SET role = 'user', subtype = 'homeowner', name = 'Kyc Home Again'
+   WHERE id = '00000000-0000-0000-0000-0000000c2005';
+  IF NOT (SELECT is_verified FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c2005') THEN
+    RAISE EXCEPTION 'unchanged role/subtype write must keep is_verified';
+  END IF;
+  -- homeowner -> jobseeker by a direct write: allowed, but unverified
+  UPDATE public.users SET subtype = 'jobseeker' WHERE id = '00000000-0000-0000-0000-0000000c2005';
+  IF (SELECT is_verified FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c2005')
+     OR (SELECT subtype FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c2005') <> 'jobseeker' THEN
+    RAISE EXCEPTION 'direct subtype change must set is_verified=false';
+  END IF;
+  -- and setting is_verified back in the same statement as a subtype change is still coerced
+  UPDATE public.users SET subtype = 'homeowner', is_verified = true WHERE id = '00000000-0000-0000-0000-0000000c2005';
+  IF (SELECT is_verified FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c2005') THEN
+    RAISE EXCEPTION 'subtype change with is_verified=true must still store false';
+  END IF;
+  -- switch_subtype (flagged) still works and computes its own value
+  PERFORM public.switch_subtype('jobseeker');
+  IF (SELECT subtype FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c2005') <> 'jobseeker' THEN
+    RAISE EXCEPTION 'switch_subtype failed under the guard';
+  END IF;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT role FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c2005') <> 'user' THEN
+    RAISE EXCEPTION 'role changed';
+  END IF;
+END $$;
+
 -- 1c. An employer cannot approve itself either
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000c2003","role":"authenticated"}';

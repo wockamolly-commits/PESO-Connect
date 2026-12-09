@@ -42,6 +42,33 @@ $$;
 
 REVOKE ALL ON FUNCTION public.kyc__verification_years(timestamptz) FROM PUBLIC, anon, authenticated, service_role;
 
+-- Internal: the kyc_status a user's decided attempts imply, newest first,
+-- ignoring p_exclude. Used whenever users.kyc_status reads 'processing'.
+CREATE OR REPLACE FUNCTION public.kyc__last_decided_status(p_user_id uuid, p_exclude uuid)
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT coalesce((
+    SELECT CASE s.status
+             WHEN 'approved'     THEN 'verified'
+             WHEN 'rejected'     THEN 'rejected'
+             WHEN 'needs_review' THEN 'under_review'
+             ELSE nullif(s.prior_kyc_status, 'processing')
+           END
+      FROM public.kyc_submissions s
+     WHERE s.user_id = p_user_id
+       AND s.id IS DISTINCT FROM p_exclude
+       AND s.status IN ('approved', 'rejected', 'needs_review', 'error')
+       AND coalesce(s.reason_code, '') <> 'challenge_expired'
+     ORDER BY s.decided_at DESC NULLS LAST, s.created_at DESC
+     LIMIT 1), 'none')
+$$;
+
+REVOKE ALL ON FUNCTION public.kyc__last_decided_status(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
+
 -- ---------------------------------------------------------------------------
 -- kyc__apply: writes the outcome to the submission, the user and the profile,
 -- then the notification, audit row and (needs_review) admin notification.
@@ -84,7 +111,10 @@ BEGIN
     RAISE EXCEPTION 'kyc_submission_not_found' USING errcode = 'P0002';
   END IF;
   SELECT * INTO v_user FROM public.users WHERE id = v_sub.user_id FOR UPDATE;
-  v_prior := coalesce(v_sub.prior_kyc_status, v_user.kyc_status, 'none');
+  v_prior := coalesce(nullif(v_sub.prior_kyc_status, 'processing'), nullif(v_user.kyc_status, 'processing'));
+  IF v_prior IS NULL THEN
+    v_prior := public.kyc__last_decided_status(v_sub.user_id, p_submission_id);
+  END IF;
 
   -- keep only the last 4 characters of the ID number once decided
   IF p_outcome IN ('approved', 'rejected') AND jsonb_typeof(v_extracted -> 'id_number') = 'string' THEN
@@ -309,11 +339,26 @@ BEGIN
               WHERE s.user_id = v_uid AND s.status = 'needs_review') THEN
     RAISE EXCEPTION 'kyc_under_review' USING errcode = 'P0001';
   END IF;
+  -- one attempt at a time: refuse while one is being checked or still open
+  IF EXISTS (SELECT 1 FROM public.kyc_submissions s
+              WHERE s.user_id = v_uid
+                AND (s.status = 'processing'
+                     OR (s.status = 'awaiting_upload' AND s.challenge_expires_at > now()))) THEN
+    RAISE EXCEPTION 'kyc_in_progress' USING errcode = 'P0001';
+  END IF;
+  -- abandoned attempts (expired challenge) still count towards the limit
   IF (SELECT count(*) FROM public.kyc_submissions s
-       WHERE s.user_id = v_uid AND s.status <> 'error'
+       WHERE s.user_id = v_uid
+         AND (s.status <> 'error' OR s.reason_code = 'challenge_expired')
          AND s.created_at > now() - interval '24 hours') >= 3 THEN
     RAISE EXCEPTION 'kyc_rate_limited' USING errcode = 'P0001';
   END IF;
+
+  -- close abandoned attempts so they can never be claimed later
+  UPDATE public.kyc_submissions s
+     SET status = 'error', reason_code = 'challenge_expired',
+         user_message = 'This attempt expired before it was submitted.', decided_at = now()
+   WHERE s.user_id = v_uid AND s.status = 'awaiting_upload' AND s.challenge_expires_at <= now();
 
   v_pose := v_poses[1 + floor(random() * array_length(v_poses, 1))::int];
 
@@ -360,14 +405,31 @@ SET search_path = public
 AS $$
 DECLARE
   v_user_id uuid;
+  v_prior   text;
 BEGIN
-  UPDATE public.kyc_submissions s
-     SET status = 'processing',
-         prior_kyc_status = (SELECT u.kyc_status FROM public.users u WHERE u.id = s.user_id)
-   WHERE s.id = p_submission_id AND s.status = 'awaiting_upload'
-  RETURNING s.user_id INTO v_user_id;
-
+  SELECT s.user_id INTO v_user_id FROM public.kyc_submissions s
+   WHERE s.id = p_submission_id AND s.status = 'awaiting_upload';
   IF v_user_id IS NULL THEN
+    RETURN false;
+  END IF;
+  -- serialise with other claims/decisions of the same user
+  SELECT u.kyc_status INTO v_prior FROM public.users u WHERE u.id = v_user_id FOR UPDATE;
+
+  -- never two attempts in flight for one user
+  IF EXISTS (SELECT 1 FROM public.kyc_submissions s
+              WHERE s.user_id = v_user_id AND s.status = 'processing' AND s.id <> p_submission_id) THEN
+    RETURN false;
+  END IF;
+
+  -- prior_kyc_status is never 'processing': fall back to the last decided state
+  IF v_prior IS NULL OR v_prior = 'processing' THEN
+    v_prior := public.kyc__last_decided_status(v_user_id, p_submission_id);
+  END IF;
+
+  UPDATE public.kyc_submissions s
+     SET status = 'processing', prior_kyc_status = v_prior
+   WHERE s.id = p_submission_id AND s.status = 'awaiting_upload';
+  IF NOT FOUND THEN
     RETURN false;
   END IF;
 

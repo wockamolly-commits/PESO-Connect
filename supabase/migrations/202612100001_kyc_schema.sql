@@ -26,6 +26,10 @@
 --    Exception (credential edits): credentials_status may always be set to
 --    'unreviewed' (a downgrade), and with it the credentials_reviewed_* /
 --    credentials_rejection_reason columns may be cleared.
+--    users only: any change to users.role raises 42501 (roles are set at
+--    signup or by the service role); a change to users.subtype is allowed but
+--    forces is_verified = false (switch_subtype sets the right value under the
+--    flag).
 -- 5. admin_notifications.type gains 'kyc_review_pending'.
 --
 -- Idempotent - safe to re-run.
@@ -170,6 +174,7 @@ DECLARE
   v_new jsonb;
   v_old jsonb;
   c     text;
+  v_subtype_changed boolean := false;
 BEGIN
   IF current_setting('peso.kyc_system_update', true) = '1'
      OR current_user = 'service_role'
@@ -199,11 +204,26 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  -- users: the role is never client-writable; a subtype change drops
+  -- verification (switch_subtype runs under the flag and sets its own value)
+  IF TG_TABLE_NAME = 'users' THEN
+    IF NEW.role IS DISTINCT FROM OLD.role THEN
+      RAISE EXCEPTION 'verification fields are system-managed'
+        USING errcode = '42501', detail = 'users.role';
+    END IF;
+    IF NEW.subtype IS DISTINCT FROM OLD.subtype THEN
+      NEW.is_verified := false;
+      v_subtype_changed := true;
+    END IF;
+  END IF;
+
   v_new := to_jsonb(NEW);
   v_old := to_jsonb(OLD);
   FOREACH c IN ARRAY v_cols LOOP
     CONTINUE WHEN NOT (v_new ? c);
     CONTINUE WHEN (v_new -> c) IS NOT DISTINCT FROM (v_old -> c);
+    -- the coerced is_verified of a subtype change
+    CONTINUE WHEN c = 'is_verified' AND v_subtype_changed;
     -- credential edits may downgrade the review (and clear its trail)
     CONTINUE WHEN v_new ->> 'credentials_status' = 'unreviewed'
               AND (c = 'credentials_status'

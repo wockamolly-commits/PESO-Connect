@@ -164,21 +164,46 @@ BEGIN
   END LOOP;
 END $$;
 
--- start 3x succeeds (the errored row does not count), the 4th is rate limited
+-- One attempt at a time, and the rate limit. Runs as postgres (to age rows
+-- between starts) with js1's JWT claims, so auth.uid() is js1.
+RESET ROLE;
 DO $$
 DECLARE
   r record;
-  i int;
-  poses text[] := ARRAY[]::text[];
+  a uuid; b uuid; c uuid;
 BEGIN
-  FOR i IN 1 .. 3 LOOP
-    SELECT * INTO r FROM public.kyc_start_submission('jobseeker', 'philsys');
-    IF r.submission_id IS NULL OR coalesce(r.pose_challenge, '') = ''
-       OR r.challenge_expires_at <= now() OR r.challenge_expires_at > now() + interval '11 minutes' THEN
-      RAISE EXCEPTION 'start % returned a bad row: %', i, r;
-    END IF;
-    IF i = 1 THEN PERFORM set_config('test.sub1', r.submission_id::text, true); END IF;
-  END LOOP;
+  SELECT * INTO r FROM public.kyc_start_submission('jobseeker', 'philsys');
+  IF r.submission_id IS NULL OR coalesce(r.pose_challenge, '') = ''
+     OR r.challenge_expires_at <= now() OR r.challenge_expires_at > now() + interval '11 minutes' THEN
+    RAISE EXCEPTION 'start returned a bad row: %', r;
+  END IF;
+  a := r.submission_id;
+
+  -- a second start while the first is open is refused
+  BEGIN
+    PERFORM public.kyc_start_submission('jobseeker', 'philsys');
+    RAISE EXCEPTION 'NOERROR: overlapping start allowed';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOERROR:%' THEN RAISE; END IF;
+    IF SQLERRM <> 'kyc_in_progress' THEN RAISE EXCEPTION 'expected kyc_in_progress, got %', SQLERRM; END IF;
+  END;
+
+  -- once its challenge expired, a new start closes it (error/challenge_expired)
+  UPDATE public.kyc_submissions SET challenge_expires_at = now() - interval '1 minute',
+         created_at = now() - interval '3 minutes' WHERE id = a;
+  SELECT submission_id INTO b FROM public.kyc_start_submission('jobseeker', 'philsys');
+  IF (SELECT status || '/' || reason_code FROM public.kyc_submissions WHERE id = a) <> 'error/challenge_expired' THEN
+    RAISE EXCEPTION 'expired attempt not closed: %', (SELECT status FROM public.kyc_submissions WHERE id = a);
+  END IF;
+  -- ...so it can never be claimed afterwards
+  IF public.kyc_claim_submission(a) THEN RAISE EXCEPTION 'closed attempt was claimed'; END IF;
+
+  UPDATE public.kyc_submissions SET challenge_expires_at = now() - interval '1 minute',
+         created_at = now() - interval '2 minutes' WHERE id = b;
+  SELECT submission_id INTO c FROM public.kyc_start_submission('jobseeker', 'philsys');
+
+  -- a, b (expired, still counted) and c make 3; the errored fixture does not count
+  UPDATE public.kyc_submissions SET challenge_expires_at = now() - interval '1 minute' WHERE id = c;
   BEGIN
     PERFORM public.kyc_start_submission('jobseeker', 'philsys');
     RAISE EXCEPTION 'NOERROR: 4th start allowed';
@@ -186,7 +211,12 @@ BEGIN
     IF SQLERRM LIKE 'NOERROR:%' THEN RAISE; END IF;
     IF SQLERRM <> 'kyc_rate_limited' THEN RAISE EXCEPTION 'expected kyc_rate_limited, got %', SQLERRM; END IF;
   END;
+
+  -- c is the open attempt used below
+  UPDATE public.kyc_submissions SET challenge_expires_at = now() + interval '10 minutes' WHERE id = c;
+  PERFORM set_config('test.sub1', c::text, true);
 END $$;
+SET LOCAL ROLE authenticated;
 
 -- kyc_my_latest: own latest row, user-facing fields only
 DO $$
@@ -495,7 +525,6 @@ END $$;
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000c3006","role":"authenticated"}';
 SELECT set_config('test.sub_leg1', (SELECT submission_id::text FROM public.kyc_start_submission('jobseeker', 'umid')), true);
-SELECT set_config('test.sub_leg2', (SELECT submission_id::text FROM public.kyc_start_submission('jobseeker', 'umid')), true);
 RESET ROLE;
 SET LOCAL ROLE service_role;
 SET LOCAL request.jwt.claims = '{"role":"service_role"}';
@@ -517,6 +546,11 @@ BEGIN
     RAISE EXCEPTION 'rejected id_number not masked';
   END IF;
 END $$;
+-- the decided attempt no longer blocks a new one
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000c3006","role":"authenticated"}';
+SELECT set_config('test.sub_leg2', (SELECT submission_id::text FROM public.kyc_start_submission('jobseeker', 'umid')), true);
+RESET ROLE;
 SET LOCAL ROLE service_role;
 SET LOCAL request.jwt.claims = '{"role":"service_role"}';
 DO $$
@@ -539,6 +573,65 @@ BEGIN
     RAISE EXCEPTION 'submission should be error';
   END IF;
 END $$;
+
+-- 8b. Overlap protection: a claim never records 'processing' as the prior
+--     status, and never runs while another attempt of the user is processing.
+INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-0000000c3008', 'kr-overlap@test.local');
+INSERT INTO public.users (id, email, role, subtype, name, is_verified, kyc_status)
+VALUES ('00000000-0000-0000-0000-0000000c3008', 'kr-overlap@test.local', 'user', 'jobseeker', 'Kr Overlap', true, 'processing');
+INSERT INTO public.jobseeker_profiles (id, surname, first_name, registration_complete)
+VALUES ('00000000-0000-0000-0000-0000000c3008', 'Overlap', 'Kr', true);
+INSERT INTO public.kyc_submissions (id, user_id, role, id_type, pose_challenge, challenge_expires_at, status, decided_at, created_at, prior_kyc_status) VALUES
+  ('00000000-0000-0000-0000-0000000c6081', '00000000-0000-0000-0000-0000000c3008', 'jobseeker', 'philsys', 'p',
+   now() - interval '1 hour', 'approved', now() - interval '1 hour', now() - interval '2 hours', 'none'),
+  ('00000000-0000-0000-0000-0000000c6082', '00000000-0000-0000-0000-0000000c3008', 'jobseeker', 'philsys', 'p',
+   now() + interval '10 minutes', 'awaiting_upload', NULL, now() - interval '5 minutes', NULL),
+  ('00000000-0000-0000-0000-0000000c6083', '00000000-0000-0000-0000-0000000c3008', 'jobseeker', 'philsys', 'p',
+   now() + interval '10 minutes', 'awaiting_upload', NULL, now() - interval '4 minutes', NULL);
+SET LOCAL ROLE service_role;
+SET LOCAL request.jwt.claims = '{"role":"service_role"}';
+DO $$
+BEGIN
+  IF NOT public.kyc_claim_submission('00000000-0000-0000-0000-0000000c6082') THEN
+    RAISE EXCEPTION 'overlap: first claim failed';
+  END IF;
+  IF (SELECT prior_kyc_status FROM public.kyc_submissions WHERE id = '00000000-0000-0000-0000-0000000c6082') <> 'verified' THEN
+    RAISE EXCEPTION 'prior_kyc_status must fall back to the last decided state, got %',
+      (SELECT prior_kyc_status FROM public.kyc_submissions WHERE id = '00000000-0000-0000-0000-0000000c6082');
+  END IF;
+  -- a second attempt cannot be claimed while the first is processing
+  IF public.kyc_claim_submission('00000000-0000-0000-0000-0000000c6083') THEN
+    RAISE EXCEPTION 'overlap: claimed a second attempt while one is processing';
+  END IF;
+  -- an error restores the last decided state, not 'processing'
+  PERFORM public.kyc_apply_decision('00000000-0000-0000-0000-0000000c6082', 'error', 'checker_error', NULL, NULL, NULL, NULL);
+  IF (SELECT kyc_status FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c3008') <> 'verified'
+     OR NOT (SELECT is_verified FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c3008') THEN
+    RAISE EXCEPTION 'overlap: error left kyc_status %',
+      (SELECT kyc_status FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c3008');
+  END IF;
+END $$;
+RESET ROLE;
+-- while an attempt is processing, the client cannot start another
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000c3006","role":"authenticated"}';
+SELECT set_config('test.sub_leg3', (SELECT submission_id::text FROM public.kyc_start_submission('jobseeker', 'umid')), true);
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SET LOCAL request.jwt.claims = '{"role":"service_role"}';
+SELECT public.kyc_claim_submission(current_setting('test.sub_leg3')::uuid);
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000c3006","role":"authenticated"}';
+DO $$
+BEGIN
+  PERFORM public.kyc_start_submission('jobseeker', 'umid');
+  RAISE EXCEPTION 'NOERROR: start allowed while processing';
+EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM LIKE 'NOERROR:%' THEN RAISE; END IF;
+  IF SQLERRM <> 'kyc_in_progress' THEN RAISE EXCEPTION 'expected kyc_in_progress, got %', SQLERRM; END IF;
+END $$;
+RESET ROLE;
 
 -- 9. switch_subtype and verify_homeowner_self
 SET LOCAL ROLE authenticated;
