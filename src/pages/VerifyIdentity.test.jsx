@@ -22,10 +22,13 @@ vi.mock('../services/kycService', async () => ({
 }))
 // Capture widgets need canvas / camera; stand in with buttons that yield a blob.
 vi.mock('../components/kyc/IdImageInput', () => ({
-    default: ({ label, onChange }) => (
-        <button type="button" onClick={() => onChange(new Blob(['x'], { type: 'image/jpeg' }))}>
-            Provide {label}
-        </button>
+    default: ({ label, onChange, value }) => (
+        <div>
+            <button type="button" onClick={() => onChange(new Blob([label], { type: 'image/jpeg' }))}>
+                Provide {label}
+            </button>
+            {value && <span>Kept {label}</span>}
+        </div>
     ),
 }))
 vi.mock('../components/kyc/CameraCapture', () => ({
@@ -251,5 +254,153 @@ describe('VerifyIdentity', () => {
         m.getMyLatestKyc.mockResolvedValue({ id: 's0', status: 'approved', reasonCode: null, userMessage: null })
         renderPage()
         expect(await screen.findByText(/You're verified/)).toBeInTheDocument()
+    })
+
+    describe('retry', () => {
+        const live = (submissionId, pose) => ({ submissionId, pose, expiresAt: new Date(Date.now() + 600000).toISOString() })
+        const reject = (reasonCode, status = 'rejected') =>
+            m.runKycCheck.mockResolvedValueOnce({ status, reasonCode, userMessage: 'Not approved.' })
+        const uploadsTo = (sid) => m.uploadKycImage.mock.calls.filter(c => c[1] === sid)
+        const finishFirstAttempt = async () => {
+            renderPage()
+            await toSelfie()
+            await userEvent.click(screen.getByRole('button', { name: /Capture selfie/ }))
+            await userEvent.click(await screen.findByRole('button', { name: /retry/i }))
+        }
+
+        it.each([
+            ['id_not_visible', 'rejected'],
+            ['identity_unconfirmed', 'rejected'],
+            ['low_confidence', 'rejected'],
+            ['checker_error', 'error'],
+        ])('after %s goes straight to the selfie with a new submission and re-uploads the kept files', async (reasonCode, status) => {
+            m.startKyc.mockResolvedValueOnce(live('s1', 'p1')).mockResolvedValueOnce(live('s2', 'p2'))
+            reject(reasonCode, status)
+            await finishFirstAttempt()
+
+            expect(await screen.findByText('p2')).toBeInTheDocument()
+            expect(m.startKyc).toHaveBeenCalledTimes(2)
+            expect(m.startKyc).toHaveBeenLastCalledWith({ role: 'jobseeker', idType: 'drivers_license', businessDocType: null })
+            expect(screen.queryByRole('checkbox')).toBeNull()
+
+            await userEvent.click(screen.getByRole('button', { name: /Capture selfie/ }))
+            await screen.findByText(/You're verified/)
+            const first = uploadsTo('s1')
+            const second = uploadsTo('s2')
+            expect(second.map(c => c[2]).sort()).toEqual(['id_back', 'id_front', 'selfie'])
+            // the very same ID files, into the new submission's folder
+            for (const kind of ['id_front', 'id_back']) {
+                expect(second.find(c => c[2] === kind)[3]).toBe(first.find(c => c[2] === kind)[3])
+            }
+            expect(m.runKycCheck).toHaveBeenLastCalledWith('s2')
+        })
+
+        it('an employer retry also keeps and re-uploads the business document', async () => {
+            setAuth({ role: 'employer' })
+            m.startKyc.mockResolvedValueOnce(live('s1', 'p1')).mockResolvedValueOnce(live('s2', 'p2'))
+            reject('id_not_visible')
+            renderPage()
+            await accept()
+            await next()
+            await userEvent.click(await screen.findByRole('button', { name: /Provide ID front/ }))
+            await next()
+            await userEvent.click(await screen.findByRole('button', { name: /Provide ID back/ }))
+            await next()
+            await userEvent.selectOptions(await screen.findByLabelText('Business document type'), 'dti')
+            await userEvent.click(screen.getByRole('button', { name: /Provide Business document/ }))
+            await next()
+            await userEvent.click(await screen.findByRole('button', { name: /Capture selfie/ }))
+            await userEvent.click(await screen.findByRole('button', { name: /retry/i }))
+
+            expect(await screen.findByText('p2')).toBeInTheDocument()
+            expect(m.startKyc).toHaveBeenLastCalledWith({ role: 'employer', idType: 'drivers_license', businessDocType: 'dti' })
+            await userEvent.click(screen.getByRole('button', { name: /Capture selfie/ }))
+            await screen.findByText(/You're verified/)
+            expect(uploadsTo('s2').map(c => c[2]).sort()).toEqual(['business_doc', 'id_back', 'id_front', 'selfie'])
+        })
+
+        it.each(['id_expired', 'name_mismatch', 'unreadable', 'wrong_id_type', 'qr_untrusted'])(
+            'after %s goes to the ID photo step with the type preselected and the photos kept',
+            async (reasonCode) => {
+                reject(reasonCode)
+                await finishFirstAttempt()
+
+                expect(await screen.findByRole('button', { name: /Provide ID front/ })).toBeInTheDocument()
+                expect(screen.getByText('Kept ID front')).toBeInTheDocument()
+                expect(m.startKyc).toHaveBeenCalledTimes(1)
+
+                await next()
+                expect(await screen.findByText('Kept ID back')).toBeInTheDocument()
+                await userEvent.click(screen.getByRole('button', { name: /^back$/i }))
+                await userEvent.click(await screen.findByRole('button', { name: /^back$/i }))
+                expect(await screen.findByRole('combobox')).toHaveValue('drivers_license')
+            },
+        )
+
+        it('after an ID reason, continuing starts a new submission with the same type', async () => {
+            m.startKyc.mockResolvedValueOnce(live('s1', 'p1')).mockResolvedValueOnce(live('s2', 'p2'))
+            reject('name_mismatch')
+            await finishFirstAttempt()
+            await userEvent.click(await screen.findByRole('button', { name: /Provide ID front/ }))
+            await next()
+            await next()
+            expect(await screen.findByText('p2')).toBeInTheDocument()
+            expect(m.startKyc).toHaveBeenLastCalledWith({ role: 'jobseeker', idType: 'drivers_license', businessDocType: null })
+        })
+
+        it('shows the rate-limit message when the new submission is refused', async () => {
+            m.startKyc.mockResolvedValueOnce(live('s1', 'p1')).mockRejectedValueOnce(new KycError('kyc_rate_limited'))
+            reject('id_not_visible')
+            await finishFirstAttempt()
+            expect(await screen.findByText(KYC_ERROR_MESSAGES.kyc_rate_limited)).toBeInTheDocument()
+            expect(screen.queryByText('p1')).toBeNull()
+            expect(m.startKyc).toHaveBeenCalledTimes(2)
+        })
+
+        it('changing the ID type drops the kept ID photos and does not reuse the open attempt', async () => {
+            m.startKyc.mockResolvedValueOnce(live('s1', 'p1')).mockResolvedValueOnce(live('s2', 'p2'))
+            reject('id_not_visible')
+            await finishFirstAttempt()
+            await screen.findByText('p2')
+            await userEvent.click(screen.getByRole('button', { name: /^back$/i }))
+            await userEvent.click(await screen.findByRole('button', { name: /^back$/i }))
+            await userEvent.click(await screen.findByRole('button', { name: /^back$/i }))
+            await userEvent.selectOptions(await screen.findByRole('combobox'), 'Passport')
+            await next()
+            expect(screen.queryByText('Kept ID front')).toBeNull()
+            await userEvent.click(screen.getByRole('button', { name: /Provide ID front/ }))
+            await next()
+            await userEvent.click(await screen.findByRole('button', { name: /Provide Passport page/ }))
+            await next()
+            expect(await screen.findByText(/changed the ID or document type/)).toBeInTheDocument()
+            expect(m.startKyc).toHaveBeenCalledTimes(2)
+        })
+
+        it('without files in memory opens the ID photo step with the last submission\'s type', async () => {
+            m.getMyLatestKyc.mockResolvedValue({ id: 's0', status: 'rejected', reasonCode: 'id_not_visible', userMessage: 'x', idType: 'passport', businessDocType: null })
+            renderPage()
+            expect(await screen.findByRole('button', { name: /Provide ID front/ })).toBeInTheDocument()
+            expect(screen.queryByText('Kept ID front')).toBeNull()
+            await userEvent.click(screen.getByRole('button', { name: /^back$/i }))
+            expect(await screen.findByRole('combobox')).toHaveValue('passport')
+            expect(screen.getByRole('checkbox')).toBeChecked()
+        })
+
+        it('without files in memory preselects an employer\'s business document type', async () => {
+            setAuth({ role: 'employer' })
+            m.getMyLatestKyc.mockResolvedValue({ id: 's0', status: 'error', reasonCode: 'checker_error', userMessage: null, idType: 'umid', businessDocType: 'sec' })
+            renderPage()
+            await userEvent.click(await screen.findByRole('button', { name: /Provide ID front/ }))
+            await next()
+            await userEvent.click(await screen.findByRole('button', { name: /Provide ID back/ }))
+            await next()
+            expect(await screen.findByLabelText('Business document type')).toHaveValue('sec')
+        })
+
+        it('starts at consent when the last submission has no usable type', async () => {
+            m.getMyLatestKyc.mockResolvedValue({ id: 's0', status: 'rejected', reasonCode: 'x', userMessage: null, idType: null, businessDocType: null })
+            renderPage()
+            expect(await screen.findByRole('checkbox')).not.toBeChecked()
+        })
     })
 })

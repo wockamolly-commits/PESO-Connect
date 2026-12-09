@@ -14,8 +14,16 @@ import KycStatusPanel from '../components/kyc/KycStatusPanel'
 const SHOW_PANEL_STATUSES = ['processing', 'needs_review']
 // outcomes of a finished check (each one changes kyc_status on the server)
 const FINAL_STATUSES = ['approved', 'rejected', 'needs_review', 'error']
+// outcomes the user can retry
+const RETRY_STATUSES = ['rejected', 'error']
+// Reasons where the ID photos were fine and only the selfie needs redoing; any
+// other rejection (ID or business document related) goes back to the ID photos.
+const SELFIE_RETRY_REASONS = ['id_not_visible', 'identity_unconfirmed', 'low_confidence', 'checker_error']
+const ID_TYPE_VALUES = ID_TYPES.map(t => t.value)
+const BUSINESS_DOC_VALUES = BUSINESS_DOC_TYPES.map(t => t.value)
 const IN_PROGRESS_MESSAGE = 'You already have a verification in progress. Wait a few minutes (up to 10) for it to expire, then try again.'
 const WINDOW_ENDED_MESSAGE = 'Your 10-minute window ended. Press Continue to start a new attempt.'
+const TYPE_CHANGED_MESSAGE = 'You changed the ID or document type while an attempt is open. Switch back to continue it, or wait for its 10-minute window to end to start a new one.'
 
 const formatRemaining = (ms) => {
     const total = Math.max(0, Math.ceil(ms / 1000))
@@ -31,7 +39,7 @@ const VerifyIdentity = () => {
     const steps = ['consent', 'idFront', 'idBack', ...(isEmployer ? ['businessDoc'] : []), 'selfie']
 
     const [loading, setLoading] = useState(true)
-    const [result, setResult] = useState(null) // { status, userMessage }
+    const [result, setResult] = useState(null) // { status, reasonCode, userMessage }
     const [stepIndex, setStepIndex] = useState(0)
     const [consent, setConsent] = useState(false)
     const [idType, setIdType] = useState('')
@@ -41,7 +49,7 @@ const VerifyIdentity = () => {
     const [captureKey, setCaptureKey] = useState(0)
     const [error, setError] = useState('')
     const [starting, setStarting] = useState(false)
-    const [attempt, setAttempt] = useState(null) // { submissionId, pose, expiresAt }
+    const [attempt, setAttempt] = useState(null) // { submissionId, pose, expiresAt, idType, businessDocType }
     const [now, setNow] = useState(() => Date.now())
     const attemptRef = useRef(null)
     const uploadedRef = useRef(new Set()) // kinds already stored for the current attempt
@@ -54,9 +62,19 @@ const VerifyIdentity = () => {
             .then(latest => {
                 if (cancelled) return
                 if (userData?.kyc_status === 'verified') {
-                    setResult({ status: 'approved', userMessage: null })
+                    setResult({ status: 'approved', reasonCode: null, userMessage: null })
                 } else if (latest && SHOW_PANEL_STATUSES.includes(latest.status)) {
-                    setResult({ status: latest.status, userMessage: latest.userMessage })
+                    setResult({ status: latest.status, reasonCode: latest.reasonCode, userMessage: latest.userMessage })
+                } else if (latest && RETRY_STATUSES.includes(latest.status) && ID_TYPE_VALUES.includes(latest.idType)) {
+                    // A retry without the files in memory (reload, dashboard notice):
+                    // the user consented for the last attempt; preselect its types
+                    // and open the ID photo step.
+                    setIdType(latest.idType)
+                    if (userData?.role === 'employer' && BUSINESS_DOC_VALUES.includes(latest.businessDocType)) {
+                        setBusinessDocType(latest.businessDocType)
+                    }
+                    setConsent(true)
+                    setStepIndex(1)
                 }
             })
             .catch(() => { /* fall through to the wizard */ })
@@ -93,7 +111,22 @@ const VerifyIdentity = () => {
     if (isHomeowner) return <Navigate to="/dashboard" replace />
 
     const step = steps[stepIndex]
+    const docKinds = ['id_front', 'id_back', ...(isEmployer ? ['business_doc'] : [])]
     const setFile = (kind) => (blob) => setFiles(prev => ({ ...prev, [kind]: blob }))
+    const dropFiles = (...kinds) => setFiles(prev => {
+        const next = { ...prev }
+        kinds.forEach(k => { delete next[k] })
+        return next
+    })
+    // Photos of one document type do not fit another.
+    const changeIdType = (value) => {
+        if (value !== idType) dropFiles('id_front', 'id_back')
+        setIdType(value)
+    }
+    const changeBusinessDocType = (value) => {
+        if (value !== businessDocType) dropFiles('business_doc')
+        setBusinessDocType(value)
+    }
     const idBackLabel = idType === 'passport' ? 'Passport page opposite the photo page' : 'ID back'
 
     const canContinue = () => {
@@ -108,10 +141,18 @@ const VerifyIdentity = () => {
 
     // Entering the selfie step opens the 10-minute window. An unexpired attempt is reused
     // so Back/Continue or a camera retry never leaves a dangling one that blocks the next start.
+    // The open attempt was started for its own types: one opened for other types
+    // cannot be reused, and a new one is refused until it ends (kyc_in_progress).
     const beginSelfie = async () => {
         setError('')
-        if (isLive(attemptRef.current)) {
-            setPose(attemptRef.current.pose)
+        const wantedBizType = isEmployer ? businessDocType : null
+        const open = attemptRef.current
+        if (isLive(open)) {
+            if (open.idType !== idType || open.businessDocType !== wantedBizType) {
+                setError(TYPE_CHANGED_MESSAGE)
+                return
+            }
+            setPose(open.pose)
             setStepIndex(steps.indexOf('selfie'))
             return
         }
@@ -121,9 +162,15 @@ const VerifyIdentity = () => {
             const started = await startKyc({
                 role: isEmployer ? 'employer' : 'jobseeker',
                 idType,
-                businessDocType: isEmployer ? businessDocType : null,
+                businessDocType: wantedBizType,
             })
-            const next = { submissionId: started.submissionId, pose: started.pose, expiresAt: started.expiresAt }
+            const next = {
+                submissionId: started.submissionId,
+                pose: started.pose,
+                expiresAt: started.expiresAt,
+                idType,
+                businessDocType: wantedBizType,
+            }
             attemptRef.current = next
             setAttempt(next)
             setNow(Date.now())
@@ -144,11 +191,11 @@ const VerifyIdentity = () => {
     }
 
     const runCheck = async (submissionId) => {
-        setResult({ status: 'processing', userMessage: null })
+        setResult({ status: 'processing', reasonCode: null, userMessage: null })
         try {
             const outcome = await runKycCheck(submissionId)
             checkPendingRef.current = false
-            setResult({ status: outcome.status, userMessage: outcome.userMessage })
+            setResult({ status: outcome.status, reasonCode: outcome.reasonCode ?? null, userMessage: outcome.userMessage })
             // Every final result changed kyc_status (and maybe is_verified) on
             // the server: refresh the merged profile. A failed refresh must not
             // turn the result shown into a network error.
@@ -162,7 +209,7 @@ const VerifyIdentity = () => {
         } catch (err) {
             // Network failure: the check is idempotent, so retry re-invokes it on the same submission.
             checkPendingRef.current = true
-            setResult({ status: 'error', userMessage: err instanceof KycError ? err.message : null })
+            setResult({ status: 'error', reasonCode: null, userMessage: err instanceof KycError ? err.message : null })
         }
     }
 
@@ -194,17 +241,29 @@ const VerifyIdentity = () => {
         await runCheck(current.submissionId)
     }
 
+    // Every retry is a new submission (new pose, new window, counted by the
+    // limit). The chosen types and the ID / business document files are kept:
+    // a selfie problem goes straight to the selfie (the kept files are uploaded
+    // into the new submission's folder with it), anything else back to the ID
+    // photos with the kept ones as replaceable previews.
     const retry = () => {
         if (checkPendingRef.current && isLive(attemptRef.current)) {
             runCheck(attemptRef.current.submissionId)
             return
         }
+        const selfieOnly = result?.status === 'error' || SELFIE_RETRY_REASONS.includes(result?.reasonCode)
+        const haveEverything = !!idType && (!isEmployer || !!businessDocType) && docKinds.every(k => files[k])
         discardAttempt()
-        setFiles({})
         setPose('')
         setError('')
         setResult(null)
-        setStepIndex(0)
+        if (selfieOnly && haveEverything) {
+            // On a refusal (e.g. the attempt limit) the message shows on the last document step.
+            setStepIndex(steps.indexOf('selfie') - 1)
+            beginSelfie()
+        } else {
+            setStepIndex(idType ? steps.indexOf('idFront') : 0)
+        }
     }
 
     const goBack = () => { setError(''); setStepIndex(i => Math.max(0, i - 1)) }
@@ -243,7 +302,7 @@ const VerifyIdentity = () => {
                             <select
                                 id="kyc-id-type"
                                 value={idType}
-                                onChange={e => setIdType(e.target.value)}
+                                onChange={e => changeIdType(e.target.value)}
                                 className="input-field"
                             >
                                 <option value="">Select an ID type</option>
@@ -253,9 +312,9 @@ const VerifyIdentity = () => {
                     </div>
                 )
             case 'idFront':
-                return <IdImageInput label="ID front" onChange={setFile('id_front')} />
+                return <IdImageInput key="id_front" label="ID front" value={files.id_front} onChange={setFile('id_front')} />
             case 'idBack':
-                return <IdImageInput key={idBackLabel} label={idBackLabel} onChange={setFile('id_back')} />
+                return <IdImageInput key={`id_back:${idBackLabel}`} label={idBackLabel} value={files.id_back} onChange={setFile('id_back')} />
             case 'businessDoc':
                 return (
                     <div className="space-y-5">
@@ -264,14 +323,14 @@ const VerifyIdentity = () => {
                             <select
                                 id="kyc-biz-type"
                                 value={businessDocType}
-                                onChange={e => setBusinessDocType(e.target.value)}
+                                onChange={e => changeBusinessDocType(e.target.value)}
                                 className="input-field"
                             >
                                 <option value="">Select a document type</option>
                                 {BUSINESS_DOC_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                             </select>
                         </div>
-                        <IdImageInput label="Business document" allowPdf onChange={setFile('business_doc')} />
+                        <IdImageInput key="business_doc" label="Business document" allowPdf value={files.business_doc} onChange={setFile('business_doc')} />
                     </div>
                 )
             case 'selfie':

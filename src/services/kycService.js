@@ -63,7 +63,7 @@ export async function runKycCheck(submissionId) {
   return { status: data.status, reasonCode: data.reason_code ?? null, userMessage: data.user_message ?? null }
 }
 
-/** The user's most recent KYC submission, or null. */
+/** The user's most recent KYC submission (with its id / business document types), or null. */
 export async function getMyLatestKyc() {
   const { data, error } = await supabase.rpc('kyc_my_latest')
   if (error) throw new Error(error.message || 'Failed to load verification status')
@@ -75,5 +75,7 @@ export async function getMyLatestKyc() {
     reasonCode: row.reason_code ?? null,
     userMessage: row.user_message ?? null,
     createdAt: row.created_at,
+    idType: row.id_type ?? null,
+    businessDocType: row.business_doc_type ?? null,
   }
 }

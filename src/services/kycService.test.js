@@ -98,8 +98,14 @@ describe('kycService', () => {
       expect(mockRpc).toHaveBeenCalledWith('kyc_my_latest')
     })
     it('maps the first row', async () => {
-      mockRpc.mockResolvedValue({ data: [{ id: 'a', status: 'rejected', reason_code: 'blurry', user_message: 'm', created_at: 't' }], error: null })
-      expect(await getMyLatestKyc()).toEqual({ id: 'a', status: 'rejected', reasonCode: 'blurry', userMessage: 'm', createdAt: 't' })
+      mockRpc.mockResolvedValue({ data: [{ id: 'a', status: 'rejected', reason_code: 'blurry', user_message: 'm', created_at: 't', id_type: 'umid', business_doc_type: 'dti' }], error: null })
+      expect(await getMyLatestKyc()).toEqual({
+        id: 'a', status: 'rejected', reasonCode: 'blurry', userMessage: 'm', createdAt: 't', idType: 'umid', businessDocType: 'dti',
+      })
+    })
+    it('maps missing type columns (older database) to null', async () => {
+      mockRpc.mockResolvedValue({ data: [{ id: 'a', status: 'rejected', reason_code: null, user_message: null, created_at: 't' }], error: null })
+      expect(await getMyLatestKyc()).toMatchObject({ idType: null, businessDocType: null })
     })
   })
 })
