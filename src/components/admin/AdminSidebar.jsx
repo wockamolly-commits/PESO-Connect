@@ -1,6 +1,6 @@
 import {
     Shield, User, LogOut, ChevronRight,
-    LayoutDashboard, ClipboardList, Building2, Users, UserCog, Settings, Download, RefreshCw, Sparkles, CalendarDays, GraduationCap, School
+    LayoutDashboard, ClipboardList, Building2, Users, UserCog, Settings, Download, RefreshCw, Sparkles, CalendarDays, GraduationCap
 } from 'lucide-react'
 import { getVisibleAdminSections, isSuperAdmin } from '../../utils/adminPermissions'
 
@@ -12,8 +12,7 @@ const ALL_NAV_ITEMS = [
     { id: 'users', label: 'All Users', icon: ClipboardList },
     { id: 'jobseeker_export', label: 'Jobseeker Export', icon: Download },
     { id: 'skill_insights', label: 'Skill Insights', icon: Sparkles },
-    { id: 'school_hiring', label: 'School Hiring', icon: GraduationCap },
-    { id: 'schools', label: 'Schools', icon: School },
+    { id: 'schools', label: 'Schools', icon: GraduationCap },
     { id: 'job_fairs', label: 'Job Fairs', icon: CalendarDays },
     { id: 'admin_management', label: 'Admin Management', icon: UserCog },
 ]

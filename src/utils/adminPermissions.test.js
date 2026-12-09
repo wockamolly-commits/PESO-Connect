@@ -259,30 +259,35 @@ describe('granular overview permissions', () => {
 })
 
 describe('school permissions', () => {
-    it('are in the full permission list and map to their sections', () => {
+    it('are in the full permission list and both open the single Schools section', () => {
         expect(ALL_PERMISSIONS).toContain('view_school_hiring')
         expect(ALL_PERMISSIONS).toContain('manage_schools')
-        expect(SECTION_PERMISSIONS.school_hiring).toBe('view_school_hiring')
-        expect(SECTION_PERMISSIONS.schools).toBe('manage_schools')
+        expect(SECTION_PERMISSIONS).not.toHaveProperty('school_hiring')
+        expect(SECTION_PERMISSIONS.schools).toEqual(['view_school_hiring', 'manage_schools'])
     })
 
-    it('a sub-admin with only manage_schools sees schools but not school_hiring', () => {
+    it('a sub-admin with only manage_schools sees the Schools section', () => {
         const row = { admin_level: 'sub-admin', permissions: ['manage_schools'] }
         const visible = getVisibleAdminSections(row)
         expect(visible).toContain('schools')
         expect(visible).not.toContain('school_hiring')
     })
 
-    it('a sub-admin without the new permissions sees neither section', () => {
+    it('a sub-admin with only view_school_hiring sees the Schools section', () => {
+        const row = { admin_level: 'sub-admin', permissions: ['view_school_hiring'] }
+        expect(getVisibleAdminSections(row)).toContain('schools')
+    })
+
+    it('a sub-admin without the school permissions does not see the Schools section', () => {
         const visible = getVisibleAdminSections(subAdminReadOnly)
         expect(visible).not.toContain('schools')
         expect(visible).not.toContain('school_hiring')
     })
 
-    it('a sub-admin granted every permission sees both school sections, but not admin management', () => {
+    it('a sub-admin granted every permission sees one Schools section, but not admin management', () => {
         const visible = getVisibleAdminSections(subAdminWithAll)
-        expect(visible).toContain('schools')
-        expect(visible).toContain('school_hiring')
+        expect(visible.filter((id) => id === 'schools')).toHaveLength(1)
+        expect(visible).not.toContain('school_hiring')
         expect(visible).not.toContain('admin_management')
     })
 

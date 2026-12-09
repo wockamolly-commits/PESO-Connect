@@ -12,7 +12,7 @@ import {
 import { insertNotification } from '../../services/notificationService'
 import { Shield, Loader2, Lock } from 'lucide-react'
 import SkillInsights from './SkillInsights'
-import SchoolHiring from './SchoolHiring'
+import SchoolsPage from './SchoolsPage'
 import {
     hasAdminPermission,
     getVisibleAdminSections,
@@ -34,8 +34,7 @@ import {
     RejectModal,
     DeleteUserModal,
     EMPTY_FILTERS,
-    JobFairManagementSection,
-    SchoolDirectorySection
+    JobFairManagementSection
 } from '../../components/admin'
 import {
     ADMIN_DIRECTORY_PAGE_SIZE,
@@ -158,6 +157,10 @@ const SetupPasswordModal = ({ onClose }) => {
     )
 }
 
+// School Hiring and the school directory were merged into one Schools page;
+// the old section id still opens it.
+const normalizeSection = (sectionId) => (sectionId === 'school_hiring' ? 'schools' : sectionId)
+
 const AdminDashboard = ({ initialSection = 'overview' }) => {
     const { currentUser, userData, adminAccess, logout } = useAuth()
     const navigate = useNavigate()
@@ -181,7 +184,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const [pendingDeleteUser, setPendingDeleteUser] = useState(null)
     const [loading, setLoading] = useState(true)
 
-    const [activeSection, setActiveSection] = useState(initialSection)
+    const [activeSection, setActiveSection] = useState(() => normalizeSection(initialSection))
     const [activeTab, setActiveTab] = useState('pending')
     const [expandedId, setExpandedId] = useState(null)
     const [actionLoading, setActionLoading] = useState('')
@@ -197,7 +200,6 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const [sidebarOpen, setSidebarOpen] = useState(true)
     const [reverificationQueue, setReverificationQueue] = useState([])
     const [pendingSchoolCount, setPendingSchoolCount] = useState(0)
-    const [schoolsInitialTab, setSchoolsInitialTab] = useState('pending')
     const [sectionRows, setSectionRows] = useState({
         employers: [],
         jobseekers: [],
@@ -234,6 +236,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
 
     const isSuper = adminAccess?.admin_level === 'admin'
     const canManageSchools = hasAdminPermission(adminAccess, 'manage_schools')
+    const canViewSchoolHiring = hasAdminPermission(adminAccess, 'view_school_hiring')
     const canViewEmployers = hasAdminPermission(adminAccess, 'view_employers')
     const canViewJobseekers = hasAdminPermission(adminAccess, 'view_jobseekers')
     const canViewEmployerCounts = canViewEmployers || hasAdminPermission(adminAccess, 'view_employer_overview') || hasAdminPermission(adminAccess, 'view_overall_overview')
@@ -344,7 +347,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     }, [activeSection, adminAccess, visibleSections])
 
     useEffect(() => {
-        setActiveSection(initialSection)
+        setActiveSection(normalizeSection(initialSection))
     }, [initialSection])
 
     const fetchData = async () => {
@@ -706,7 +709,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
             const tab = url.searchParams.get('tab')
             const targetUserId = getNotificationTargetUserId(notification)
             if (section) {
-                setActiveSection(section)
+                setActiveSection(normalizeSection(section))
                 if (tab) setActiveTab(tab)
                 setExpandedId(targetUserId || null)
                 setSearchQuery('')
@@ -762,8 +765,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     }
 
     const handleSectionChange = (sectionId) => {
-        setSchoolsInitialTab('pending')
-        setActiveSection(sectionId)
+        setActiveSection(normalizeSection(sectionId))
         setSearchQuery('')
         setShowFilters(false)
         setFilters(EMPTY_FILTERS)
@@ -1031,23 +1033,14 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                     )}
 
                     {activeSection === 'schools' && (
-                        canManageSchools
-                            ? <SchoolDirectorySection initialTab={schoolsInitialTab} onChanged={refreshPendingSchoolCount} />
-                            : renderUnauthorized('Schools')
-                    )}
-
-                    {activeSection === 'school_hiring' && (
-                        hasAdminPermission(adminAccess, 'view_school_hiring')
-                            ? <SchoolHiring
+                        canViewSchoolHiring || canManageSchools
+                            ? <SchoolsPage
+                                canViewHiring={canViewSchoolHiring}
                                 canManageSchools={canManageSchools}
-                                onOpenSchools={() => {
-                                    handleSectionChange('schools')
-                                    // Unverified hires come from pending schools or from typed names that
-                                    // are linked to no school: with nothing pending, open the typed names.
-                                    if (pendingSchoolCount === 0) setSchoolsInitialTab('unlinked')
-                                }}
+                                pendingCount={canManageSchools ? pendingSchoolCount : 0}
+                                onChanged={refreshPendingSchoolCount}
                             />
-                            : renderUnauthorized('School Hiring')
+                            : renderUnauthorized('Schools')
                     )}
 
                     {activeSection === 'admin_management' && (

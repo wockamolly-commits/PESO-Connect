@@ -220,7 +220,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2">
             <GraduationCap className="w-6 h-6 text-indigo-400" />
             School Hiring
           </h2>

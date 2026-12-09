@@ -45,7 +45,8 @@ export const SUPER_ADMIN_ONLY_PERMISSIONS = [
     'view_overall_overview',
 ]
 
-// Map each dashboard section ID to the permission that gates it.
+// Map each dashboard section ID to the permission that gates it. An array means
+// any one of the listed permissions opens the section.
 export const SECTION_PERMISSIONS = {
     overview: 'view_overview',
     employers: 'view_employers',
@@ -55,8 +56,9 @@ export const SECTION_PERMISSIONS = {
     jobseeker_export: 'export_jobseekers',
     skill_insights: 'view_skill_insights',
     job_fairs: 'manage_job_fairs',
-    school_hiring: 'view_school_hiring',
-    schools: 'manage_schools',
+    // One Schools page holds both school features; either permission opens it
+    // and the page shows only the tabs the admin may use.
+    schools: ['view_school_hiring', 'manage_schools'],
     admin_management: 'manage_admins',
 }
 
@@ -144,7 +146,9 @@ export const getPermissionLabel = (permission) =>
 export const getVisibleAdminSections = (adminAccess) => {
     if (!adminAccess) return []
     return Object.entries(SECTION_PERMISSIONS)
-        .filter(([, permission]) => hasAdminPermission(adminAccess, permission))
+        .filter(([, permission]) => (Array.isArray(permission)
+            ? permission.some((p) => hasAdminPermission(adminAccess, p))
+            : hasAdminPermission(adminAccess, permission)))
         .map(([sectionId]) => sectionId)
 }
 

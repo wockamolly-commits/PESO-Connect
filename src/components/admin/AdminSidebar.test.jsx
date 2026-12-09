@@ -16,23 +16,29 @@ const renderSidebar = (adminAccess, props = {}) => render(
 )
 
 describe('AdminSidebar school items', () => {
-    it('shows School Hiring to a sub-admin with view_school_hiring, and not Schools', () => {
+    it('shows a single Schools item to a sub-admin with only view_school_hiring', () => {
         renderSidebar({ admin_level: 'sub-admin', permissions: ['view_school_hiring'] })
-        expect(screen.getByRole('button', { name: 'School Hiring' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Schools' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'School Hiring' })).toBeNull()
+    })
+
+    it('shows Schools to a sub-admin with only manage_schools', () => {
+        renderSidebar({ admin_level: 'sub-admin', permissions: ['manage_schools', 'view_users'] })
+        expect(screen.getByRole('button', { name: 'Schools' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'School Hiring' })).toBeNull()
+    })
+
+    it('hides Schools from a sub-admin with neither school permission', () => {
+        renderSidebar({ admin_level: 'sub-admin', permissions: ['view_users'] })
         expect(screen.queryByRole('button', { name: 'Schools' })).toBeNull()
     })
 
-    it('hides School Hiring from a sub-admin without view_school_hiring', () => {
-        renderSidebar({ admin_level: 'sub-admin', permissions: ['manage_schools', 'view_users'] })
-        expect(screen.queryByRole('button', { name: 'School Hiring' })).toBeNull()
-        expect(screen.getByRole('button', { name: 'Schools' })).toBeInTheDocument()
-    })
-
-    it('shows both to a super-admin and opens the section on click', () => {
+    it('shows one Schools item to a super-admin and opens the section on click', () => {
         const onSectionChange = vi.fn()
         renderSidebar({ admin_level: 'admin', permissions: [] }, { onSectionChange })
-        expect(screen.getByRole('button', { name: 'Schools' })).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'School Hiring' }))
-        expect(onSectionChange).toHaveBeenCalledWith('school_hiring')
+        expect(screen.getAllByRole('button', { name: 'Schools' })).toHaveLength(1)
+        expect(screen.queryByRole('button', { name: 'School Hiring' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Schools' }))
+        expect(onSectionChange).toHaveBeenCalledWith('schools')
     })
 })

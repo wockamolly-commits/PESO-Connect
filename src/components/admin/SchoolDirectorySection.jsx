@@ -726,7 +726,7 @@ const SchoolDirectorySection = ({ onChanged, initialTab = 'pending' }) => {
         <div className="animate-fade-in">
             <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h2 className="text-2xl font-bold text-white mb-1">Schools</h2>
+                    <h2 className="text-xl font-bold text-white mb-1">School Directory</h2>
                     <p className="text-slate-400 text-sm">Review schools jobseekers submitted and keep the directory accurate.</p>
                 </div>
                 <button type="button" className={primaryButton} onClick={() => setShowAdd((s) => !s)} aria-expanded={showAdd}>
