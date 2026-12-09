@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../../services/schoolService', () => ({
@@ -384,5 +384,163 @@ describe('SchoolPicker', () => {
     )
     expect(screen.getByLabelText(/city/i)).toHaveValue('Bacolod City')
     expect(getSchool).not.toHaveBeenCalled()
+  })
+
+  describe('after the school check settles', () => {
+    // A parent that stores what the picker emits, like the real forms do.
+    function Harness({ onChange, initial = { school_id: null, school_name: '' } }) {
+      const [value, setValue] = useState(initial)
+      return (
+        <>
+          <SchoolPicker
+            value={value}
+            defaultProvince="Negros Occidental"
+            defaultCity="San Carlos City"
+            onChange={(next) => { onChange(next); setValue(next) }}
+          />
+          <button type="button" onClick={() => setValue({ school_id: null, school_name: '' })}>clear value</button>
+        </>
+      )
+    }
+
+    async function submitTyped(user, typed = 'st. zzyzx academy') {
+      await user.click(await screen.findByRole('button', { name: /my school isn't listed/i }))
+      await user.type(screen.getByLabelText(/name of your school/i), typed)
+      await user.click(screen.getByRole('button', { name: /confirm/i }))
+    }
+
+    function deferredVerification() {
+      let settle
+      requestSchoolVerification.mockReturnValue(new Promise((resolve) => { settle = resolve }))
+      return () => act(async () => { settle() })
+    }
+
+    it('re-emits the official name when the checker approved and renamed the school', async () => {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      submitSchool.mockResolvedValue({ id: 'new1', name: 'St. Zzyzx Academy', status: 'pending' })
+      const settle = deferredVerification()
+      getSchool.mockResolvedValue({ id: 'new1', name: 'Saint Zzyzx Academy', province: 'Negros Occidental', city: 'San Carlos City', status: 'approved' })
+      render(<Harness onChange={onChange} />)
+      await submitTyped(user)
+      await waitFor(() => expect(onChange).toHaveBeenCalledWith({ school_id: 'new1', school_name: 'St. Zzyzx Academy' }))
+      expect(screen.getByText("We're checking this school. You can continue.")).toBeInTheDocument()
+      expect(getSchool).not.toHaveBeenCalled()
+
+      await settle()
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ school_id: 'new1', school_name: 'Saint Zzyzx Academy' }))
+      expect(getSchool).toHaveBeenCalledWith('new1')
+      expect(onChange).toHaveBeenCalledTimes(2)
+      expect(screen.getByText('Saint Zzyzx Academy')).toBeInTheDocument()
+      expect(screen.queryByText(/we're checking this school/i)).not.toBeInTheDocument()
+    })
+
+    it('re-emits the surviving school when the typed one was merged into it', async () => {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      submitSchool.mockResolvedValue({ id: 'new1', name: 'Zzyzx Tech', status: 'pending' })
+      const settle = deferredVerification()
+      getSchool.mockResolvedValue({ id: 'survivor', name: 'Zzyzx Technical Institute', province: 'Negros Occidental', city: 'San Carlos City', status: 'approved' })
+      render(<Harness onChange={onChange} />)
+      await submitTyped(user, 'zzyzx tech')
+      await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+      await settle()
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ school_id: 'survivor', school_name: 'Zzyzx Technical Institute' }))
+      expect(screen.queryByText(/we're checking this school/i)).not.toBeInTheDocument()
+      // the id the picker emitted itself is not looked up again as a parent swap
+      expect(getSchool).toHaveBeenCalledTimes(1)
+      expect(screen.getByLabelText(/city/i)).toHaveValue('San Carlos City')
+    })
+
+    it('clears the notice without emitting again when the school was approved under the same name', async () => {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      submitSchool.mockResolvedValue({ id: 'new1', name: 'St. Zzyzx Academy', status: 'pending' })
+      const settle = deferredVerification()
+      getSchool.mockResolvedValue({ id: 'new1', name: 'St. Zzyzx Academy', province: 'Negros Occidental', city: 'San Carlos City', status: 'approved' })
+      render(<Harness onChange={onChange} />)
+      await submitTyped(user)
+      await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+      await settle()
+      await waitFor(() => expect(screen.queryByText(/we're checking this school/i)).not.toBeInTheDocument())
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the notice and the value while the school is still pending', async () => {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      submitSchool.mockResolvedValue({ id: 'new1', name: 'St. Zzyzx Academy', status: 'pending' })
+      const settle = deferredVerification()
+      getSchool.mockResolvedValue({ id: 'new1', name: 'St. Zzyzx Academy', province: 'Negros Occidental', city: 'San Carlos City', status: 'pending' })
+      render(<Harness onChange={onChange} />)
+      await submitTyped(user)
+      await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+      await settle()
+      await waitFor(() => expect(getSchool).toHaveBeenCalledWith('new1'))
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(screen.getByText("We're checking this school. You can continue.")).toBeInTheDocument()
+    })
+
+    it('does not overwrite a different school the user picked in the meantime', async () => {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      submitSchool.mockResolvedValue({ id: 'new1', name: 'St. Zzyzx Academy', status: 'pending' })
+      const settle = deferredVerification()
+      getSchool.mockResolvedValue({ id: 'new1', name: 'Saint Zzyzx Academy', province: 'Negros Occidental', city: 'San Carlos City', status: 'approved' })
+      render(<Harness onChange={onChange} />)
+      await submitTyped(user)
+      await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+      await user.click(screen.getByRole('option', { name: 'Negros Occidental High School' }))
+      expect(onChange).toHaveBeenLastCalledWith({ school_id: 's1', school_name: 'Negros Occidental High School' })
+      await settle()
+      await waitFor(() => expect(getSchool).toHaveBeenCalledWith('new1'))
+      expect(onChange).toHaveBeenCalledTimes(2)
+      expect(onChange).toHaveBeenLastCalledWith({ school_id: 's1', school_name: 'Negros Occidental High School' })
+    })
+
+    it('does not emit when the parent cleared the value in the meantime', async () => {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      submitSchool.mockResolvedValue({ id: 'new1', name: 'St. Zzyzx Academy', status: 'pending' })
+      const settle = deferredVerification()
+      getSchool.mockResolvedValue({ id: 'new1', name: 'Saint Zzyzx Academy', province: 'Negros Occidental', city: 'San Carlos City', status: 'approved' })
+      render(<Harness onChange={onChange} />)
+      await submitTyped(user)
+      await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+      await user.click(screen.getByRole('button', { name: 'clear value' }))
+      await settle()
+      await waitFor(() => expect(getSchool).toHaveBeenCalledWith('new1'))
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves everything as it is when the re-read fails', async () => {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      submitSchool.mockResolvedValue({ id: 'new1', name: 'St. Zzyzx Academy', status: 'pending' })
+      const settle = deferredVerification()
+      getSchool.mockRejectedValue(new Error('network'))
+      render(<Harness onChange={onChange} />)
+      await submitTyped(user)
+      await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+      await settle()
+      await waitFor(() => expect(getSchool).toHaveBeenCalledWith('new1'))
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(screen.getByText("We're checking this school. You can continue.")).toBeInTheDocument()
+    })
+
+    it('does nothing after the picker is unmounted', async () => {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      submitSchool.mockResolvedValue({ id: 'new1', name: 'St. Zzyzx Academy', status: 'pending' })
+      const settle = deferredVerification()
+      getSchool.mockResolvedValue({ id: 'new1', name: 'Saint Zzyzx Academy', province: 'Negros Occidental', city: 'San Carlos City', status: 'approved' })
+      const { unmount } = render(<Harness onChange={onChange} />)
+      await submitTyped(user)
+      await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+      unmount()
+      await settle()
+      await act(async () => {})
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
   })
 })

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useAuth } from '../contexts/AuthContext'
 import { sendJobseekerRegistrationEmail } from '../services/emailService'
+import { resolveSchoolPair } from '../services/schoolService'
 import { validators } from '../utils/validation'
 import {
     Loader2, AlertCircle, ChevronRight, ChevronLeft, CheckCircle
@@ -281,9 +282,24 @@ const JobseekerRegistration = () => {
                 const draftStep = parsed?.currentStep
 
                 if (draftFormData && typeof draftFormData === 'object') {
+                    // school_id and school_name are one value. A draft written before the
+                    // school list existed has a name but no school_id: its name must not be
+                    // paired with the school id saved on the server.
+                    const serverSchool = {
+                        school_id: restoredFormData.school_id ?? null,
+                        school_name: restoredFormData.school_name || ''
+                    }
                     restoredFormData = {
                         ...restoredFormData,
                         ...draftFormData
+                    }
+                    if (!Object.prototype.hasOwnProperty.call(draftFormData, 'school_id')) {
+                        if (serverSchool.school_id) {
+                            restoredFormData.school_id = serverSchool.school_id
+                            restoredFormData.school_name = serverSchool.school_name
+                        } else {
+                            restoredFormData.school_id = null
+                        }
                     }
                 }
 
@@ -298,6 +314,20 @@ const JobseekerRegistration = () => {
             ...restoredFormData
         }))
         setCurrentStep(restoredStep)
+
+        // The restored school may have been renamed or merged since it was stored: show the
+        // pair as it is now, unless the user has changed the school in the meantime.
+        if (restoredFormData.school_id) {
+            const held = { school_id: restoredFormData.school_id, school_name: restoredFormData.school_name || '' }
+            resolveSchoolPair(held).then((pair) => {
+                if (!pair || (pair.school_id === held.school_id && pair.school_name === held.school_name)) return
+                setFormData(prev => (
+                    prev.school_id === held.school_id && prev.school_name === held.school_name
+                        ? { ...prev, school_id: pair.school_id ?? null, school_name: pair.school_name }
+                        : prev
+                ))
+            }).catch(() => {})
+        }
     }, [authLoading, currentUser?.uid, userData])
 
     const handleBlur = useCallback((e) => {
@@ -525,6 +555,24 @@ const JobseekerRegistration = () => {
         }
     }
 
+    // Step data as it must be written. For step 4 the school pair is resolved right before the
+    // write: the school may have been renamed or merged since the form picked it up, and the
+    // database drops a link whose official name no longer matches the saved name.
+    const getStepDataToSave = async (step) => {
+        const stepData = getStepData(step)
+        if (step !== 4) return stepData
+        const held = { school_id: stepData.school_id, school_name: stepData.school_name }
+        const pair = await resolveSchoolPair(held)
+        if (pair.school_id !== held.school_id || pair.school_name !== held.school_name) {
+            setFormData(prev => (
+                prev.school_id === formData.school_id && prev.school_name === formData.school_name
+                    ? { ...prev, school_id: pair.school_id ?? null, school_name: pair.school_name }
+                    : prev
+            ))
+        }
+        return { ...stepData, school_id: pair.school_id ?? null, school_name: pair.school_name }
+    }
+
     const nextStep = async () => {
         if (!validateStep()) return
 
@@ -556,7 +604,7 @@ const JobseekerRegistration = () => {
         setSaving(true)
         setError('')
         try {
-            const stepData = getStepData(currentStep)
+            const stepData = await getStepDataToSave(currentStep)
             await saveRegistrationStep(stepData, currentStep)
             setCurrentStep(prev => Math.min(prev + 1, TOTAL_STEPS))
         } catch (err) {
@@ -711,7 +759,7 @@ const JobseekerRegistration = () => {
                                     onClick={async () => {
                                         if (!validateStep()) return
                                         try {
-                                            const stepData = getStepData(currentStep)
+                                            const stepData = await getStepDataToSave(currentStep)
                                             await saveRegistrationStep(stepData, currentStep)
                                             navigate('/')
                                         } catch (err) {

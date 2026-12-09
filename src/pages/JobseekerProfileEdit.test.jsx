@@ -3,10 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockUseAuth, mockFetchUserData, upserts } = vi.hoisted(() => ({
+const { mockUseAuth, mockFetchUserData, upserts, mockResolveSchoolPair } = vi.hoisted(() => ({
     mockUseAuth: vi.fn(),
     mockFetchUserData: vi.fn(),
     upserts: [],
+    mockResolveSchoolPair: vi.fn(),
+}))
+
+vi.mock('../services/schoolService', () => ({
+    resolveSchoolPair: (pair) => mockResolveSchoolPair(pair),
 }))
 
 vi.mock('../contexts/AuthContext', () => ({
@@ -103,6 +108,8 @@ describe('JobseekerProfileEdit school field', () => {
     beforeEach(() => {
         upserts.length = 0
         mockFetchUserData.mockReset().mockResolvedValue(undefined)
+        // by default the school is unchanged on the server
+        mockResolveSchoolPair.mockReset().mockImplementation(async (pair) => pair)
         window.scrollTo = vi.fn()
     })
 
@@ -155,5 +162,87 @@ describe('JobseekerProfileEdit school field', () => {
         await waitFor(() => expect(mockFetchUserData).toHaveBeenCalled())
         expect(upserts[0].school_id).toBeNull()
         expect(upserts[0].school_name).toBe('Tanon College')
+    })
+
+    it('resolves the school pair right before saving and writes the official name of a renamed school', async () => {
+        const user = userEvent.setup()
+        mockResolveSchoolPair.mockImplementation(async () => {
+            // nothing may be written before the pair is resolved
+            expect(upserts).toHaveLength(0)
+            return { school_id: 'sch-1', school_name: 'Negros Occidental National High School' }
+        })
+        renderPage()
+        await waitFor(() => expect(screen.getByTestId('picker-value')).toHaveTextContent('sch-1|Negros Occidental High School'))
+
+        await save(user)
+
+        await waitFor(() => expect(mockFetchUserData).toHaveBeenCalledWith('user-1', { force: true }))
+        expect(mockResolveSchoolPair).toHaveBeenCalledTimes(1)
+        expect(mockResolveSchoolPair).toHaveBeenCalledWith({ school_id: 'sch-1', school_name: 'Negros Occidental High School' })
+        expect(upserts).toHaveLength(1)
+        expect(upserts[0].school_id).toBe('sch-1')
+        expect(upserts[0].school_name).toBe('Negros Occidental National High School')
+        // the form now holds what was saved
+        expect(screen.getByTestId('picker-value')).toHaveTextContent('sch-1|Negros Occidental National High School')
+    })
+
+    it('saves the surviving school when the held one was merged', async () => {
+        const user = userEvent.setup()
+        mockResolveSchoolPair.mockResolvedValue({ school_id: 'sch-9', school_name: 'Surviving School' })
+        renderPage()
+        await waitFor(() => expect(screen.getByTestId('picker-value')).toHaveTextContent('sch-1'))
+
+        await save(user)
+
+        await waitFor(() => expect(mockFetchUserData).toHaveBeenCalled())
+        expect(upserts[0].school_id).toBe('sch-9')
+        expect(upserts[0].school_name).toBe('Surviving School')
+        expect(screen.getByTestId('picker-value')).toHaveTextContent('sch-9|Surviving School')
+    })
+
+    it('saves the text without a link when the held school was rejected', async () => {
+        const user = userEvent.setup()
+        mockResolveSchoolPair.mockResolvedValue({ school_id: null, school_name: 'Negros Occidental High School' })
+        renderPage()
+        await waitFor(() => expect(screen.getByTestId('picker-value')).toHaveTextContent('sch-1'))
+
+        await save(user)
+
+        await waitFor(() => expect(mockFetchUserData).toHaveBeenCalled())
+        expect(upserts[0].school_id).toBeNull()
+        expect(upserts[0].school_name).toBe('Negros Occidental High School')
+        expect(screen.getByTestId('picker-value')).toHaveTextContent('null|Negros Occidental High School')
+    })
+
+    it('resolves the pair the picker emitted, not the one loaded from the profile', async () => {
+        const user = userEvent.setup()
+        renderPage()
+        await waitFor(() => expect(screen.getByTestId('picker-value')).toHaveTextContent('sch-1'))
+
+        await user.click(screen.getByRole('button', { name: 'Pick school' }))
+        await save(user)
+
+        await waitFor(() => expect(mockFetchUserData).toHaveBeenCalled())
+        expect(mockResolveSchoolPair).toHaveBeenCalledWith({ school_id: 'sch-2', school_name: 'Carlos Hilado Memorial State University' })
+    })
+
+    it('blocks the save with "School name is required" when the school is blank', async () => {
+        const user = userEvent.setup()
+        renderPage({ ...baseUserData, school_id: null, school_name: '' })
+        await waitFor(() => expect(screen.getByTestId('picker-value')).toHaveTextContent('null|'))
+
+        await save(user)
+
+        expect(await screen.findByText('School name is required')).toBeInTheDocument()
+        expect(upserts).toHaveLength(0)
+        expect(mockResolveSchoolPair).not.toHaveBeenCalled()
+        expect(mockFetchUserData).not.toHaveBeenCalled()
+
+        // choosing a school clears the block
+        await user.click(screen.getByRole('button', { name: 'Pick school' }))
+        await save(user)
+        await waitFor(() => expect(mockFetchUserData).toHaveBeenCalled())
+        expect(upserts).toHaveLength(1)
+        expect(screen.queryByText('School name is required')).not.toBeInTheDocument()
     })
 })

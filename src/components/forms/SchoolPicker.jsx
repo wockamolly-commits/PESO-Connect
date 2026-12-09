@@ -6,6 +6,7 @@ import { getSchool, listSchools, requestSchoolVerification, submitSchool } from 
 const NOT_LISTED_LABEL = "My school isn't listed"
 const LOAD_FAILED = "We couldn't load schools for this city."
 const SAVE_FAILED = "We couldn't save your school right now. Please try again."
+const CHECKING_NOTICE = "We're checking this school. You can continue."
 
 // Location matching mirrors Step3ContactEmployment (those helpers are private there).
 const CITY_OR_MUNICIPALITY_SUFFIX = /\b(city|municipality)\b/gi
@@ -104,6 +105,16 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
   // School ids already handled (looked up, or emitted by this picker): once per id.
   const handledSchoolRef = useRef(null)
   const currentSchoolIdRef = useRef(schoolId)
+  // Latest value/onChange for work that finishes after the render that started it.
+  const latestRef = useRef({ schoolId, schoolName, onChange })
+  const mountedRef = useRef(false)
+  useEffect(() => {
+    latestRef.current = { schoolId, schoolName, onChange }
+  })
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
 
   // Handle a school id we did not emit ourselves (initial value or a parent swapping
   // records): re-enable default-following and, with no usable default location, look up
@@ -237,6 +248,30 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
     setSubmitError('')
   }
 
+  // Once the check of a typed school has settled, read the school again: the checker may
+  // have approved it under its official name or merged it into an existing school. If the
+  // form still holds the school we emitted, hand it the pair that is now correct, so it
+  // never saves the typed name next to an id whose official name differs.
+  const followUpVerification = async (row) => {
+    let school
+    try {
+      school = await getSchool(row.id)
+    } catch {
+      return
+    }
+    if (!school || !mountedRef.current) return
+    const latest = latestRef.current
+    if (latest.schoolId !== row.id) return
+    if (school.status !== 'pending') setNotice((prev) => (prev === CHECKING_NOTICE ? '' : prev))
+    const resolved = school.status === 'rejected'
+      ? { school_id: null, school_name: latest.schoolName }
+      : { school_id: school.id, school_name: school.name }
+    if (!resolved.school_name) return
+    if (resolved.school_id === latest.schoolId && resolved.school_name === latest.schoolName) return
+    if (resolved.school_id) handledSchoolRef.current = resolved.school_id
+    latest.onChange(resolved)
+  }
+
   const confirmManual = async () => {
     const name = typedName.trim()
     if (!name || submitting) return
@@ -245,8 +280,8 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
     try {
       const row = await submitSchool({ name, province, city })
       if (row.status === 'pending') {
-        setNotice("We're checking this school. You can continue.")
-        requestSchoolVerification(row.id)
+        setNotice(CHECKING_NOTICE)
+        Promise.resolve(requestSchoolVerification(row.id)).then(() => followUpVerification(row), () => {})
       } else if (row.status === 'approved') {
         setNotice('')
       } else {

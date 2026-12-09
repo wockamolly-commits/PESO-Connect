@@ -19,6 +19,7 @@ import { FloatingLabelInput } from '../components/forms/FloatingLabelInput'
 import { SearchableSelect } from '../components/forms/SearchableSelect'
 import { AnimatedSection } from '../components/forms/AnimatedSection'
 import { SchoolPicker } from '../components/forms/SchoolPicker'
+import { resolveSchoolPair } from '../services/schoolService'
 import psgcData from '../data/psgc.json'
 import coursesData from '../data/courses.json'
 import { countTrainingCertificates, getTrainingCertificateRecord } from '../utils/reverification'
@@ -824,6 +825,9 @@ const JobseekerProfileEdit = () => {
             if (surname.length < 2 || firstName.length < 2) {
                 throw new Error('Surname and first name must be at least 2 characters')
             }
+            if (!formData.school_name) {
+                throw new Error('School name is required')
+            }
             if (formData.portfolio_url && !/^https?:\/\//i.test(formData.portfolio_url.trim())) {
                 throw new Error('Portfolio URL must start with https:// or http://')
             }
@@ -835,6 +839,18 @@ const JobseekerProfileEdit = () => {
             if ((formData.vocational_training || []).length !== countTrainingCertificates(formData.vocational_training || [])) {
                 setTrainingValidationError('Each training entry requires a certificate upload before you can continue.')
                 throw new Error('Each training entry requires a certificate upload before you can continue.')
+            }
+
+            // The school may have been renamed or merged since this form loaded it. Save the
+            // pair as it is now, or the database would drop a link whose name no longer matches.
+            const heldSchool = { school_id: formData.school_id ?? null, school_name: formData.school_name }
+            const savedSchool = await resolveSchoolPair(heldSchool)
+            if (savedSchool.school_id !== heldSchool.school_id || savedSchool.school_name !== heldSchool.school_name) {
+                setFormData(prev => (
+                    prev.school_id === formData.school_id && prev.school_name === formData.school_name
+                        ? { ...prev, school_id: savedSchool.school_id ?? null, school_name: savedSchool.school_name }
+                        : prev
+                ))
             }
 
             // Compose display name
@@ -865,8 +881,9 @@ const JobseekerProfileEdit = () => {
                 formData.unemployment_reason_specify
             )
 
-            // school_id travels with the exact school_name the picker emitted (null for legacy text)
-            profileData.school_id = formData.school_id ?? null
+            // school_id always travels with the exact official school_name (null for legacy text)
+            profileData.school_id = savedSchool.school_id ?? null
+            profileData.school_name = savedSchool.school_name
 
             // Normalize boolean fields to strict true/false (guards against string coercion)
             profileData.currently_in_school = profileData.currently_in_school === true

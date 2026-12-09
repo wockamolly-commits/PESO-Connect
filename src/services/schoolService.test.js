@@ -8,6 +8,7 @@ import { supabase } from '../config/supabase'
 import {
   listSchools, getSchool, submitSchool, requestSchoolVerification,
   adminListSchools, adminReviewSchool, adminAddSchool, getSchoolHiringStats,
+  resolveSchoolPair, adminListUnlinkedSchoolNames, adminLinkTypedSchool,
 } from './schoolService'
 
 beforeEach(() => {
@@ -94,6 +95,118 @@ describe('requestSchoolVerification', () => {
   it('resolves when invoke throws synchronously', async () => {
     supabase.functions.invoke.mockImplementation(() => { throw new Error('sync') })
     await expect(requestSchoolVerification('s2')).resolves.toBeUndefined()
+  })
+})
+
+describe('resolveSchoolPair', () => {
+  const row = (over = {}) => ({ id: 's1', name: 'Saint Zzyzx Academy', province: 'P', city: 'C', status: 'approved', ...over })
+
+  it('returns the official name of an approved school that was renamed', async () => {
+    supabase.rpc.mockResolvedValue({ data: [row()], error: null })
+    await expect(resolveSchoolPair({ school_id: 's1', school_name: 'St. Zzyzx Academy' }))
+      .resolves.toEqual({ school_id: 's1', school_name: 'Saint Zzyzx Academy' })
+    expect(supabase.rpc).toHaveBeenCalledWith('get_school', { p_id: 's1' })
+  })
+
+  it('returns the surviving school when the picked one was merged', async () => {
+    supabase.rpc.mockResolvedValue({ data: [row({ id: 'survivor', name: 'Zzyzx Technical Institute' })], error: null })
+    await expect(resolveSchoolPair({ school_id: 'old', school_name: 'Zzyzx Tech' }))
+      .resolves.toEqual({ school_id: 'survivor', school_name: 'Zzyzx Technical Institute' })
+  })
+
+  it('keeps the link of a school that is still pending', async () => {
+    supabase.rpc.mockResolvedValue({ data: [row({ name: 'St. Zzyzx Academy', status: 'pending' })], error: null })
+    await expect(resolveSchoolPair({ school_id: 's1', school_name: 'St. Zzyzx Academy' }))
+      .resolves.toEqual({ school_id: 's1', school_name: 'St. Zzyzx Academy' })
+  })
+
+  it('drops the link to a rejected school and keeps the text the user has', async () => {
+    supabase.rpc.mockResolvedValue({ data: [row({ status: 'rejected' })], error: null })
+    await expect(resolveSchoolPair({ school_id: 's1', school_name: 'My Typed School' }))
+      .resolves.toEqual({ school_id: null, school_name: 'My Typed School' })
+  })
+
+  it('drops the link when the school no longer exists', async () => {
+    supabase.rpc.mockResolvedValue({ data: [], error: null })
+    await expect(resolveSchoolPair({ school_id: 'gone', school_name: 'My Typed School' }))
+      .resolves.toEqual({ school_id: null, school_name: 'My Typed School' })
+  })
+
+  it.each([null, undefined, ''])('returns the input unchanged without a lookup when school_id is %j', async (school_id) => {
+    const input = { school_id, school_name: 'Legacy Text' }
+    await expect(resolveSchoolPair(input)).resolves.toBe(input)
+    expect(supabase.rpc).not.toHaveBeenCalled()
+  })
+
+  it('returns the input unchanged when the lookup fails, so a save is never blocked', async () => {
+    const input = { school_id: 's1', school_name: 'St. Zzyzx Academy' }
+    supabase.rpc.mockResolvedValue({ data: null, error: { message: 'network down' } })
+    await expect(resolveSchoolPair(input)).resolves.toBe(input)
+    supabase.rpc.mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(resolveSchoolPair(input)).resolves.toBe(input)
+  })
+
+  it('treats a row without a usable id, name or status as a failed lookup', async () => {
+    const input = { school_id: 's1', school_name: 'St. Zzyzx Academy' }
+    supabase.rpc.mockResolvedValue({ data: [{ id: 's1', name: '', status: 'approved' }], error: null })
+    await expect(resolveSchoolPair(input)).resolves.toBe(input)
+    supabase.rpc.mockResolvedValue({ data: [{ id: 's1', name: 'X' }], error: null })
+    await expect(resolveSchoolPair(input)).resolves.toBe(input)
+  })
+})
+
+describe('adminListUnlinkedSchoolNames', () => {
+  it('calls admin_list_unlinked_school_names with the exact parameter names and coerces counts', async () => {
+    supabase.rpc.mockResolvedValue({
+      data: [{ typed_name: 'San Carlos City Technical School', profiles: '25', hired_profiles: 3, total_count: '20' }],
+      error: null,
+    })
+    await expect(adminListUnlinkedSchoolNames({ search: 'tech', limit: 10, offset: 20 })).resolves.toEqual([
+      { typed_name: 'San Carlos City Technical School', profiles: 25, hired_profiles: 3, total_count: 20 },
+    ])
+    expect(supabase.rpc).toHaveBeenCalledWith('admin_list_unlinked_school_names', {
+      p_search: 'tech', p_limit: 10, p_offset: 20,
+    })
+  })
+
+  it('uses defaults and returns [] when there is no data', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: null })
+    await expect(adminListUnlinkedSchoolNames()).resolves.toEqual([])
+    expect(supabase.rpc).toHaveBeenCalledWith('admin_list_unlinked_school_names', {
+      p_search: '', p_limit: 50, p_offset: 0,
+    })
+  })
+
+  it('throws a readable permission error for 42501', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'insufficient_privilege' } })
+    await expect(adminListUnlinkedSchoolNames()).rejects.toThrow("You don't have permission to manage schools.")
+  })
+})
+
+describe('adminLinkTypedSchool', () => {
+  it('calls admin_link_typed_school and returns the number of profiles linked', async () => {
+    supabase.rpc.mockResolvedValue({ data: 25, error: null })
+    await expect(adminLinkTypedSchool({ typedName: 'San Carlos City Technical School', schoolId: 's9' })).resolves.toBe(25)
+    expect(supabase.rpc).toHaveBeenCalledWith('admin_link_typed_school', {
+      p_typed_name: 'San Carlos City Technical School', p_school_id: 's9',
+    })
+  })
+
+  it('returns 0 when nothing was linked', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: null })
+    await expect(adminLinkTypedSchool({ typedName: 'X', schoolId: 's9' })).resolves.toBe(0)
+  })
+
+  it.each([
+    [{ code: '22023', message: 'school_not_approved: profiles can only be linked to an approved school' }, 'You can only link to an approved school. Search again and choose another.'],
+    [{ code: '22023', message: 'typed_name_required' }, 'Choose a school name to link.'],
+    [{ code: '42501', message: 'insufficient_privilege' }, "You don't have permission to manage schools."],
+    [{ code: 'XX000', message: 'kaboom' }, "We couldn't complete that. Please try again."],
+  ])('maps %j to a readable message', async (error, message) => {
+    supabase.rpc.mockResolvedValue({ data: null, error })
+    const call = adminLinkTypedSchool({ typedName: 'X', schoolId: 's9' })
+    await expect(call).rejects.toThrow(message)
+    await expect(call).rejects.toMatchObject({ userFacing: true })
   })
 })
 
