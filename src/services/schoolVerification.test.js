@@ -85,6 +85,71 @@ describe('decideVerification: basics', () => {
     })
 })
 
+describe('official-name guards', () => {
+    const page = `Julio Ledesma National High School, Brgy. Rizal, ${CITY}, ${PROV}`
+    it('rejects generic-only, fragment and place-only official names', () => {
+        const probes = [
+            ['National High School', 'National High School'],
+            ['High School', 'High School'],
+            ['NHS', 'National High School'],
+            ['Christian Colleges', 'Christian Colleges'],
+            ['The City of San Carlos', 'The City of San Carlos'],
+            ['San Carlos City Hall', 'San Carlos City Hall'],
+            ['Department of Education', 'Department of Education'],
+            ['Carlos Hilado Memorial State University', 'Carlos'],
+        ]
+        for (const [typed, official] of probes) {
+            const r = run({ typed, official, title: 'Home', content: `${page}. ${official} NHS` })
+            expect(r.action, official).toBe('review')
+            expect(r.reason, official).toBe('official_name_generic')
+        }
+    })
+    it('rejects an official name that is only a province or city plus level words', () => {
+        const probes = [
+            ['University of Bacolod', 'University of Negros Occidental', 'Bacolod City'],
+            ['University of Bacolod City', 'University of Negros Occidental', 'Bacolod City'],
+            ['University of San Carlos', 'University of Negros Occidental', CITY],
+            ['Colegio de San Carlos City', 'Colegio de Negros Occidental', CITY],
+            ['Academy of Bacolod', 'Academy of Negros Occidental', 'Bacolod City'],
+        ]
+        for (const [typed, official, city] of probes) {
+            const content = `University of Negros Occidental - Recoletos, Lizares Avenue, Bacolod City, ${PROV}. ${official}, ${city}`
+            expect(run({ typed, official, city, title: 'Home', content }).reason, `${typed} -> ${official}`).toBe('official_name_generic')
+        }
+    })
+    it('requires a school-shaped name', () => {
+        expect(run({ typed: 'Ledesma National High', official: 'Ledesma National High', title: 'Home', content: page }).reason)
+            .toBe('official_name_not_school')
+        expect(run({ typed: 'Tanon Higher Education', official: 'Tanon Higher Education' }).reason).toBe('official_name_not_school')
+    })
+    it('requires at least two tokens', () => {
+        expect(run({ typed: 'Ledesma', official: 'Ledesma' }).reason).toBe('official_name_generic')
+    })
+})
+
+describe('whole-name occurrence', () => {
+    it('does not count a name inside a longer capitalised name', () => {
+        const content = `Julio Ledesma National High School, Brgy. Rizal, ${CITY}, ${PROV}`
+        expect(run({ typed: 'Ledesma National High School', official: 'Ledesma National High School', title: 'Home', content }).reason)
+            .toBe('official_name_not_in_evidence')
+        expect(run({ typed: 'Silliman Preparatory School', official: 'Silliman Preparatory School', title: 'Home', content: `Negros Silliman Preparatory School, ${CITY}, ${PROV}` }).reason)
+            .toBe('official_name_not_in_evidence')
+        expect(run({ typed: 'Silliman Preparatory School', official: 'Silliman Preparatory School', title: 'Home', content: `Silliman Preparatory School-Annex, ${CITY}, ${PROV}` }).reason)
+            .toBe('official_name_not_in_evidence')
+    })
+    it('counts a name ended by punctuation, a line break or lower-case text', () => {
+        const name = 'Silliman Preparatory School'
+        for (const content of [
+            `the ${name}, ${CITY}, ${PROV}`,
+            `Visit the ${name} (${CITY}, ${PROV})`,
+            `${name}\n${CITY}, ${PROV}`,
+            `${name} | ${CITY}, ${PROV}`,
+        ]) {
+            expect(run({ typed: name, official: name, title: 'Home', content }).action, content).toBe('approve')
+        }
+    })
+})
+
 describe('identity: sequence equality (path A)', () => {
     it('accepts accent, casing, possessive and saint differences', () => {
         expect(run({ typed: 'Tanon College', official: 'Tañon College' }).action).toBe('approve')
@@ -94,11 +159,11 @@ describe('identity: sequence equality (path A)', () => {
         expect(run({ typed: 'Rizal & Sons Academy', official: 'Rizal and Sons Academy', title: 'Rizal and Sons Academy' }).action).toBe('approve')
         expect(run({ typed: 'Rizal Academy Inc.', official: 'Rizal Academy' }).action).toBe('approve')
     })
-    it('accepts a trailing city or province on either side', () => {
+    it('sends a typed name with the city appended to review (no trailing-place stripping)', () => {
         const city = 'Bacolod City'
-        expect(run({ typed: 'La Consolacion College Bacolod', official: 'La Consolacion College', city }).action).toBe('approve')
-        expect(run({ typed: 'La Consolacion College', official: 'La Consolacion College Bacolod City', city }).action).toBe('approve')
-        expect(run({ typed: 'La Consolacion College Negros Occidental', official: 'La Consolacion College', city }).action).toBe('approve')
+        expect(run({ typed: 'La Consolacion College Bacolod', official: 'La Consolacion College', city }).reason).toBe('different_institution')
+        expect(run({ typed: 'La Consolacion College', official: 'La Consolacion College Bacolod City', city }).reason).toBe('different_institution')
+        expect(run({ typed: 'La Consolacion College Negros Occidental', official: 'La Consolacion College', city }).reason).toBe('different_institution')
     })
     it('rejects an added, dropped or changed distinguishing word', () => {
         const probes = [
@@ -113,22 +178,11 @@ describe('identity: sequence equality (path A)', () => {
             ['Negros Occidental High School', 'Negros Occidental Science High School'],
             ['Carlos San Academy', 'San Carlos Academy'],
             ['Rita Santa College', 'Santa Rita College'],
-            ['SP', 'Silliman Preparatory'],
+            ['SP', 'Silliman Preparatory School'],
             ['San Fake Institute', 'Colegio de Santa Rita de San Carlos'],
         ]
         for (const [typed, official] of probes) {
-            expect(reason({ typed, official }), `${typed} -> ${official}`).toBe('different_institution')
-        }
-    })
-    it('rejects an official name made only of place words', () => {
-        for (const [typed, official] of [
-            ['Negros Occidental School', 'Negros Occidental'],
-            ['San Carlos College', 'San Carlos City'],
-            ['San Carlos Academy', 'San Carlos'],
-            ['City of San Carlos', 'City of San Carlos'],
-            ['Carlos Hilado Memorial State University', 'Carlos'],
-        ]) {
-            expect(reason({ typed, official }), official).toBe('official_name_is_place')
+            expect(run({ typed, official, city: 'Dumaguete City', province: 'Negros Oriental' }).reason, `${typed} -> ${official}`).toBe('different_institution')
         }
     })
 })
@@ -154,17 +208,35 @@ describe('identity: exact acronym (path B)', () => {
         expect(run({ ...uno, title: 'University of Negros Occidental-Recoletos', content: 'University of Negros Occidental-Recoletos | Bacolod City, Negros Occidental' }).reason)
             .toBe('acronym_not_in_evidence')
     })
+    it('rejects an acronym that only appears inside a URL or e-mail address', () => {
+        const content = 'University of Negros Occidental-Recoletos | Bacolod City, Negros Occidental. https://www.uno-r.edu.ph info@uno-r.edu.ph'
+        expect(run({ ...uno, title: 'University of Negros Occidental-Recoletos', content }).reason).toBe('acronym_not_in_evidence')
+        const upperContent = 'University of Negros Occidental-Recoletos | Bacolod City, Negros Occidental. HTTPS://WWW.UNO-R.EDU.PH INFO@UNO-R.EDU.PH'
+        expect(run({ ...uno, title: 'University of Negros Occidental-Recoletos', content: upperContent }).reason).toBe('acronym_not_in_evidence')
+    })
+    it('rejects an acronym written in lower or mixed case', () => {
+        expect(run({ ...uno, content: uno.content.replace('(UNO-R)', '(uno-r)'), title: 'University of Negros Occidental-Recoletos' }).reason)
+            .toBe('acronym_not_in_evidence')
+        expect(run({ typed: 'Sam', official: 'St. Anthony Montessori', content: `St. Anthony Montessori, ${CITY}, ${PROV}. Principal: Sam Lopez` }).reason)
+            .toBe('acronym_not_in_evidence')
+    })
+    it('rejects stopword acronyms', () => {
+        expect(run({ typed: 'and', official: 'Academy of Negros Development', content: `Academy of Negros Development, ${CITY}, ${PROV}. AND` }).reason)
+            .toBe('different_institution')
+        expect(run({ typed: 'The', official: 'Tanon Higher Education', content: `Tanon Higher Education the ${CITY}, ${PROV}` }).action).toBe('review')
+    })
     it('rejects acronyms that are too short or do not match', () => {
-        expect(reason({ typed: 'SP', official: 'Silliman Preparatory' })).toBe('different_institution')
-        expect(reason({ typed: 'SPS', official: 'Silliman Preparatory' })).toBe('different_institution')
-        expect(reason({ typed: 'NHSX', official: 'National High School' })).toBe('different_institution')
+        expect(run({ typed: 'JL' }).reason).toBe('different_institution')
+        expect(run({ typed: 'JLNHX' }).reason).toBe('different_institution')
     })
     it('does not let a multi-word typed name be an acronym', () => {
-        expect(reason({ typed: 'J L N H S', official: OFFICIAL })).toBe('different_institution')
+        expect(run({ typed: 'J L N H S' }).reason).toBe('different_institution')
     })
 })
 
 describe('location pinning', () => {
+    const run2 = (content, o = {}) => run({ title: 'Home', content, ...o })
+
     it('rejects a school in the same-named city of another province', () => {
         expect(reason({ content: `${OFFICIAL} is in ${CITY}, Pangasinan.` })).toBe('province_not_in_evidence')
     })
@@ -173,32 +245,36 @@ describe('location pinning', () => {
             .toBe('city_not_in_evidence')
     })
     it('does not accept the ordinary word bago as Bago City', () => {
-        const o = { typed: 'Bago Science High School', official: 'Bago Science High School', city: 'Bago City' }
-        expect(reason({ ...o, content: `Bago Science High School, a bago school in ${PROV}` })).toBe('city_not_in_evidence')
-        expect(run({ ...o, content: `Bago Science High School in the City of Bago, ${PROV}` }).action).toBe('approve')
+        const o = { typed: 'Rizal Science High School', official: 'Rizal Science High School', city: 'Bago City' }
+        expect(reason({ ...o, content: `Rizal Science High School, a bago school in ${PROV}` })).toBe('city_not_in_evidence')
+        expect(run({ ...o, content: `Rizal Science High School in the City of Bago, ${PROV}` }).action).toBe('approve')
     })
     it('requires the province directly after a municipality name, or "municipality of"', () => {
-        const o = { typed: 'Bago College', official: 'Bago College', city: 'Bago' }
-        expect(reason({ ...o, content: `Bago College a bago school ${PROV}` })).toBe('city_not_in_evidence')
-        expect(reason({ typed: 'Tañon College', official: 'Tañon College', city: 'Isabela', content: `Tañon College, Cauayan, Isabela. See also ${PROV}` })).toBe('city_not_in_evidence')
-        expect(run({ ...o, content: `Bago College, Bago, ${PROV}` }).action).toBe('approve')
-        expect(run({ ...o, content: `Bago College is in the Municipality of Bago. ${PROV}` }).action).toBe('approve')
+        const o = { typed: 'Rizal College', official: 'Rizal College', city: 'Bago' }
+        expect(reason({ ...o, content: `Rizal College a bago school ${PROV}` })).toBe('city_not_in_evidence')
+        expect(run({ ...o, content: `Rizal College, Bago, ${PROV}` }).action).toBe('approve')
+        expect(run({ ...o, content: `Rizal College is in the Municipality of Bago. ${PROV}` }).action).toBe('approve')
+    })
+    it('does not accept city tokens split by sentence punctuation', () => {
+        expect(reason({ typed: 'Tañon College', official: 'Tañon College', city: 'Isabela', content: `Tañon College, Cauayan, Isabela. ${PROV} Division` })).toBe('city_not_in_evidence')
+        expect(reason({ content: `${OFFICIAL} is in San Carlos. City hall of ${PROV}` })).toBe('city_not_in_evidence')
+        expect(reason({ content: `${OFFICIAL} is in San Carlos,  City, ${PROV}` })).toBe('city_not_in_evidence')
     })
     it('rejects when the supporting result never mentions the city', () => {
         expect(reason({ content: `A fine school in ${PROV}.` })).toBe('city_not_in_evidence')
     })
     it('does not treat a city inside the school name as pinning the location', () => {
-        const o = { typed: 'San Carlos City Science High School', official: 'San Carlos City Science High School' }
+        const o = { typed: 'San Carlos City Rizal Academy', official: 'San Carlos City Rizal Academy' }
         expect(reason({ ...o, content: `${o.official} is located in Cebu. Not ${PROV}.` })).toBe('city_not_in_evidence')
         expect(run({ ...o, content: `${o.official} is located in ${CITY}, ${PROV}.` }).action).toBe('approve')
     })
     it('rejects a city mention more than 300 raw characters from the name, even through markup', () => {
-        const far = (sep) => reason({ title: 'Home', content: `${OFFICIAL} ${PROV} ${sep} ${CITY}` })
+        const far = (sep) => reason({ title: 'Home', content: `${OFFICIAL}, ${PROV} ${sep} ${CITY}` })
         expect(far('| --- '.repeat(100))).toBe('city_not_in_evidence')
         expect(far('\n      '.repeat(100))).toBe('city_not_in_evidence')
     })
     it('accepts a city mention within 300 characters of the name', () => {
-        expect(run({ title: 'Home', content: `${OFFICIAL} ${PROV}. ${'x '.repeat(40)} ${CITY}` }).action).toBe('approve')
+        expect(run2(`${OFFICIAL}, ${PROV}. ${'x '.repeat(40)} ${CITY}`).action).toBe('approve')
     })
     it('accepts a DepEd-style listing page that names the city once nearby', () => {
         const r = run({
@@ -208,17 +284,19 @@ describe('location pinning', () => {
         })
         expect(r.action).toBe('approve')
     })
-    it('rejects when a different city is nearer or equally near', () => {
+    it('rejects when a different city (any case) is nearer or equally near', () => {
         const name = 'Silliman Preparatory School'
         const o = { typed: name, official: name, title: 'Home' }
-        expect(reason({ ...o, content: `Bacolod City hosts ${name} ${PROV}, a day trip from ${CITY}.` })).toBe('different_city_nearer')
-        expect(reason({ ...o, content: `Bacolod City ${name} ${CITY} ${PROV}` })).toBe('different_city_nearer')
-        expect(run({ ...o, content: `${name} ${CITY} ${PROV} is a long way from Bacolod City.` }).action).toBe('approve')
+        expect(run({ ...o, content: `Bacolod City hosts ${name}, ${PROV}, a day trip from ${CITY}.` }).reason).toBe('different_city_nearer')
+        expect(run({ ...o, content: `bacolod city hosts ${name}, ${PROV}, a day trip from ${CITY}.` }).reason).toBe('different_city_nearer')
+        expect(run({ ...o, content: `bacolod city ${name}, ${PROV}, far from ${CITY}` }).reason).toBe('different_city_nearer')
+        expect(run({ ...o, content: `Bacolod City, ${name}, ${CITY}, ${PROV}` }).reason).toBe('different_city_nearer')
+        expect(run({ ...o, content: `${name}, ${CITY}, ${PROV}, is a long way from Bacolod City.` }).action).toBe('approve')
     })
     it('rejects when any occurrence of the name sits nearer another city', () => {
         const name = 'Silliman Preparatory School'
-        const content = `${name} is in Bacolod City, ${PROV}. ${'filler words '.repeat(60)} ${name} in ${CITY}.`
-        expect(reason({ typed: name, official: name, title: 'Home', content })).toBe('different_city_nearer')
+        const content = `${name}, in Bacolod City, ${PROV}. ${'filler words '.repeat(60)} ${name}, in ${CITY}.`
+        expect(run({ typed: name, official: name, title: 'Home', content }).reason).toBe('different_city_nearer')
     })
     it('ignores stopword candidates such as "Highly Urbanized City"', () => {
         expect(run({ content: `${OFFICIAL}, a Highly Urbanized City school in ${CITY}, ${PROV}.` }).action).toBe('approve')
@@ -358,6 +436,15 @@ describe('buildJudgementPrompt / buildSearchQuery / buildEvidence', () => {
             evidence_urls: [URL1],
         })
         expect(JSON.stringify(e).length).toBeLessThan(2000)
+    })
+
+    it('writes noted_at, not checked_at, for missing-key outcomes', () => {
+        for (const r of ['missing_tavily_key', 'missing_cohere_key']) {
+            const e = buildEvidence({ checkedAt: 't', outcome: 'pending', reason: r })
+            expect(e.noted_at).toBe('t')
+            expect(e).not.toHaveProperty('checked_at')
+        }
+        expect(buildEvidence({ checkedAt: 't', outcome: 'pending', reason: 'low_confidence' }).checked_at).toBe('t')
     })
 
     it('sanitises and caps stored fields, dropping non-http urls', () => {

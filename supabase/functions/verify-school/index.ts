@@ -8,6 +8,7 @@ import {
   decideVerification,
   filterResultUrls,
   parseJudgement,
+  RECHECK_WINDOW_MS,
   shouldSkipRecheck,
   type SearchResult,
 } from '../_shared/schoolVerification.ts'
@@ -130,19 +131,32 @@ Deno.serve(async (req) => {
 
     const submitted = { name, province, city }
 
-    // Atomically claim the row so a burst of requests makes one paid check: the update
-    // only matches while no claim is newer than 2 minutes, and only one request wins it.
-    const nowIso = new Date().toISOString()
-    const staleIso = new Date(Date.now() - CLAIM_TTL_MS).toISOString()
-    const base = school.evidence && typeof school.evidence === 'object' && !Array.isArray(school.evidence)
-      ? school.evidence
+    // Claim the row so only one request makes the paid calls, and at most one check a day.
+    // Re-read the evidence now (the copy read earlier may be stale), refuse if it is already
+    // fresh, then update with a filter that itself requires: no claim newer than 2 minutes AND
+    // no checked_at newer than 24 hours. The values are fixed-width UTC ISO strings, so the
+    // jsonb text comparison (->> then lt) orders them correctly. Both conditions are checked
+    // against the stored row at update time, so a request holding stale data cannot win.
+    const { data: fresh, error: freshError } = await supabase
+      .from('schools')
+      .select('status, evidence')
+      .eq('id', school.id)
+      .maybeSingle()
+    if (freshError || !fresh || fresh.status !== 'pending' || shouldSkipRecheck(fresh.evidence)) {
+      return jsonResponse({ status: 'pending' })
+    }
+    const claimBase = fresh.evidence && typeof fresh.evidence === 'object' && !Array.isArray(fresh.evidence)
+      ? fresh.evidence
       : {}
+    const claimStale = new Date(Date.now() - CLAIM_TTL_MS).toISOString()
+    const checkStale = new Date(Date.now() - RECHECK_WINDOW_MS).toISOString()
     const { data: claimed, error: claimError } = await supabase
       .from('schools')
-      .update({ evidence: { ...base, checking_at: nowIso } })
+      .update({ evidence: { ...claimBase, checking_at: new Date().toISOString() } })
       .eq('id', school.id)
       .eq('status', 'pending')
-      .or(`evidence->>checking_at.is.null,evidence->>checking_at.lt.${staleIso}`)
+      .or(`evidence->>checking_at.is.null,evidence->>checking_at.lt.${claimStale}`)
+      .or(`evidence->>checked_at.is.null,evidence->>checked_at.lt.${checkStale}`)
       .select('id')
     if (claimError || !Array.isArray(claimed) || claimed.length !== 1) {
       return jsonResponse({ status: 'pending' })

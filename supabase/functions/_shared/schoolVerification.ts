@@ -45,6 +45,20 @@ const STOPWORDS = new Set([
   'the', 'of', 'a', 'in', 'this', 'our', 'division', 'heart', 'capital', 'component',
   'highly', 'urbanized', 'lone', 'entire', 'whole', 'same',
 ])
+
+const LEVEL_WORDS = new Set([
+  'school', 'schools', 'elementary', 'primary', 'central', 'high', 'national', 'senior', 'junior',
+  'integrated', 'college', 'colleges', 'university', 'institute', 'academy', 'colegio', 'escuela',
+  'science', 'technical', 'vocational', 'memorial', 'state', 'christian', 'catholic', 'public',
+  'private', 'department', 'division', 'education', 'city', 'municipality', 'province', 'hall',
+  'of', 'the', 'and', 'de', 'del', 'ng', 'sa',
+])
+const SCHOOL_SHAPE = new Set([
+  'school', 'college', 'university', 'institute', 'academy', 'colegio', 'escuela', 'seminary',
+  'polytechnic', 'conservatory', 'montessori', 'lyceum', 'liceo', 'kindergarten', 'center', 'centre',
+])
+const NEIGHBOUR_STOP = new Set([...STOPWORDS, ...ACRONYM_SKIP])
+
 export const WINDOW_CHARS = 300
 export const RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000
 
@@ -73,37 +87,13 @@ export function tokenize(str: string | null | undefined): Tok[] {
 
 const seqOf = (str: string | null | undefined): string[] => tokenize(str).map((t) => t.f)
 
-const endsWithSeq = (t: string[], p: string[], minRest: number): boolean =>
-  p.length > 0 && t.length - p.length >= minRest && p.every((x, k) => t[t.length - p.length + k] === x)
 
-/** Name tokens for path A: trailing inc dropped, one trailing city/province run removed. */
-function comparableSeq(name: string, submitted: SubmittedSchool): string[] {
-  let t = seqOf(name)
-  if (t.length && ['inc', 'incorporated'].includes(t[t.length - 1])) t = t.slice(0, -1)
-  const prov = seqOf(submitted.province)
-  const cityFull = seqOf(submitted.city)
-  const cityBase = cityFull[cityFull.length - 1] === 'city' ? cityFull.slice(0, -1) : cityFull
-  const cityPhrases = [cityFull, cityBase].filter((p) => p.length > 0).sort((a, b) => b.length - a.length)
-  let doneProv = false
-  let doneCity = false
-  for (let i = 0; i < 2; i++) {
-    if (!doneProv && endsWithSeq(t, prov, 2)) {
-      t = t.slice(0, -prov.length)
-      doneProv = true
-      continue
-    }
-    if (!doneCity) {
-      const p = cityPhrases.find((c) => endsWithSeq(t, c, 2))
-      if (p) {
-        t = t.slice(0, -p.length)
-        doneCity = true
-        continue
-      }
-    }
-    break
-  }
-  return t
+/** Name tokens for path A: a final inc/incorporated is dropped; nothing else is removed. */
+function comparableSeq(name: string): string[] {
+  const t = seqOf(name)
+  return t.length && ['inc', 'incorporated'].includes(t[t.length - 1]) ? t.slice(0, -1) : t
 }
+
 
 const sameSeq = (a: string[], b: string[]): boolean =>
   a.length > 0 && a.length === b.length && a.every((x, i) => x === b[i])
@@ -120,7 +110,7 @@ function acronymCompact(typed: string | null | undefined): string | null {
 export function isAcronymOf(typed: string | null | undefined, official: string | null | undefined): boolean {
   const c = acronymCompact(typed)
   const toks = seqOf(official)
-  if (!c || toks.length < 3) return false
+  if (!c || toks.length < 3 || ACRONYM_SKIP.has(c) || STOPWORDS.has(c)) return false
   const walk = (i: number, pos: number): boolean => {
     if (i === toks.length) return pos === c.length
     const t = toks[i]
@@ -130,24 +120,56 @@ export function isAcronymOf(typed: string | null | undefined, official: string |
   return walk(0, 0)
 }
 
-const findSeq = (words: Tok[], seq: string[]): Span[] => {
-  const out: Span[] = []
+
+type Occ = Span & { i: number }
+
+const findSeq = (
+  words: Tok[],
+  seq: string[],
+  gapOk?: (gapText: string, k: number) => boolean,
+  raw = '',
+): Occ[] => {
+  const out: Occ[] = []
   if (seq.length === 0) return out
   for (let i = 0; i + seq.length <= words.length; i++) {
     let ok = true
-    for (let k = 0; k < seq.length; k++) {
-      if (words[i + k].f !== seq[k]) { ok = false; break }
+    for (let k = 0; k < seq.length && ok; k++) {
+      if (words[i + k].f !== seq[k]) ok = false
+      else if (gapOk && k > 0 && !gapOk(raw.slice(words[i + k - 1].e, words[i + k].s), k)) ok = false
     }
-    if (ok) out.push({ start: words[i].s, end: words[i + seq.length - 1].e })
+    if (ok) out.push({ start: words[i].s, end: words[i + seq.length - 1].e, i })
   }
   return out
 }
 
-const acronymInWords = (typed: string, words: Tok[]): boolean => {
+/**
+ * Occurrences of the whole official name. One counts only if it is not directly
+ * preceded/followed (spaces or a hyphen only) by another capitalised/numeric word
+ * that is not a stopword, so a longer name that contains it does not count.
+ */
+const nameOccurrences = (raw: string, words: Tok[], seq: string[]): Span[] =>
+  findSeq(words, seq).filter((o) => {
+    const prev = words[o.i - 1]
+    const next = words[o.i + seq.length]
+    const joined = (w: Tok | undefined, gapText: string) =>
+      Boolean(w) && /^[ \t\u00a0-]+$/.test(gapText) && /^[\p{Lu}\p{N}]/u.test(w!.w) && !NEIGHBOUR_STOP.has(w!.f)
+    if (prev && joined(prev, raw.slice(prev.e, words[o.i].s))) return false
+    if (next && joined(next, raw.slice(words[o.i + seq.length - 1].e, next.s))) return false
+    return true
+  })
+
+/** Typed acronym as a standalone UPPER CASE token (URLs and e-mail addresses ignored). */
+const acronymInText = (typed: string, text: string): boolean => {
   const c = acronymCompact(typed)
   if (!c) return false
-  return findSeq(words, seqOf(typed)).length > 0 || words.some((w) => w.f === c)
+  const clean = text.replace(/https?:\/\/\S+/gi, ' ').replace(/\S+@\S+/g, ' ')
+  const words = tokenize(clean)
+  const upper = (w: Tok) => /\p{L}/u.test(w.w) && w.w === w.w.toUpperCase()
+  const seq = seqOf(typed)
+  if (findSeq(words, seq).some((o) => words.slice(o.i, o.i + seq.length).every(upper))) return true
+  return words.some((w) => w.f === c && upper(w))
 }
+
 
 const gap = (a: Span, b: Span): number =>
   a.end <= b.start ? b.start - a.end : b.end <= a.start ? a.start - b.end : 0
@@ -169,7 +191,6 @@ export function isOfficialHost(url: string): boolean {
   }
 }
 
-const isCapitalised = (w: string): boolean => /^\p{Lu}/u.test(w)
 
 /**
  * Raw-character check that the text pins the school to the submitted city.
@@ -188,13 +209,15 @@ function checkCity(
   if (base.length === 0) return 'location_missing'
   const prov = seqOf(submitted.province)
 
-  const forms: string[][] = isCity
-    ? [[...base, 'city'], ['city', 'of', ...base]]
-    : [[...base, ...prov], ['municipality', 'of', ...base]]
-  const allMentions = forms.flatMap((f) => findSeq(words, f))
+  // city forms: single spaces only (a comma before the province for a municipality)
+  const strict = (commaAt: number) => (g: string, k: number) => g === ' ' || (k === commaAt && g === ', ')
+  const forms: Array<{ seq: string[]; commaAt: number }> = isCity
+    ? [{ seq: [...base, 'city'], commaAt: -1 }, { seq: ['city', 'of', ...base], commaAt: -1 }]
+    : [{ seq: [...base, ...prov], commaAt: base.length }, { seq: ['municipality', 'of', ...base], commaAt: -1 }]
+  const allMentions: Span[] = forms.flatMap((f) => findSeq(words, f.seq, strict(f.commaAt), raw))
   const mentions = allMentions.filter((m) => !names.some((n) => overlaps(n, m)))
 
-  // different "<Word(s)> City" / "City of <Word(s)>" candidates
+  // different "<Word(s)> City" / "City of <Word(s)>" candidates (case-insensitive)
   const others: Span[] = []
   const adjacent = (i: number): boolean => /^\s+$/.test(raw.slice(words[i].e, words[i + 1].s))
   for (let i = 0; i < words.length; i++) {
@@ -203,7 +226,7 @@ function checkCity(
     if (names.some((n) => overlaps(n, here)) || allMentions.some((m) => overlaps(m, here))) continue
     let j = i - 1
     let first = -1
-    while (j >= 0 && i - j <= 3 && isCapitalised(words[j].w) && !STOPWORDS.has(words[j].f) && adjacent(j)) {
+    while (j >= 0 && i - j <= 3 && !STOPWORDS.has(words[j].f) && adjacent(j)) {
       first = j
       j--
     }
@@ -211,12 +234,11 @@ function checkCity(
     if (i + 2 < words.length && words[i + 1].f === 'of' && adjacent(i)) {
       let k = i + 2
       let last = -1
-      while (k < words.length && k - (i + 2) < 3 && isCapitalised(words[k].w) && !STOPWORDS.has(words[k].f) &&
-        (k === i + 2 || adjacent(k - 1))) {
+      while (k < words.length && k - (i + 2) < 3 && !STOPWORDS.has(words[k].f) && (k === i + 2 || adjacent(k - 1))) {
         last = k
         k++
       }
-      if (last >= 0 && adjacent(i + 1)) others.push({ start: words[i].s, end: words[last].e })
+      if (last >= 0) others.push({ start: words[i].s, end: words[last].e })
     }
   }
 
@@ -235,22 +257,26 @@ function checkCity(
   return anySubmitted ? null : 'city_not_in_evidence'
 }
 
+
 const review = (reason: string): Decision => ({ action: 'review', reason })
 
 /**
  * Approve conditions, in order (anything else is review):
  *  1 judgement well-formed; 2 exists; 3 in_city; 4 confidence high;
- *  5 official name 3-200 chars; 6 official name is not only city/province words;
- *  7 typed name has tokens; 8 identity: path A (token sequences identical after
- *    st/sta/sto, &, trailing inc, one trailing city/province run) or path B (typed is a
- *    single 3+ letter token equal to the initials of a 3+ token official name);
+ *  5 official name 3-200 chars; 6 official name has >= 2 tokens, one that is not a level word
+ *    or a city/province token, and a school-shaped token (school, college, university...);
+ *  7 typed name has tokens; 8 identity: path A (token sequences identical after st/sta/sto,
+ *    &, trailing inc; nothing else removed) or path B (typed is one 3+ letter non-stopword
+ *    token equal to the initials of a 3+ token official name);
  *  9 results present; 10 a cited http(s) url equals a result url; 11 that result's
- *    title/content has the official name as whole tokens; 12 its host is .gov.ph/.edu.ph;
- *  13 path B only: the acronym appears as a whole token in that result;
- *  14 province present as whole tokens in that result;
- *  15 city form ("<x> city"/"city of <x>", or "<x>, <province>"/"municipality of <x>")
- *     within 300 raw chars of an official-name occurrence, not overlapping it;
- *  16 every occurrence with any city mention nearby has the submitted city strictly nearest.
+ *    title/content has the official name as a whole-name occurrence (not part of a longer
+ *    capitalised name); 12 its host is .gov.ph/.edu.ph;
+ *  13 path B only: the acronym is a standalone UPPER CASE token in that result (URLs and
+ *    e-mails ignored); 14 province present as whole tokens in that result;
+ *  15 city form (single spaces only: "<x> city"/"city of <x>", or "<x>[,] <province>"/
+ *     "municipality of <x>") within 300 raw chars of a name occurrence, not overlapping it;
+ *  16 every occurrence with any city mention nearby (other cities detected case-
+ *     insensitively) has the submitted city strictly nearest.
  */
 export function decideVerification(
   judgement: unknown,
@@ -276,11 +302,14 @@ export function decideVerification(
   if (!submitted || typeof submitted.name !== 'string') return review('missing_submission')
 
   const officialSeq = seqOf(officialName)
-  const place = new Set([...seqOf(submitted.city), ...seqOf(submitted.province), 'city', 'province', 'of'])
-  if (officialSeq.length === 0 || officialSeq.every((t) => place.has(t))) return review('official_name_is_place')
+  const place = new Set([...seqOf(submitted.city), ...seqOf(submitted.province)])
+  if (officialSeq.length < 2 || !officialSeq.some((t) => !LEVEL_WORDS.has(t) && !place.has(t))) {
+    return review('official_name_generic')
+  }
+  if (!officialSeq.some((t) => SCHOOL_SHAPE.has(t))) return review('official_name_not_school')
   if (seqOf(submitted.name).length === 0) return review('typed_name_empty')
 
-  const pathA = sameSeq(comparableSeq(submitted.name, submitted), comparableSeq(officialName, submitted))
+  const pathA = sameSeq(comparableSeq(submitted.name), comparableSeq(officialName))
   if (!pathA && !isAcronymOf(submitted.name, officialName)) return review('different_institution')
 
   if (!Array.isArray(results) || results.length === 0) return review('no_results')
@@ -294,10 +323,8 @@ export function decideVerification(
   )
   if (matchingUrl.length === 0) return review('evidence_url_not_in_results')
 
-  const withName = matchingUrl.filter((r) =>
-    findSeq(tokenize(String(r.title ?? '')), officialSeq).length > 0 ||
-    findSeq(tokenize(String(r.content ?? '')), officialSeq).length > 0
-  )
+  const hasName = (text: string) => nameOccurrences(text, tokenize(text), officialSeq).length > 0
+  const withName = matchingUrl.filter((r) => hasName(String(r.title ?? '')) || hasName(String(r.content ?? '')))
   if (withName.length === 0) return review('official_name_not_in_evidence')
 
   const official = withName.filter((r) => isOfficialHost(r.url))
@@ -310,11 +337,11 @@ export function decideVerification(
     const raw = `${title}\n${String(r.content ?? '')}`
     const words = tokenize(raw)
     let failure: string | null = null
-    if (!pathA && !acronymInWords(submitted.name, words)) failure = 'acronym_not_in_evidence'
+    if (!pathA && !acronymInText(submitted.name, raw)) failure = 'acronym_not_in_evidence'
     else if (provSeq.length === 0 || findSeq(words, provSeq).length === 0) failure = 'province_not_in_evidence'
     else {
       // name occurrences must not straddle the title/content boundary
-      const names = findSeq(words, officialSeq).filter((n) => !(n.start < title.length && n.end > title.length))
+      const names = nameOccurrences(raw, words, officialSeq).filter((n) => !(n.start < title.length && n.end > title.length))
       failure = names.length === 0 ? 'official_name_not_in_evidence' : checkCity(raw, words, names, submitted)
     }
     if (failure === null) {
@@ -443,8 +470,10 @@ export function buildEvidence(input: {
   confidence?: string
   evidenceUrls?: string[]
 }): Record<string, unknown> {
+  // Missing configuration is not a check: it must never start the 24 h limit.
+  const notChecked = ['missing_tavily_key', 'missing_cohere_key'].includes(String(input.reason).trim())
   const out: Record<string, unknown> = {
-    checked_at: input.checkedAt,
+    [notChecked ? 'noted_at' : 'checked_at']: input.checkedAt,
     outcome: input.outcome,
     reason: scrub(input.reason, 100),
   }
