@@ -30,10 +30,10 @@ describe('resolveKycProviders', () => {
         expect(r.identity).toBe('manual')
     })
 
-    it('didit resolves to manual with a reason, even with a key', () => {
-        const r = resolveKycProviders(env({ KYC_IDENTITY_PROVIDER: 'didit', DIDIT_API_KEY: 'k', GEMINI_API_KEY: 'k' }))
+    it('an unknown value resolves to manual with a reason, even with a key', () => {
+        const r = resolveKycProviders(env({ KYC_IDENTITY_PROVIDER: 'other-vendor', GEMINI_API_KEY: 'k' }))
         expect(r).toMatchObject({ identity: 'manual', identityConfigured: false })
-        expect(r.notConfiguredReason).toMatch(/didit/i)
+        expect(r.notConfiguredReason).toMatch(/unknown/i)
     })
 
     it('explicit manual and unknown values resolve to manual', () => {

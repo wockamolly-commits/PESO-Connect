@@ -24,8 +24,6 @@ const REASON_LABELS = {
     business_review: 'Business document needs staff review',
 }
 
-const PROVIDER_LABELS = { gemini: 'Gemini', didit: 'Didit' }
-
 const humanize = (value) => String(value ?? '').replace(/_/g, ' ')
 
 const joinName = (...parts) => parts.map(p => String(p ?? '').trim()).filter(Boolean).join(' ')
@@ -87,12 +85,6 @@ const KycSubmissionCard = ({
         : (joinName(sub.first_name, sub.middle_name, sub.surname, sub.suffix) || sub.user_name || 'Unnamed user')
     const checks = sub.checks && typeof sub.checks === 'object' ? Object.entries(sub.checks) : []
     const extractedInfo = sub.extracted && typeof sub.extracted === 'object' ? sub.extracted : {}
-    const providerName = extractedInfo.provider
-        ? (PROVIDER_LABELS[extractedInfo.provider] || humanize(extractedInfo.provider))
-        : null
-    const providerWarnings = Array.isArray(extractedInfo.provider_warnings)
-        ? extractedInfo.provider_warnings.filter(w => typeof w === 'string')
-        : []
     const reasonLabel = REASON_LABELS[sub.reason_code] || null
     const canDecide = sub.status === 'needs_review'
     // The approval records the ID's expiry (it drives the annual reset). When the
@@ -187,19 +179,6 @@ const KycSubmissionCard = ({
                         <h4 className="font-semibold text-slate-200 mb-3 text-sm flex items-center gap-2">
                             <ShieldCheck className="w-4 h-4 text-indigo-400" /> Automated checks
                         </h4>
-                        {(providerName || typeof extractedInfo.liveness === 'number' || providerWarnings.length > 0) && (
-                            <div className="mb-3 text-sm text-slate-400 space-y-1">
-                                {providerName && <p>Checked by {providerName}</p>}
-                                {typeof extractedInfo.liveness === 'number' && (
-                                    <p>Liveness: {formatScore(extractedInfo.liveness)}</p>
-                                )}
-                                {providerWarnings.length > 0 && (
-                                    <ul className="list-disc list-inside text-amber-400">
-                                        {providerWarnings.map((w, i) => <li key={i}>{w}</li>)}
-                                    </ul>
-                                )}
-                            </div>
-                        )}
                         {checks.length === 0 ? (
                             <p className="text-sm text-slate-500">No checks were recorded.</p>
                         ) : (

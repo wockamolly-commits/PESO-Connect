@@ -170,7 +170,6 @@ Do these in order; items 1, 2 and 6 are the ones that cause incidents if skipped
      treated as not configured and goes straight to admin review.
    - Employers are never auto-approved until an official registry check exists (records that
      pass go to the admin queue as `business_review`).
-   - Didit is a future provider option; its adapter is not built.
 5. Deploy `kyc-verify` and `kyc-admin-files` together with the client build of this branch:
    the new wizard, admin queue and route guard expect them, and the old admin approve/reject
    buttons no longer work once the guard is in place.

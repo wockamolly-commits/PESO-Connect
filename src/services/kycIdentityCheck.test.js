@@ -95,7 +95,7 @@ describe('runIdentityCheck wiring', () => {
         const d = deps(GEMINI, async () => jsonResponse(200, geminiBody(fixture)))
         const r = await runIdentityCheck(request(), d)
         expect(r.providerOutcome).toBe('ok')
-        expect(r.extraction).toMatchObject({ full_name: 'Juan Dela Cruz', provider: 'gemini' })
+        expect(r.extraction).toMatchObject({ full_name: 'Juan Dela Cruz' })
     })
 
     it('200 unparseable -> ok with a null extraction', async () => {

@@ -1,5 +1,7 @@
 # KYC Providers (Didit + manual fallback) Implementation Plan
 
+> **Note (2026-12-09):** Didit was dropped (user decision). The Didit tasks, constraints and tests below are void and were removed from the code; the design is Gemini or manual only. The rest is kept as history.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the KYC checker provider-agnostic: Didit for identity at launch, Gemini when a paid key exists, manual review when nothing is configured or a provider is out of quota, and never auto-approve a business on AI alone.

@@ -20,7 +20,6 @@ export function resolveKycProviders(get: (k: string) => string | undefined): Res
         if (!String(get('GEMINI_API_KEY') ?? '').trim()) return manual('gemini selected but GEMINI_API_KEY is missing')
         return { identity: 'gemini', identityConfigured: true, notConfiguredReason: null }
     }
-    if (setting === 'didit') return manual('didit adapter is not available yet')
     if (setting === 'manual' || setting === '') {
         return manual(setting === '' ? 'KYC_IDENTITY_PROVIDER is not set' : 'manual review selected')
     }

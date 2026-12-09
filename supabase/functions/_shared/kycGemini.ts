@@ -173,7 +173,6 @@ export function parseKycResponse(apiBody: unknown): KycExtraction | null {
             id_type_detected, full_name, id_number, birthdate, expiry_date,
             is_legible, is_screen_photo, tampering_signs: tampering as string[],
             id_visible_in_selfie, selfie_face_matches_id, pose_performed, business_doc,
-            provider: 'gemini', liveness: null, provider_warnings: [], document_review: false,
         } as KycExtraction
     } catch {
         return null
