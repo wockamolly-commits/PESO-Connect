@@ -40,8 +40,10 @@ vi.mock('../config/supabase', () => ({
 }))
 
 // Mock email service (unchanged)
+const mockRetryRegEmail = vi.fn()
 vi.mock('../services/emailService', () => ({
   sendRegistrationReceivedEmail: vi.fn().mockResolvedValue(true),
+  retryPendingRegistrationEmail: (...args) => mockRetryRegEmail(...args),
 }))
 
 // Import AFTER mocks are defined
@@ -140,6 +142,49 @@ describe('AuthContext', () => {
       expect(mockSignOut).toHaveBeenCalled()
       expect(result.current.currentUser).toBeNull()
       expect(result.current.userData).toBeNull()
+    })
+  })
+
+  describe('pending registration email retry', () => {
+    const signInWith = (row) => {
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: { id: 'user-1', email: 'test@test.com' } })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'user-1', role: 'jobseeker', ...row }, error: null })
+    }
+
+    it('retries once when registration is complete', async () => {
+      mockRetryRegEmail.mockResolvedValue(true)
+      signInWith({ registration_complete: true })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      await waitFor(() => expect(mockRetryRegEmail).toHaveBeenCalledWith('user-1'))
+      expect(mockRetryRegEmail).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not retry while registration is incomplete', async () => {
+      signInWith({ registration_complete: false })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      expect(mockRetryRegEmail).not.toHaveBeenCalled()
+    })
+
+    it('login and render are unaffected when the retry throws or rejects', async () => {
+      mockRetryRegEmail.mockImplementationOnce(() => { throw new Error('boom') })
+      signInWith({ registration_complete: true })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      expect(result.current.currentUser).toBeTruthy()
+      expect(result.current.userData.role).toBe('jobseeker')
+    })
+
+    it('login is unaffected when the retry rejects', async () => {
+      mockRetryRegEmail.mockRejectedValue(new Error('boom'))
+      signInWith({ registration_complete: true })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      expect(result.current.currentUser).toBeTruthy()
     })
   })
 

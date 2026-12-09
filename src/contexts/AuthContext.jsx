@@ -4,6 +4,7 @@ import { compressAndEncode } from '../utils/fileUtils'
 import { getProfileTable, getStatusField, ROLES, SUBTYPES } from '../utils/roles'
 import { stripCertificatePayloads } from '../utils/certificateUtils'
 import { isVerificationExpired } from '../utils/verificationUtils'
+import { retryPendingRegistrationEmail } from '../services/emailService'
 
 const AuthContext = createContext({})
 
@@ -673,6 +674,13 @@ export const AuthProvider = ({ children }) => {
                     localStorage.clear()
                     window.location.href = '/login'
                     return
+                } else if (result.registration_complete === true) {
+                    // The registration email is refused until the auth email is
+                    // confirmed; send it now if an earlier attempt was refused.
+                    // Fire-and-forget: never blocks login or render.
+                    try {
+                        Promise.resolve(retryPendingRegistrationEmail(user.id)).catch(() => {})
+                    } catch { /* ignore */ }
                 }
             } else {
                 setCurrentUser(null)
