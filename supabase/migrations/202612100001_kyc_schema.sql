@@ -81,6 +81,12 @@ CREATE TABLE IF NOT EXISTS public.kyc_submissions (
 -- 'error' outcome can restore it and a rejection can tell a legacy user.
 ALTER TABLE public.kyc_submissions ADD COLUMN IF NOT EXISTS prior_kyc_status text;
 
+-- Image purge bookkeeping (kyc-purge-images): when the last purge attempt of
+-- this row failed and how many failed. Failed rows go to the back of the
+-- queue so they never starve the others.
+ALTER TABLE public.kyc_submissions ADD COLUMN IF NOT EXISTS purge_failed_at timestamptz;
+ALTER TABLE public.kyc_submissions ADD COLUMN IF NOT EXISTS purge_attempts  integer NOT NULL DEFAULT 0;
+
 ALTER TABLE public.kyc_submissions DROP CONSTRAINT IF EXISTS kyc_submissions_role_check;
 ALTER TABLE public.kyc_submissions ADD CONSTRAINT kyc_submissions_role_check
   CHECK (role IN ('jobseeker', 'employer'));

@@ -12,6 +12,8 @@
 -- Service role only (kyc-verify Edge Function):
 --   kyc_claim_submission    - awaiting_upload -> processing, once
 --   kyc_apply_decision      - applies the checker's outcome
+-- Service role only (kyc-purge-images Edge Function):
+--   kyc_close_abandoned_attempts / kyc_purge_candidates - image retention
 -- Internal (no client or service-role grant):
 --   kyc__apply              - the one place that writes a KYC outcome
 --   kyc__verification_years - Manila year rule
@@ -97,6 +99,7 @@ DECLARE
   v_years     record;
   v_now       timestamptz := now();
   v_prior     text;
+  v_legacy    boolean;
   v_actor     text;
   v_snapshot  jsonb;
   v_title     text;
@@ -115,6 +118,13 @@ BEGIN
   IF v_prior IS NULL THEN
     v_prior := public.kyc__last_decided_status(v_sub.user_id, p_submission_id);
   END IF;
+  -- Legacy access = verified without ever passing KYC (the same rule as
+  -- reset_expired_verifications (b)). Read from the user row, not from
+  -- v_prior: after a first rejection kyc_status is 'rejected', yet the user
+  -- keeps access until the Jan 31 deadline, also through later attempts.
+  v_legacy := coalesce(v_user.is_verified, false)
+              AND v_user.kyc_verified_at IS NULL
+              AND v_user.kyc_status IS DISTINCT FROM 'exempt';
 
   -- keep only the last 4 characters of the ID number once decided
   IF p_outcome IN ('approved', 'rejected') AND jsonb_typeof(v_extracted -> 'id_number') = 'string' THEN
@@ -197,10 +207,10 @@ BEGIN
     -- a legacy-verified user keeps access until their legacy deadline
     UPDATE public.users
        SET kyc_status  = 'rejected',
-           is_verified = CASE WHEN v_prior = 'legacy' THEN is_verified ELSE false END,
+           is_verified = CASE WHEN v_legacy THEN is_verified ELSE false END,
            updated_at  = v_now
      WHERE id = v_sub.user_id;
-    IF v_prior <> 'legacy' THEN
+    IF NOT v_legacy THEN
       IF v_sub.role = 'jobseeker' THEN
         UPDATE public.jobseeker_profiles SET is_verified = false, updated_at = v_now
          WHERE id = v_sub.user_id AND is_verified IS DISTINCT FROM false;
@@ -235,9 +245,13 @@ BEGIN
     ELSE 'Something went wrong while checking your documents. Please try again.'
   END);
 
+  -- source: 'auto' (the checker; kyc-verify sends its own email) or 'admin'
+  -- (admin_kyc_decide; send-notification-email emails it from the webhook).
   INSERT INTO public.notifications (user_id, type, title, message, data)
   VALUES (v_sub.user_id, 'kyc_status', v_title, v_message,
-          jsonb_build_object('outcome', p_outcome, 'reason_code', p_reason_code));
+          jsonb_build_object('outcome', p_outcome, 'reason_code', p_reason_code,
+                             'source', CASE WHEN p_decided_by IS NULL THEN 'auto' ELSE 'admin' END,
+                             'submission_id', p_submission_id));
 
   IF p_decided_by IS NOT NULL THEN
     SELECT email INTO v_actor FROM public.users WHERE id = p_decided_by;
@@ -774,3 +788,62 @@ $$;
 
 REVOKE ALL ON FUNCTION public.admin_review_credentials(uuid, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_review_credentials(uuid, text, text) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Image retention (service role, kyc-purge-images; RA 10173).
+--   kyc_close_abandoned_attempts: an attempt still awaiting_upload more than a
+--     day after its challenge expired was abandoned. It is closed as
+--     error / challenge_expired (as kyc_start_submission does when the user
+--     starts again), which never touches users.kyc_status.
+--   kyc_purge_candidates: submissions whose images must go now:
+--     * error / challenge_expired: never checked, so nothing was decided from
+--       the images - purged on the next run;
+--     * approved / rejected / error: 90 days after the decision (decided_at).
+--     needs_review / processing / awaiting_upload rows are never returned.
+--     Rows whose last purge failed come last (purge_failed_at), so a row that
+--     keeps failing cannot starve newer ones.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.kyc_close_abandoned_attempts()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_n integer;
+BEGIN
+  UPDATE public.kyc_submissions s
+     SET status       = 'error',
+         reason_code  = 'challenge_expired',
+         user_message = 'This attempt expired before it was submitted.',
+         decided_at   = now()
+   WHERE s.status = 'awaiting_upload'
+     AND s.challenge_expires_at < now() - interval '1 day';
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  RETURN v_n;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.kyc_close_abandoned_attempts() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.kyc_close_abandoned_attempts() TO service_role;
+
+DROP FUNCTION IF EXISTS public.kyc_purge_candidates(integer);
+CREATE OR REPLACE FUNCTION public.kyc_purge_candidates(p_limit integer DEFAULT 200)
+RETURNS TABLE (id uuid, user_id uuid, purge_attempts integer)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT s.id, s.user_id, s.purge_attempts
+    FROM public.kyc_submissions s
+   WHERE s.images_purged_at IS NULL
+     AND (   (s.status = 'error' AND s.reason_code = 'challenge_expired')
+          OR (s.status IN ('approved', 'rejected', 'error')
+              AND coalesce(s.decided_at, s.created_at) < now() - interval '90 days'))
+   ORDER BY s.purge_failed_at ASC NULLS FIRST, coalesce(s.decided_at, s.created_at) ASC, s.id
+   LIMIT least(greatest(coalesce(p_limit, 200), 1), 1000)
+$$;
+
+REVOKE ALL ON FUNCTION public.kyc_purge_candidates(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.kyc_purge_candidates(integer) TO service_role;

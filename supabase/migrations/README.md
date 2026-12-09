@@ -61,16 +61,29 @@ the SQL editor. Every file is idempotent.
    `employer_profiles`.
 2. `202612100002_kyc_rpcs.sql` adds the KYC RPCs: `kyc_start_submission`, `kyc_my_latest`,
    `kyc_claim_submission` / `kyc_apply_decision` (service role only), `admin_kyc_queue` /
-   `admin_kyc_decide` (`review_kyc`), `verify_homeowner_self`, `switch_subtype` and
-   `admin_review_credentials`.
+   `admin_kyc_decide` (`review_kyc`), `verify_homeowner_self`, `switch_subtype`,
+   `admin_review_credentials`, and the image-retention RPCs `kyc_close_abandoned_attempts` /
+   `kyc_purge_candidates` (service role only, used by `kyc-purge-images`). A rejection never
+   removes the access of a legacy user (verified without ever passing KYC) before their
+   deadline, however many attempts fail. Every `kyc_status` notification carries
+   `data.source` (`auto` = the checker, `admin` = `admin_kyc_decide`).
 3. `202612100003_kyc_enforcement.sql`:
+   - **stops before changing anything** (`kyc_insert_policy_conflict`) if `job_postings` or
+     `applications` has any permissive INSERT/ALL policy other than the two it manages
+     (see checklist item 2);
    - allows profile status `expired` (`jobseeker_status` / `employer_status` CHECKs);
    - adds `public.is_identity_verified(uid)` and recreates the RLS policies
      "Employers can insert their own job postings" and "Applicants can insert their own
      applications", so only identity-verified jobseekers/employers can post or apply
      (homeowners, `exempt`, never count);
-   - adds `trg_kyc_name_change` (a real name change sends a verified/legacy user back
-     to KYC: `kyc_status='required'`, unverified, notified);
+   - adds `trg_kyc_name_change` on `jobseeker_profiles`, `employer_profiles` **and `users`**
+     (a real name change sends a verified/legacy user back to KYC: `kyc_status='required'`,
+     unverified, notified). On `users`, a new `name` / `first_name` / `middle_name` /
+     `surname` counts only if the profile does not already hold that name, because the
+     profile edit pages rewrite them on every save;
+   - sets `job_postings.employer_name` (company name, else `users.name`) and
+     `applications.applicant_name` (the jobseeker's profile name, else `users.name`)
+     server-side on insert and update; client values are ignored;
    - credential edits reset `credentials_status` to `unreviewed`;
    - `kyc_start_submission` / `kyc_claim_submission` close attempts stuck in
      `processing` for more than 15 minutes (`error` / `stale_processing`);
@@ -100,29 +113,61 @@ action of `admin_process_reverification`), so deploy 0001-0003 together with the
 
 ### KYC deploy checklist
 
-Do these in order; items 1 and 5 are the ones that cause incidents if skipped.
+Do these in order; items 1, 2 and 6 are the ones that cause incidents if skipped.
 
 1. **Before applying anything in production**, list the `storage.objects` policies
    (`select policyname, qual, with_check from pg_policies where schemaname='storage' and tablename='objects'`)
    and confirm every one is scoped to a bucket (`bucket_id = '...'`). A policy that is not
    bucket-scoped would also apply to the private `kyc-documents` bucket and could expose it.
-2. Apply 0001 → 0003 as described above.
-3. Deploy the Edge Functions `kyc-verify`, `kyc-admin-files` and `kyc-purge-images`. Set the
+2. **Also before applying**, list the INSERT policies of the two tables KYC protects:
+
+   ```sql
+   select tablename, policyname, cmd, permissive, roles, with_check
+     from pg_policies
+    where schemaname = 'public'
+      and tablename in ('job_postings', 'applications')
+      and cmd in ('INSERT', 'ALL')
+      and permissive = 'PERMISSIVE'
+    order by tablename, policyname;
+   ```
+
+   Expected: at most these two rows (before 0003 their `with_check` has no
+   `is_identity_verified`; after 0003 it does):
+   `applications | Applicants can insert their own applications | INSERT` and
+   `job_postings | Employers can insert their own job postings | INSERT`.
+   Permissive policies are OR-ed, so any other row would let unverified users post or
+   apply. 0003 refuses to run while one exists (`kyc_insert_policy_conflict`, listing them):
+   drop or narrow it, then re-run 0003. Run the query again after 0003 and expect exactly
+   the two rows.
+3. Apply 0001 → 0003 as described above.
+4. Deploy the Edge Functions `kyc-verify`, `kyc-admin-files` and `kyc-purge-images`, and
+   redeploy `send-notification-email` (it now emails admin KYC decisions). `kyc-purge-images`
+   has `verify_jwt = false` in `supabase/config.toml` on purpose: it compares the bearer
+   token with the service role key itself (constant time), and the platform JWT check
+   rejects the new `sb_secret_` keys. Deploy it with that config (or
+   `supabase functions deploy kyc-purge-images --no-verify-jwt`). Set the
    secrets `GEMINI_API_KEY` (**paid tier**: free-tier data may be used for training, which is
    not acceptable for ID images) and `GEMINI_MODEL` (the current Gemini Flash vision model;
    the default in the code may be outdated). Redeploy `invite-admin` (knows `review_kyc`).
-4. Deploy `kyc-verify` and `kyc-admin-files` together with the client build of this branch:
+5. Deploy `kyc-verify` and `kyc-admin-files` together with the client build of this branch:
    the new wizard, admin queue and route guard expect them, and the old admin approve/reject
    buttons no longer work once the guard is in place.
-5. **Schedule both jobs DAILY** (UTC cron, service-role bearer token):
+6. **Schedule both jobs DAILY** (UTC cron, service-role bearer token):
    - `annual-verification-reset`: `5 16 * * *` (00:05 Asia/Manila); replace any yearly schedule.
-   - `kyc-purge-images`: `15 16 * * *`. It deletes the stored images of approved/rejected
-     submissions 90 days after the decision (`decided_at`), stamps `images_purged_at`, and
-     returns `{"purged": n}`. It only accepts the service role key, never touches
-     in-progress / `needs_review` / `error` submissions, and retries failures on the next run.
-6. Grant `review_kyc` to sub-admins who used to review employers or jobseekers: they lose
+   - `kyc-purge-images`: `15 16 * * *`. Each run it
+     - closes attempts still `awaiting_upload` more than a day after their challenge expired
+       (`error` / `challenge_expired`; `users.kyc_status` is not touched);
+     - deletes the stored images of `approved`, `rejected` and `error` submissions 90 days
+       after the decision (`decided_at`), and of `error` / `challenge_expired` attempts at
+       once (they were never checked, so no decision rests on their images);
+     - stamps `images_purged_at`, or on failure `purge_failed_at` / `purge_attempts` (failed
+       rows are retried after every other candidate, so they cannot starve newer ones);
+     - returns `{"purged": n, "failed": m, "closed": k}`.
+     It only accepts the service role key and never touches `awaiting_upload` (still open),
+     `processing` or `needs_review` submissions.
+7. Grant `review_kyc` to sub-admins who used to review employers or jobseekers: they lose
    the old employer/jobseeker review sections (super-admins have it already).
-7. Move the legacy Base64 employer documents out of the database (one time, after 0001 and
+8. Move the legacy Base64 employer documents out of the database (one time, after 0001 and
    with the service role key; the default is a dry run that prints counts only):
 
    ```bash
@@ -133,7 +178,11 @@ Do these in order; items 1 and 5 are the ones that cause incidents if skipped.
    Each `employer_profiles.gov_id_url` / `business_permit_url` that starts with `data:` is
    uploaded to `kyc-documents/{uid}/legacy/{gov_id|business_permit}.{ext}`, then the column is
    set to null. Re-running is safe. `legacy/` files are never purged by `kyc-purge-images`.
-8. Smoke-check: complete the verify-identity wizard as a jobseeker and an employer; open the
+   The bucket accepts JPEG, PNG and PDF only: a WebP/GIF/other data URL is not moved, stays
+   in its column and is reported as `unsupported type <mime>`; convert it by hand (or have
+   the employer verify again) and re-run.
+9. Smoke-check: complete the verify-identity wizard as a jobseeker and an employer; open the
    case in Admin → KYC review (images load, access is audited); approve/reject; confirm an
    unverified employer cannot post a job and an unverified jobseeker cannot apply; run
-   `kyc-purge-images` manually and expect `{"purged": 0}` on a fresh install.
+   `kyc-purge-images` manually and expect `{"purged": 0, "failed": 0, "closed": 0}` on a fresh
+   install; approve or reject a case as an admin and confirm the user gets the KYC email.

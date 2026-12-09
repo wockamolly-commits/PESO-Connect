@@ -6,9 +6,16 @@
 --  2. public.is_identity_verified(uid) + RLS: only identity-verified employers
 --     may insert job_postings, only identity-verified users applications.
 --     Homeowners (kyc_status 'exempt') never count as identity-verified.
---  3. Name change: trg_kyc_name_change (AFTER UPDATE on jobseeker_profiles and
---     employer_profiles). A real change of a name field (kyc_name_norm, the SQL
---     twin of normalizePersonName) sends a verified/legacy user back to KYC.
+--     The migration stops (kyc_insert_policy_conflict) if any OTHER permissive
+--     INSERT/ALL policy exists on job_postings or applications: it would let
+--     unverified users post or apply despite the two policies here.
+--  3. Name change: trg_kyc_name_change (AFTER UPDATE on jobseeker_profiles,
+--     employer_profiles and users). A real change of a name field
+--     (kyc_name_norm, the SQL twin of normalizePersonName) sends a
+--     verified/legacy user back to KYC. users.name / first_name / middle_name /
+--     surname count only when the new value is not one the profile holds.
+--     3b. job_postings.employer_name and applications.applicant_name are set
+--     server-side from the owner's profile (client values are ignored).
 --  4. Credential edits: jobseeker_profiles_reverification_guard also resets
 --     credentials_status to 'unreviewed'.
 --  5. Stale 'processing' attempts (claimed more than 15 minutes ago) are closed
@@ -32,6 +39,41 @@
 --
 -- Idempotent - safe to re-run.
 -- ============================================================
+
+-- 0. Insert-policy pre-check (runs first, so nothing is applied on failure).
+-- Permissive policies are OR-ed: any other INSERT/ALL policy on these tables
+-- would void the identity check below. Internal; raises instead of guessing
+-- which policy to drop (the deploy checklist in supabase/migrations/README.md
+-- has the matching query).
+CREATE OR REPLACE FUNCTION public.kyc__assert_insert_policies()
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_list text;
+BEGIN
+  SELECT string_agg(format('%s: "%s" (%s)', p.tablename, p.policyname, p.cmd), '; ' ORDER BY p.tablename, p.policyname)
+    INTO v_list
+    FROM pg_policies p
+   WHERE p.schemaname = 'public'
+     AND p.tablename IN ('job_postings', 'applications')
+     AND p.cmd IN ('INSERT', 'ALL')
+     AND p.permissive = 'PERMISSIVE'
+     AND (p.tablename, p.policyname) NOT IN (
+           ('job_postings', 'Employers can insert their own job postings'),
+           ('applications', 'Applicants can insert their own applications'));
+  IF v_list IS NOT NULL THEN
+    RAISE EXCEPTION 'kyc_insert_policy_conflict: %', v_list
+      USING errcode = '42P17',
+            hint = 'Drop or narrow these policies (they bypass the KYC check), then run this file again.';
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.kyc__assert_insert_policies() FROM PUBLIC, anon, authenticated, service_role;
+
+SELECT public.kyc__assert_insert_policies();
 
 -- 1. 'expired' profile status -----------------------------------------------
 ALTER TABLE public.jobseeker_profiles DROP CONSTRAINT IF EXISTS jobseeker_status_check;
@@ -100,37 +142,21 @@ AS $$
    WHERE x.t <> '' AND x.t NOT IN ('jr', 'sr', 'ii', 'iii', 'iv')
 $$;
 
-CREATE OR REPLACE FUNCTION public.kyc_name_change()
-RETURNS trigger
+-- Internal: what a real name change of user p_uid does, whichever table it
+-- was made in (p_source: 'jobseeker_profiles', 'employer_profiles', 'users').
+CREATE OR REPLACE FUNCTION public.kyc__name_change_effects(p_uid uuid, p_source text)
+RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_new       jsonb := to_jsonb(NEW);
-  v_old       jsonb := to_jsonb(OLD);
-  v_cols      text[];
-  c           text;
-  v_changed   boolean := false;
   v_user      public.users%ROWTYPE;
   v_same_role boolean;
 BEGIN
-  v_cols := CASE TG_TABLE_NAME
-              WHEN 'jobseeker_profiles' THEN ARRAY['first_name', 'middle_name', 'surname']
-              ELSE ARRAY['company_name', 'owner_name', 'representative_name']
-            END;
-  FOREACH c IN ARRAY v_cols LOOP
-    IF public.kyc_name_norm(v_new ->> c) IS DISTINCT FROM public.kyc_name_norm(v_old ->> c) THEN
-      v_changed := true;
-    END IF;
-  END LOOP;
-  IF NOT v_changed THEN
-    RETURN NULL;
-  END IF;
-
-  SELECT * INTO v_user FROM public.users WHERE id = NEW.id FOR UPDATE;
+  SELECT * INTO v_user FROM public.users WHERE id = p_uid FOR UPDATE;
   IF NOT FOUND THEN
-    RETURN NULL;
+    RETURN;
   END IF;
 
   -- Any real name change voids a check in flight: it compared the ID to the
@@ -142,46 +168,46 @@ BEGIN
          reason_code  = 'name_changed',
          user_message = 'Your name changed while we were checking your documents. Please verify again.',
          decided_at   = now()
-   WHERE s.user_id = NEW.id AND s.status = 'processing';
+   WHERE s.user_id = p_uid AND s.status = 'processing';
   IF FOUND AND v_user.kyc_status = 'processing'
      AND NOT EXISTS (SELECT 1 FROM public.kyc_submissions s
-                      WHERE s.user_id = NEW.id AND s.status = 'processing') THEN
+                      WHERE s.user_id = p_uid AND s.status = 'processing') THEN
     -- back to the status before the claim (the closed row's prior); the
     -- verified/legacy branch below overrides it with 'required'
     PERFORM public.kyc_system_begin();
     UPDATE public.users
-       SET kyc_status = public.kyc__last_decided_status(NEW.id, NULL),
+       SET kyc_status = public.kyc__last_decided_status(p_uid, NULL),
            updated_at = now()
-     WHERE id = NEW.id AND kyc_status = 'processing';
+     WHERE id = p_uid AND kyc_status = 'processing';
     PERFORM public.kyc_system_end();
-    SELECT * INTO v_user FROM public.users WHERE id = NEW.id;
+    SELECT * INTO v_user FROM public.users WHERE id = p_uid;
   END IF;
 
   -- only someone whose identity is (or still counts as) verified
   IF v_user.kyc_status = 'exempt'
      OR NOT (v_user.kyc_status IN ('verified', 'legacy') OR coalesce(v_user.is_verified, false)) THEN
-    RETURN NULL;
+    RETURN;
   END IF;
 
-  -- the profile edited is the one the account currently uses
-  v_same_role := (TG_TABLE_NAME = 'jobseeker_profiles' AND v_user.role = 'user' AND v_user.subtype = 'jobseeker')
-              OR (TG_TABLE_NAME = 'employer_profiles' AND v_user.role = 'employer');
+  -- the name edited is one the account currently uses (users names always are)
+  v_same_role := (p_source IN ('jobseeker_profiles', 'users') AND v_user.role = 'user' AND v_user.subtype = 'jobseeker')
+              OR (p_source IN ('employer_profiles', 'users') AND v_user.role = 'employer');
 
   PERFORM public.kyc_system_begin();
   UPDATE public.users
      SET kyc_status  = 'required',
          is_verified = CASE WHEN v_same_role THEN false ELSE is_verified END,
          updated_at  = now()
-   WHERE id = NEW.id;
+   WHERE id = p_uid;
   IF v_same_role THEN
-    IF TG_TABLE_NAME = 'jobseeker_profiles' THEN
+    IF v_user.role = 'user' THEN
       UPDATE public.jobseeker_profiles
          SET is_verified = false, jobseeker_status = 'pending', updated_at = now()
-       WHERE id = NEW.id;
+       WHERE id = p_uid;
     ELSE
       UPDATE public.employer_profiles
          SET is_verified = false, employer_status = 'pending', updated_at = now()
-       WHERE id = NEW.id;
+       WHERE id = p_uid;
     END IF;
   END IF;
   PERFORM public.kyc_system_end();
@@ -189,18 +215,121 @@ BEGIN
   -- an attempt still in flight must not restore the old status afterwards
   UPDATE public.kyc_submissions
      SET prior_kyc_status = 'required'
-   WHERE user_id = NEW.id AND status IN ('processing', 'needs_review');
+   WHERE user_id = p_uid AND status IN ('processing', 'needs_review');
 
   INSERT INTO public.notifications (user_id, type, title, message, data)
-  VALUES (NEW.id, 'kyc_status', 'Identity verification required',
+  VALUES (p_uid, 'kyc_status', 'Identity verification required',
           'You changed your name, so please verify your identity again.',
           jsonb_build_object('outcome', 'required', 'reason', 'name_changed'));
+END;
+$$;
 
+REVOKE ALL ON FUNCTION public.kyc__name_change_effects(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+
+-- Profile tables: any real change of a watched name field.
+CREATE OR REPLACE FUNCTION public.kyc_name_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_new     jsonb := to_jsonb(NEW);
+  v_old     jsonb := to_jsonb(OLD);
+  v_cols    text[];
+  c         text;
+  v_changed boolean := false;
+BEGIN
+  v_cols := CASE TG_TABLE_NAME
+              WHEN 'jobseeker_profiles' THEN ARRAY['first_name', 'middle_name', 'surname']
+              ELSE ARRAY['company_name', 'owner_name', 'representative_name']
+            END;
+  FOREACH c IN ARRAY v_cols LOOP
+    IF public.kyc_name_norm(v_new ->> c) IS DISTINCT FROM public.kyc_name_norm(v_old ->> c) THEN
+      v_changed := true;
+    END IF;
+  END LOOP;
+  IF v_changed THEN
+    PERFORM public.kyc__name_change_effects(NEW.id, TG_TABLE_NAME);
+  END IF;
   RETURN NULL;
 END;
 $$;
 
 REVOKE ALL ON FUNCTION public.kyc_name_change() FROM PUBLIC, anon, authenticated, service_role;
+
+-- users.name / first_name / middle_name / surname are client-writable and
+-- shown to other users (messages, applicant lists), so they are watched too.
+-- The client rewrites them on every profile save (EmployerProfileEdit sets
+-- name = company_name; JobseekerProfileEdit sets name = first middle surname
+-- and the split columns), and older rows may hold another spelling. A new
+-- value therefore counts as a change only when it differs (normalised) from
+-- the old value AND from the names the verified profile itself holds:
+--   users.name     employer : company_name, owner_name, representative_name
+--                  jobseeker: "first middle surname", "first m surname",
+--                             "first surname"
+--   users.<split>  jobseeker: the same column of jobseeker_profiles
+--                  employer : any change counts
+-- Renaming through the profile edit page writes users first, while the
+-- profile still holds the old names, so a real rename is caught here; the
+-- profile trigger then finds the user already unverified and does nothing.
+CREATE OR REPLACE FUNCTION public.kyc_users_name_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_allowed text[] := ARRAY[]::text[];
+  v_jp      public.jobseeker_profiles%ROWTYPE;
+  v_ep      public.employer_profiles%ROWTYPE;
+  v_new     jsonb := to_jsonb(NEW);
+  v_old     jsonb := to_jsonb(OLD);
+  c         text;
+  v_norm    text;
+  v_changed boolean := false;
+BEGIN
+  IF NOT (NEW.role = 'employer' OR (NEW.role = 'user' AND NEW.subtype = 'jobseeker')) THEN
+    RETURN NULL;
+  END IF;
+
+  IF NEW.role = 'employer' THEN
+    SELECT * INTO v_ep FROM public.employer_profiles WHERE id = NEW.id;
+    v_allowed := ARRAY[public.kyc_name_norm(v_ep.company_name),
+                       public.kyc_name_norm(v_ep.owner_name),
+                       public.kyc_name_norm(v_ep.representative_name)];
+  ELSE
+    SELECT * INTO v_jp FROM public.jobseeker_profiles WHERE id = NEW.id;
+    v_allowed := ARRAY[
+      public.kyc_name_norm(concat_ws(' ', v_jp.first_name, v_jp.middle_name, v_jp.surname)),
+      public.kyc_name_norm(concat_ws(' ', v_jp.first_name, left(btrim(coalesce(v_jp.middle_name, '')), 1), v_jp.surname)),
+      public.kyc_name_norm(concat_ws(' ', v_jp.first_name, v_jp.surname))];
+  END IF;
+  v_allowed := array_remove(v_allowed, '');
+
+  -- display name (clearing it claims no name, so it does not count)
+  v_norm := public.kyc_name_norm(NEW.name);
+  IF v_norm IS DISTINCT FROM public.kyc_name_norm(OLD.name)
+     AND v_norm <> ''
+     AND NOT (v_norm = ANY (v_allowed)) THEN
+    v_changed := true;
+  END IF;
+  -- split name columns
+  FOREACH c IN ARRAY ARRAY['first_name', 'middle_name', 'surname'] LOOP
+    v_norm := public.kyc_name_norm(v_new ->> c);
+    CONTINUE WHEN v_norm IS NOT DISTINCT FROM public.kyc_name_norm(v_old ->> c);
+    CONTINUE WHEN NEW.role = 'user' AND v_norm = public.kyc_name_norm(to_jsonb(v_jp) ->> c);
+    v_changed := true;
+  END LOOP;
+
+  IF v_changed THEN
+    PERFORM public.kyc__name_change_effects(NEW.id, 'users');
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.kyc_users_name_change() FROM PUBLIC, anon, authenticated, service_role;
 
 DROP TRIGGER IF EXISTS trg_kyc_name_change ON public.jobseeker_profiles;
 CREATE TRIGGER trg_kyc_name_change
@@ -211,6 +340,63 @@ DROP TRIGGER IF EXISTS trg_kyc_name_change ON public.employer_profiles;
 CREATE TRIGGER trg_kyc_name_change
   AFTER UPDATE OF company_name, owner_name, representative_name ON public.employer_profiles
   FOR EACH ROW EXECUTE FUNCTION public.kyc_name_change();
+
+DROP TRIGGER IF EXISTS trg_kyc_name_change ON public.users;
+CREATE TRIGGER trg_kyc_name_change
+  AFTER UPDATE OF name, first_name, middle_name, surname ON public.users
+  FOR EACH ROW EXECUTE FUNCTION public.kyc_users_name_change();
+
+-- 3b. Names other users see on jobs and applications -----------------------
+-- job_postings.employer_name and applications.applicant_name were taken from
+-- the client. They are now always set here from the owner's profile, so a
+-- client value (insert or update) is ignored:
+--   employer_name  = employer_profiles.company_name, else users.name, else 'Unknown'
+--   applicant_name = jobseeker_profiles "first middle surname", else users.name, else 'Unknown'
+CREATE OR REPLACE FUNCTION public.kyc_job_postings_employer_name()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  NEW.employer_name := coalesce(
+    (SELECT nullif(btrim(ep.company_name), '') FROM public.employer_profiles ep WHERE ep.id = NEW.employer_id),
+    (SELECT nullif(btrim(u.name), '') FROM public.users u WHERE u.id = NEW.employer_id),
+    'Unknown');
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.kyc_job_postings_employer_name() FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_kyc_job_postings_employer_name ON public.job_postings;
+CREATE TRIGGER trg_kyc_job_postings_employer_name
+  BEFORE INSERT OR UPDATE OF employer_name, employer_id ON public.job_postings
+  FOR EACH ROW EXECUTE FUNCTION public.kyc_job_postings_employer_name();
+
+CREATE OR REPLACE FUNCTION public.kyc_applications_applicant_name()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  NEW.applicant_name := coalesce(
+    (SELECT nullif(btrim(concat_ws(' ', nullif(btrim(jp.first_name), ''), nullif(btrim(jp.middle_name), ''),
+                                        nullif(btrim(jp.surname), ''))), '')
+       FROM public.jobseeker_profiles jp WHERE jp.id = NEW.user_id),
+    (SELECT nullif(btrim(u.name), '') FROM public.users u WHERE u.id = NEW.user_id),
+    'Unknown');
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.kyc_applications_applicant_name() FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_kyc_applications_applicant_name ON public.applications;
+CREATE TRIGGER trg_kyc_applications_applicant_name
+  BEFORE INSERT OR UPDATE OF applicant_name, user_id ON public.applications
+  FOR EACH ROW EXECUTE FUNCTION public.kyc_applications_applicant_name();
 
 -- 4. Credential edits -> credentials unreviewed --------------------------------
 -- From 202612090004 (1b). Added: any credential edit sends a reviewed
