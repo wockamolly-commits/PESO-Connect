@@ -466,3 +466,46 @@ describe('SchoolDirectorySection: unlinked names', () => {
         expect(await screen.findByText('Sn Carlos Colege')).toBeInTheDocument()
     })
 })
+
+describe('SchoolDirectorySection: checker evidence', () => {
+    it('shows a plain sentence for a known reason code and keeps the code in small text', async () => {
+        const school = { ...pendingSchool, evidence: { reason: 'different_institution', official_name: 'Central Philippines State University' } }
+        listByStatus({ pending: [school], approved: [], rejected: [] })
+        render(<SchoolDirectorySection />)
+        expect(await screen.findByText(/The official name found does not match what was typed/)).toBeInTheDocument()
+        expect(screen.getByText('(different_institution)')).toBeInTheDocument()
+    })
+
+    it('explains no_official_source and the HTTP error codes, and shows unknown codes as they are', async () => {
+        const school = (reason, id) => ({ ...pendingSchool, id, name: `School ${id}`, evidence: { reason } })
+        listByStatus({ pending: [school('no_official_source', 'a'), school('search_http_429', 'b'), school('mystery_code', 'c')], approved: [], rejected: [] })
+        render(<SchoolDirectorySection />)
+        expect(await screen.findByText(/Not enough independent reputable sources mention this school in this city/)).toBeInTheDocument()
+        expect(screen.getByText(/The web search service returned an error/)).toBeInTheDocument()
+        expect(screen.getByText('mystery_code')).toBeInTheDocument()
+    })
+
+    it('shows the originally submitted name only when it differs, and a collapsible check history', async () => {
+        const school = {
+            ...pendingSchool,
+            name: 'Tañon College',
+            evidence: {
+                submitted_name: 'Tanon Colege',
+                reason: 'verified',
+                history: [
+                    { at: '2026-12-01T01:00:00Z', outcome: 'pending', reason: 'low_confidence', attempt: 1 },
+                    { at: '2026-12-02T01:00:00Z', outcome: 'approved', reason: 'verified', official_name: 'Tañon College', attempt: 2 },
+                ],
+            },
+        }
+        const same = { ...pendingSchool, id: 's3', name: 'Same Name', evidence: { submitted_name: 'Same Name', reason: 'verified' } }
+        listByStatus({ pending: [school, same], approved: [], rejected: [] })
+        render(<SchoolDirectorySection />)
+        expect(await screen.findByText('Tanon Colege')).toBeInTheDocument()
+        expect(screen.getAllByText(/Originally submitted as:/)).toHaveLength(1)
+        expect(screen.getByText(/Check history \(2\)/)).toBeInTheDocument()
+        expect(screen.getByText(/2026-12-01/)).toBeInTheDocument()
+        expect(screen.getByText(/Approved as Tañon College: Verified by the automatic check./)).toBeInTheDocument()
+        expect(screen.getByText(/Sent to review: The checker was not confident enough/)).toBeInTheDocument()
+    })
+})

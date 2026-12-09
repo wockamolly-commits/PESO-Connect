@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
     DATA_END,
     DATA_START,
@@ -6,6 +6,16 @@ import {
     buildJudgementPrompt,
     buildSearchQuery,
     decideVerification,
+    MAX_HISTORY_ENTRIES,
+    appendHistory,
+    compareNames,
+    hasCampusSuffix,
+    editDistance,
+    expandTypedName,
+    findDuplicateOfTyped,
+    findExistingByOfficialName,
+    isBlockedSource,
+    registrableDomain,
     filterResultUrls,
     parseJudgement,
     shouldSkipRecheck,
@@ -510,6 +520,7 @@ describe('buildJudgementPrompt / buildSearchQuery / buildEvidence', () => {
             reason: 'missing_api_key',
             confidence: 'high',
             evidence_urls: [URL1],
+            history: [{ at: '2026-12-09T00:00:00Z', outcome: 'pending', reason: 'missing_api_key', official_name: undefined, confidence: 'high', evidence_urls: [URL1] }].map((h) => JSON.parse(JSON.stringify(h))),
         })
         expect(JSON.stringify(e).length).toBeLessThan(2000)
     })
@@ -535,5 +546,267 @@ describe('buildJudgementPrompt / buildSearchQuery / buildEvidence', () => {
         expect(e.official_name.length).toBe(200)
         expect([...e.official_name].some((ch) => ch.charCodeAt(0) < 32)).toBe(false)
         expect(e.evidence_urls).toEqual([URL1])
+    })
+})
+
+
+describe('checker v2: sources, spelling, abbreviations', () => {
+    const page = (url, name, extra = '') => ({ url, title: name, content: `${name} is located in ${CITY}, ${PROV}. ${extra}` })
+    const many = (rs, { typed = OFFICIAL, official = OFFICIAL, city = CITY, province = PROV, cited } = {}) =>
+        decideVerification(
+            j({ official_name: official, evidence_urls: cited ?? rs.map((r) => r.url) }),
+            rs,
+            { name: typed, province, city },
+        )
+    const TANON = 'Tañon College'
+
+    it('keeps the DJVV campus-name case in review with the different_institution reason', () => {
+        const name = 'Central Philippines State University'
+        const rs = [
+            page('https://en.wikipedia.org/wiki/Central_Philippines_State_University', name),
+            page('https://www.topuniversities.com/universities/cpsu', name),
+            page('https://elibrary.judiciary.gov.ph/x', name),
+        ]
+        const d = many(rs, { typed: 'Central Philippines State University - DJVV', official: name })
+        expect(d.action).toBe('review')
+        expect(d.reason).toBe('different_institution')
+    })
+
+    it('approves a corrected spelling backed by two independent non-official sources', () => {
+        const rs = [
+            page('https://en.wikipedia.org/wiki/Tanon_College', TANON),
+            page('https://www.tanon-college.com.ph/about', TANON),
+        ]
+        const d = many(rs, { typed: 'Tanon Colege', official: TANON })
+        expect(d.action).toBe('approve')
+        expect(d.officialName).toBe(TANON)
+        expect(d.evidenceUrls).toHaveLength(2)
+    })
+
+    it('needs two distinct registrable domains', () => {
+        const same = [page('https://a.example.com/x', TANON), page('https://b.example.com/y', TANON)]
+        expect(many(same, { typed: 'Tanon College', official: TANON }).reason).toBe('no_official_source')
+        const sameSuffix = [page('https://a.example.com.ph/x', TANON), page('https://b.example.com.ph/y', TANON)]
+        expect(many(sameSuffix, { typed: 'Tanon College', official: TANON }).reason).toBe('no_official_source')
+        const distinct = [page('https://one.com.ph/x', TANON), page('https://two.com.ph/y', TANON)]
+        expect(many(distinct, { typed: 'Tanon College', official: TANON }).action).toBe('approve')
+    })
+
+    it('does not count a blocklisted source toward the two', () => {
+        const rs = [page('https://www.facebook.com/tanon', TANON), page('https://www.good-ph.com/tanon', TANON)]
+        expect(many(rs, { typed: 'Tanon College', official: TANON }).reason).toBe('no_official_source')
+        const forum = [page('https://forum.example.com/t', TANON), page('https://www.good-ph.com/tanon', TANON)]
+        expect(many(forum, { typed: 'Tanon College', official: TANON }).reason).toBe('no_official_source')
+    })
+
+    it('needs a cited passing result even when other results pass', () => {
+        const rs = [page('https://one.com.ph/x', TANON), page('https://two.com.ph/y', TANON), { url: 'https://c.com.ph/z', title: 'x', content: 'x' }]
+        expect(many(rs, { typed: 'Tanon College', official: TANON, cited: ['https://c.com.ph/z'] }).reason).toBe('official_name_not_in_evidence')
+    })
+
+    it('does not correct a place-name token', () => {
+        const name = 'San Carlos Polytechnic Academy'
+        const rs = [page('https://www.deped.gov.ph/x', name)]
+        expect(many(rs, { typed: 'San Carlo Polytechnic Academy', official: name }).reason).toBe('different_institution')
+    })
+
+    it('does not correct a word that names another city in the page', () => {
+        const name = 'Bacolod Polytechnic Academy'
+        const rs = [{ url: 'https://www.deped.gov.ph/x', title: name, content: `${name} is located in ${CITY}, ${PROV}, near Bacolod City.` }]
+        expect(many(rs, { typed: 'Bacold Polytechnic Academy', official: name }).reason).toBe('different_institution')
+    })
+
+    it('does not correct short tokens (Mary / Mark)', () => {
+        const name = 'Saint Mark Academy'
+        expect(many([page('https://www.deped.gov.ph/x', name)], { typed: 'Saint Mary Academy', official: name }).reason).toBe('different_institution')
+    })
+
+    it('allows at most two corrected tokens', () => {
+        const name = 'Silliman Preparatory School'
+        const rs = [page('https://www.silliman.edu.ph/', name)]
+        expect(many(rs, { typed: 'Sillimann Prepatory School', official: name }).action).toBe('approve')
+        expect(many(rs, { typed: 'Sillimann Prepatory Scool', official: name }).reason).toBe('different_institution')
+    })
+
+    it('expands the fixed abbreviation table in the typed name', () => {
+        expect(expandTypedName('Julio Ledesma NHS')).toEqual(['julio', 'ledesma', 'national', 'high', 'school'])
+        expect(expandTypedName("Nat'l Univ of Negros")).toEqual(['national', 'university', 'of', 'negros'])
+        expect(expandTypedName('Rizal ES')).toEqual(['rizal', 'elementary', 'school'])
+        expect(expandTypedName('ES Rizal Academy')).toEqual(['es', 'rizal', 'academy'])
+        expect(expandTypedName('Rizal Coll Inst Acad Tech Voc Mem Intl Sch')).toEqual(
+            ['rizal', 'college', 'institute', 'academy', 'technical', 'vocational', 'memorial', 'international', 'school'])
+        const rs = [page('https://www.deped.gov.ph/x', OFFICIAL)]
+        expect(many(rs, { typed: 'Julio Ledesma NHS' }).action).toBe('approve')
+        const rizal = 'Rizal Elementary School'
+        expect(many([page('https://www.deped.gov.ph/x', rizal)], { typed: 'Rizal ES', official: rizal }).action).toBe('approve')
+        const odd = 'Elementary School Rizal Academy'
+        expect(many([page('https://www.deped.gov.ph/x', odd)], { typed: 'ES Rizal Academy', official: odd }).reason).toBe('different_institution')
+    })
+
+    it('compareNames: distance limits', () => {
+        const none = new Set()
+        expect(compareNames(['college'], ['colege'], none).kind).toBe('corrected')
+        expect(compareNames(['mary'], ['mark'], none).kind).toBe('none')
+        expect(compareNames(['preparatory'], ['prepatory'], none).kind).toBe('corrected')
+        expect(compareNames(['school'], ['skool'], none).kind).toBe('none')
+        expect(compareNames(['school', 'x'], ['school'], none).kind).toBe('none')
+        expect(compareNames(['college'], ['colege'], new Set(['colege'])).kind).toBe('none')
+        expect(editDistance('ab', 'ba')).toBe(1)
+    })
+})
+
+describe('sources: registrable domain and blocklist', () => {
+    it('computes registrable domains', () => {
+        expect(registrableDomain('https://www.example.com/x')).toBe('example.com')
+        expect(registrableDomain('https://a.b.example.com.ph/x')).toBe('example.com.ph')
+        expect(registrableDomain('https://www.silliman.edu.ph/')).toBe('silliman.edu.ph')
+        expect(registrableDomain('https://en.wikipedia.org/wiki/X')).toBe('wikipedia.org')
+        expect(registrableDomain('not a url')).toBeNull()
+    })
+    it('blocks social, job, review, forum and map sites', () => {
+        for (const u of [
+            'https://www.facebook.com/x', 'https://fb.com/x', 'https://instagram.com/x', 'https://www.tiktok.com/x',
+            'https://www.youtube.com/x', 'https://x.com/a', 'https://twitter.com/a', 'https://www.linkedin.com/in/a',
+            'https://www.reddit.com/r/a', 'https://www.quora.com/a', 'https://www.pinterest.com/a', 'https://medium.com/a',
+            'https://school.blogspot.com/a', 'https://school.wordpress.com/a', 'https://www.jobstreet.com.ph/a',
+            'https://ph.indeed.com/a', 'https://www.kalibrr.com/a', 'https://www.glassdoor.com/a', 'https://www.bebee.com/a',
+            'https://www.onlinejobs.ph/a', 'https://foursquare.com/a', 'https://www.yelp.com/a', 'https://www.tripadvisor.com.ph/a',
+            'https://www.waze.com/a', 'https://maps.google.com/a', 'https://sites.google.com/a', 'https://www.google.com.ph/a',
+            'https://forum.example.com/a', 'https://example-forums.org/a', 'ftp://example.com/a', 'https://user:p@example.com/a',
+        ]) {
+            expect(isBlockedSource(u), u).toBe(true)
+        }
+    })
+    it('lets wikipedia, school and government sites count', () => {
+        for (const u of ['https://en.wikipedia.org/wiki/X', 'https://www.silliman.edu.ph/', 'https://www.deped.gov.ph/x', 'https://www.topuniversities.com/x', 'https://elibrary.judiciary.gov.ph/x']) {
+            expect(isBlockedSource(u), u).toBe(false)
+        }
+    })
+})
+
+describe('duplicates', () => {
+    const sub = { name: 'x', province: PROV, city: CITY }
+    const approved = (id, name) => ({ id, name, status: 'approved', merged_into: null })
+
+    it('merges a typed name that matches exactly one approved school, before any fetch', () => {
+        const fetchSpy = vi.fn()
+        const original = globalThis.fetch
+        globalThis.fetch = fetchSpy
+        try {
+            const m = findDuplicateOfTyped('Julio Ledesma NHS', [approved('a1', 'Julio Ledesma National High School'), approved('a2', 'Other Academy')], sub)
+            expect(m).toEqual({ kind: 'one', id: 'a1', name: 'Julio Ledesma National High School' })
+            expect(fetchSpy).not.toHaveBeenCalled()
+        } finally {
+            globalThis.fetch = original
+        }
+    })
+    it('accepts a small spelling correction but not one that touches a place word', () => {
+        expect(findDuplicateOfTyped('Tanon Colege', [approved('a1', 'Tañon College')], sub).kind).toBe('one')
+        expect(findDuplicateOfTyped('San Carlo Polytechnic Academy', [approved('a1', 'San Carlos Polytechnic Academy')], sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('Saint Mary Academy', [approved('a1', 'Saint Mark Academy')], sub).kind).toBe('none')
+    })
+    it('reviews when two approved schools match', () => {
+        const rows = [approved('a1', 'Julio Ledesma National High School'), approved('a2', 'Julio Ledesma National High Schoool')]
+        expect(findDuplicateOfTyped('Julio Ledesma NHS', rows, sub).kind).toBe('many')
+    })
+    it('ignores pending and rejected schools when matching the typed name', () => {
+        const rows = [{ id: 'p1', name: 'Julio Ledesma National High School', status: 'pending' }, { id: 'r1', name: 'Julio Ledesma National High School', status: 'rejected', merged_into: 'a9' }]
+        expect(findDuplicateOfTyped('Julio Ledesma NHS', rows, sub).kind).toBe('none')
+    })
+    it('finds the existing school for a decided official name, following merged_into', () => {
+        expect(findExistingByOfficialName('Tañon College', [approved('a1', 'Tanon College')], sub)).toEqual({ kind: 'one', id: 'a1', name: 'Tanon College' })
+        const rows = [approved('a1', 'Tañon College Main'), { id: 'r1', name: 'Tañon College', status: 'rejected', merged_into: 'a1' }]
+        expect(findExistingByOfficialName('Tañon College', rows, sub)).toEqual({ kind: 'one', id: 'a1', name: 'Tañon College Main' })
+        expect(findExistingByOfficialName('Tañon College', [{ id: 'r1', name: 'Tañon College', status: 'rejected', merged_into: 'gone' }], sub).kind).toBe('none')
+        expect(findExistingByOfficialName('Tañon College', [approved('a1', 'Other College')], sub).kind).toBe('none')
+    })
+})
+
+
+describe('campus and location words never get corrected', () => {
+    const sub = { name: 'x', province: PROV, city: CITY }
+    const approved = (id, name, extra = {}) => ({ id, name, status: 'approved', merged_into: null, ...extra })
+
+    it('detects campus markers and dash/parenthesis suffixes', () => {
+        for (const n of ['CPSU - San Carlos Campus', 'Tañon College Annex', 'Rizal Academy (Main)', 'Mindanao State University-Iligan', 'Rizal Branch Academy', 'Rizal Academy Extension', 'Rizal Satellite School', 'Rizal Unit School', 'Rizal – Annex']) {
+            expect(hasCampusSuffix(n), n).toBe(true)
+        }
+        expect(hasCampusSuffix('Tañon College')).toBe(false)
+    })
+    it('never corrects a spelling inside a suffix', () => {
+        expect(findDuplicateOfTyped('CPSU - Victorias Campus', [approved('a1', 'CPSU - Victoria Campus')], sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('CPSU - Victoria Campus', [approved('a1', 'CPSU - Victoria Campus')], sub).kind).toBe('one')
+        expect(compareNames(['college'], ['colege'], new Set(), false).kind).toBe('none')
+    })
+    it('keeps different campuses apart', () => {
+        const rows = [approved('a1', 'CPSU - Victorias City Campus'), approved('a2', 'CPSU - San Carlos Campus')]
+        expect(findDuplicateOfTyped('CPSU - San Carlos Campus', rows, sub)).toEqual({ kind: 'one', id: 'a2', name: 'CPSU - San Carlos Campus' })
+        expect(findDuplicateOfTyped('CPSU - DJVV', rows, sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('CPSU - San Carlos Campus', [approved('a1', 'CPSU - Victorias City Campus')], sub).kind).toBe('none')
+    })
+    it('a name with a suffix never matches one without', () => {
+        expect(findDuplicateOfTyped('Tañon College', [approved('a1', 'Tañon College - Annex')], sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('Tañon College Annex', [approved('a1', 'Tañon College')], sub).kind).toBe('none')
+        expect(findExistingByOfficialName('Tañon College', [approved('a1', 'Tañon College - Annex')], sub).kind).toBe('none')
+    })
+    it('a corrected official name on a campus page is not accepted by decideVerification', () => {
+        const name = 'Tañon College - Annex'
+        const r = [{ url: 'https://www.tanon.edu.ph/', title: name, content: `${name}, ${CITY}, ${PROV}` }]
+        const d = decideVerification(j({ official_name: name, evidence_urls: ['https://www.tanon.edu.ph/'] }), r, { name: 'Tanon Colege - Annex', province: PROV, city: CITY })
+        expect(d.reason).toBe('different_institution')
+    })
+    it('never matches an approved school of another city or province, even with an identical name', () => {
+        const other = approved('a1', 'Tañon College', { province: PROV, city: 'Bacolod City' })
+        expect(findDuplicateOfTyped('Tañon College', [other], sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('Tañon College', [approved('a2', 'Tañon College', { province: 'Cebu', city: CITY })], sub).kind).toBe('none')
+        expect(findExistingByOfficialName('Tañon College', [other], sub).kind).toBe('none')
+        expect(findDuplicateOfTyped('Tañon College', [approved('a3', 'Tañon College', { province: PROV, city: CITY })], sub).kind).toBe('one')
+    })
+    it('is ambiguous when two approved schools of the city are within reach, even if one is exact', () => {
+        const rows = [approved('a1', 'Tañon College'), approved('a2', 'Tañon Colleje')]
+        expect(findDuplicateOfTyped('Tanon College', rows, sub).kind).toBe('many')
+        expect(findDuplicateOfTyped('Tanon Colege', [approved('a1', 'Tañon College'), approved('a2', 'Tañon Colegge')], sub).kind).toBe('many')
+    })
+})
+
+describe('original name and history', () => {
+    it('keeps submitted_name from the first write and never overwrites it', () => {
+        const first = buildEvidence({ checkedAt: 't1', outcome: 'pending', reason: 'low_confidence', attempts: 1, submittedName: 'Tanon Colege' })
+        expect(first.submitted_name).toBe('Tanon Colege')
+        const second = buildEvidence({ checkedAt: 't2', outcome: 'approved', reason: 'verified', officialName: 'Tañon College', attempts: 2, previous: first, submittedName: 'Tañon College' })
+        expect(second.submitted_name).toBe('Tanon Colege')
+        const merged = buildEvidence({ checkedAt: 't3', outcome: 'merged', reason: 'duplicate_of_existing', matchedSchoolId: '11111111-1111-4111-8111-111111111111', previous: second })
+        expect(merged.submitted_name).toBe('Tanon Colege')
+        expect(merged.matched_school_id).toBe('11111111-1111-4111-8111-111111111111')
+    })
+    it('appends one history entry per outcome and leaves earlier entries intact', () => {
+        const a = buildEvidence({ checkedAt: 't1', outcome: 'pending', reason: 'low_confidence', attempts: 1, evidenceUrls: [URL1], submittedName: 'N' })
+        const b = buildEvidence({ checkedAt: 't2', outcome: 'approved', reason: 'verified', officialName: 'Official Academy', attempts: 2, previous: a })
+        expect(b.history).toHaveLength(2)
+        expect(b.history[0]).toEqual(a.history[0])
+        expect(b.history[1]).toMatchObject({ at: 't2', outcome: 'approved', reason: 'verified', official_name: 'Official Academy', attempt: 2 })
+        expect(b.checked_at).toBe('t2')
+    })
+    it('does not add history for missing-key notes but keeps what exists', () => {
+        const a = buildEvidence({ checkedAt: 't1', outcome: 'pending', reason: 'low_confidence', previous: undefined })
+        const n = buildEvidence({ checkedAt: 't2', outcome: 'pending', reason: 'missing_tavily_key', previous: a })
+        expect(n.history).toEqual(a.history)
+        expect(n.noted_at).toBe('t2')
+    })
+    it('caps history at 20 entries and never drops the first', () => {
+        let ev
+        for (let i = 1; i <= 30; i++) ev = buildEvidence({ checkedAt: `t${i}`, outcome: 'pending', reason: 'r', previous: ev, submittedName: 'N' })
+        expect(ev.history).toHaveLength(MAX_HISTORY_ENTRIES)
+        expect(ev.history[0].at).toBe('t1')
+        expect(ev.history[1].at).toBe('t12')
+        expect(ev.history[19].at).toBe('t30')
+        expect(appendHistory('garbage', { at: 'x' })).toEqual([{ at: 'x' }])
+    })
+    it('the claim carries history and records the original name once', () => {
+        const prior = buildEvidence({ checkedAt: 't1', outcome: 'pending', reason: 'r', submittedName: 'Orig' })
+        const claim = claimEvidence(prior, 'now', 'Different')
+        expect(claim.submitted_name).toBe('Orig')
+        expect(claim.history).toEqual(prior.history)
+        expect(claimEvidence(null, 'now', 'Typed').submitted_name).toBe('Typed')
     })
 })

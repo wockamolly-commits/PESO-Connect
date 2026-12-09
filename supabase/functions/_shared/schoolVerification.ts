@@ -196,19 +196,20 @@ export function isOfficialHost(url: string): boolean {
 
 /**
  * Raw-character check that the text pins the school to the submitted city.
- * Returns null when it does, else a reason.
+ * failure is null when it does, else a reason. otherCityWords are the words of every
+ * different "<x> City" / "City of <x>" candidate found in the text.
  */
-function checkCity(
+function scanCity(
   raw: string,
   words: Tok[],
   names: Span[],
   submitted: SubmittedSchool,
-): string | null {
+): { failure: string | null; otherCityWords: Set<string> } {
   const cityFull = seqOf(submitted.city)
-  if (cityFull.length === 0) return 'location_missing'
+  if (cityFull.length === 0) return { failure: 'location_missing', otherCityWords: new Set() }
   const isCity = cityFull[cityFull.length - 1] === 'city'
   const base = isCity ? cityFull.slice(0, -1) : cityFull
-  if (base.length === 0) return 'location_missing'
+  if (base.length === 0) return { failure: 'location_missing', otherCityWords: new Set() }
   const prov = seqOf(submitted.province)
 
   // city forms: single spaces only (a comma before the province for a municipality)
@@ -244,6 +245,9 @@ function checkCity(
     }
   }
 
+  const otherCityWords = new Set(
+    words.filter((w) => others.some((o) => w.s >= o.start && w.e <= o.end)).map((w) => w.f),
+  )
   let anySubmitted = false
   let violation = false
   for (const n of names) {
@@ -255,8 +259,124 @@ function checkCity(
     if (ds !== Infinity) anySubmitted = true
     if (!(ds < dother)) violation = true
   }
-  if (violation) return 'different_city_nearer'
-  return anySubmitted ? null : 'city_not_in_evidence'
+  if (violation) return { failure: 'different_city_nearer', otherCityWords }
+  return { failure: anySubmitted ? null : 'city_not_in_evidence', otherCityWords }
+}
+
+// ---- name matching: abbreviations and small spelling corrections -------------------------
+
+const ABBREVIATIONS: Record<string, string[]> = {
+  nhs: ['national', 'high', 'school'], natl: ['national'], elem: ['elementary'], sch: ['school'],
+  univ: ['university'], coll: ['college'], inst: ['institute'], acad: ['academy'],
+  tech: ['technical'], voc: ['vocational'], mem: ['memorial'], intl: ['international'],
+}
+/** Only expanded as the last word of the typed name. */
+const FINAL_ABBREVIATIONS: Record<string, string[]> = { es: ['elementary', 'school'], hs: ['high', 'school'] }
+export const MAX_CORRECTED_TOKENS = 2
+
+/** Typed name as canonical tokens with the fixed abbreviation table applied. */
+export function expandTypedName(name: string | null | undefined): string[] {
+  const t = comparableSeq(String(name ?? ''))
+  return t.flatMap((tok, i) => ABBREVIATIONS[tok] ?? (i === t.length - 1 ? FINAL_ABBREVIATIONS[tok] : undefined) ?? [tok])
+}
+
+/** Optimal string alignment distance (insert, delete, substitute, adjacent swap). */
+export function editDistance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)])
+  for (let j = 0; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+      }
+    }
+  }
+  return d[a.length][b.length]
+}
+
+/**
+ * Same length, and position by position equal or a spelling correction: both tokens >= 5
+ * letters, distance 1 (2 when both have >= 9 letters), neither a blocked word (city,
+ * province or another city found in the page). At most MAX_CORRECTED_TOKENS corrections.
+ */
+export function compareNames(
+  typedSeq: string[],
+  officialSeq: string[],
+  blocked: Set<string>,
+  allowCorrection = true,
+): { kind: 'exact' | 'corrected' | 'none'; corrected: string[] } {
+  const none = { kind: 'none' as const, corrected: [] as string[] }
+  if (typedSeq.length === 0 || typedSeq.length !== officialSeq.length) return none
+  const corrected: string[] = []
+  for (let i = 0; i < typedSeq.length; i++) {
+    const a = typedSeq[i]
+    const b = officialSeq[i]
+    if (a === b) continue
+    if (!allowCorrection) return none
+    if (!/^\p{L}+$/u.test(a) || !/^\p{L}+$/u.test(b) || a.length < 5 || b.length < 5) return none
+    if (blocked.has(a) || blocked.has(b)) return none
+    const max = a.length >= 9 && b.length >= 9 ? 2 : 1
+    if (editDistance(a, b) > max) return none
+    corrected.push(b)
+  }
+  if (corrected.length > MAX_CORRECTED_TOKENS) return none
+  return { kind: corrected.length ? 'corrected' : 'exact', corrected }
+}
+
+const CAMPUS_MARKERS = new Set(['campus', 'branch', 'extension', 'annex', 'satellite', 'main', 'unit'])
+
+/**
+ * A name with a campus/branch marker, a dash-separated suffix or a parenthesised suffix is a
+ * specific campus or location: such names must match exactly, never through a correction.
+ */
+export function hasCampusSuffix(name: string | null | undefined): boolean {
+  const raw = String(name ?? '')
+  return /[-\u2010-\u2015(]/.test(raw) || seqOf(raw).some((t) => CAMPUS_MARKERS.has(t))
+}
+
+const placeTokens = (submitted: SubmittedSchool): Set<string> =>
+  new Set([...seqOf(submitted.city), ...seqOf(submitted.province)])
+
+// ---- sources ---------------------------------------------------------------------------
+
+const SECOND_LEVEL_SUFFIXES = new Set(['com.ph', 'org.ph', 'net.ph', 'edu.ph', 'gov.ph', 'ngo.ph', 'mil.ph'])
+const BLOCKED_NAMES = new Set([
+  'facebook', 'fb', 'instagram', 'tiktok', 'youtube', 'twitter', 'linkedin', 'reddit', 'quora',
+  'pinterest', 'medium', 'blogspot', 'jobstreet', 'indeed', 'kalibrr', 'glassdoor', 'bebee',
+  'onlinejobs', 'foursquare', 'yelp', 'tripadvisor', 'waze', 'google',
+])
+const BLOCKED_DOMAINS = new Set(['x.com', 'wordpress.com', 'youtu.be'])
+
+const hostOf = (url: string): string | null => {
+  try {
+    const u = new URL(String(url).trim())
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+    if (u.username || u.password) return null
+    return u.hostname.toLowerCase().replace(/\.$/, '') || null
+  } catch {
+    return null
+  }
+}
+
+/** Last two host labels, or the last three under .com.ph/.org.ph/.net.ph/.edu.ph/.gov.ph style suffixes. */
+export function registrableDomain(url: string): string | null {
+  const host = hostOf(url)
+  if (!host) return null
+  const labels = host.split('.')
+  if (labels.length < 3) return host
+  const last2 = labels.slice(-2).join('.')
+  return SECOND_LEVEL_SUFFIXES.has(last2) ? labels.slice(-3).join('.') : last2
+}
+
+/** Social media, job boards, review/forum sites and maps never count as evidence. Unparseable urls are blocked. */
+export function isBlockedSource(url: string): boolean {
+  const host = hostOf(url)
+  const dom = registrableDomain(url)
+  if (!host || !dom) return true
+  if (host.includes('forum')) return true
+  return BLOCKED_DOMAINS.has(dom) || BLOCKED_NAMES.has(dom.split('.')[0])
 }
 
 
@@ -267,18 +387,19 @@ const review = (reason: string): Decision => ({ action: 'review', reason })
  *  1 judgement well-formed; 2 exists; 3 in_city; 4 confidence high;
  *  5 official name 3-200 chars; 6 official name has >= 2 tokens, one that is not a level word
  *    or a city/province token, and a school-shaped token (school, college, university...);
- *  7 typed name has tokens; 8 identity: path A (token sequences identical after st/sta/sto,
- *    &, trailing inc; nothing else removed) or path B (typed is one 3+ letter non-stopword
- *    token equal to the initials of a 3+ token official name);
- *  9 results present; 10 a cited http(s) url equals a result url; 11 that result's
- *    title/content has the official name as a whole-name occurrence (not part of a longer
- *    capitalised name); 12 its host is .gov.ph/.edu.ph;
- *  13 path B only: the acronym is a standalone UPPER CASE token in that result (URLs and
- *    e-mails ignored); 14 province present as whole tokens in that result;
- *  15 city form (single spaces only: "<x> city"/"city of <x>", or "<x>[,] <province>"/
- *     "municipality of <x>") within 300 raw chars of a name occurrence, not overlapping it;
- *  16 every occurrence with any city mention nearby (other cities detected case-
- *     insensitively) has the submitted city strictly nearest.
+ *  7 typed name has tokens; 8 identity: typed name (abbreviations expanded) equals the official
+ *    name token for token, allowing up to 2 spelling corrections (tokens >= 5 letters, distance
+ *    1, or 2 when both >= 9), or the typed name is an exact acronym of it;
+ *  9 results present; 10 a cited http(s) url is one of the results;
+ *  then every http(s) result that is not a blocklisted source is judged on its own:
+ *  11 whole-name occurrence in its title/content; 12 acronym path only: the acronym is a
+ *     standalone UPPER CASE token; 13 province present as whole tokens; 14 corrected tokens
+ *     are not city/province words or different-city words found in that result; 15 city form
+ *     (single spaces: "<x> city"/"city of <x>", or "<x>[,] <province>"/"municipality of <x>")
+ *     within 300 raw chars of a name occurrence, not overlapping it; 16 every occurrence with
+ *     any city mention nearby has the submitted city strictly nearest;
+ *  17 sources: at least one passing result is cited, and EITHER a cited passing result is on a
+ *     .gov.ph/.edu.ph host OR the passing results span at least two registrable domains.
  */
 export function decideVerification(
   judgement: unknown,
@@ -304,15 +425,20 @@ export function decideVerification(
   if (!submitted || typeof submitted.name !== 'string') return review('missing_submission')
 
   const officialSeq = seqOf(officialName)
-  const place = new Set([...seqOf(submitted.city), ...seqOf(submitted.province)])
+  const place = placeTokens(submitted)
   if (officialSeq.length < 2 || !officialSeq.some((t) => !LEVEL_WORDS.has(t) && !place.has(t))) {
     return review('official_name_generic')
   }
   if (!officialSeq.some((t) => SCHOOL_SHAPE.has(t))) return review('official_name_not_school')
   if (seqOf(submitted.name).length === 0) return review('typed_name_empty')
 
-  const pathA = sameSeq(comparableSeq(submitted.name), comparableSeq(officialName))
-  if (!pathA && !isAcronymOf(submitted.name, officialName)) return review('different_institution')
+  // identity: exact (after abbreviations), small spelling corrections, or an exact acronym
+  const typedSeq = expandTypedName(submitted.name)
+  const officialCanon = comparableSeq(officialName)
+  const allowCorrection = !hasCampusSuffix(submitted.name) && !hasCampusSuffix(officialName)
+  const nameMatch = compareNames(typedSeq, officialCanon, place, allowCorrection)
+  const viaAcronym = nameMatch.kind === 'none'
+  if (viaAcronym && !isAcronymOf(submitted.name, officialName)) return review('different_institution')
 
   if (!Array.isArray(results) || results.length === 0) return review('no_results')
   const cited = new Set(
@@ -320,38 +446,46 @@ export function decideVerification(
   )
   if (cited.size === 0) return review('no_valid_evidence_url')
 
-  const matchingUrl = (results as SearchResult[]).filter(
-    (r) => r && typeof r.url === 'string' && cited.has(cleanUrl(r.url)) && isHttpUrl(cleanUrl(r.url)),
+  const candidates = (results as SearchResult[]).filter(
+    (r) => r && typeof r.url === 'string' && isHttpUrl(cleanUrl(r.url)),
   )
-  if (matchingUrl.length === 0) return review('evidence_url_not_in_results')
-
-  const hasName = (text: string) => nameOccurrences(text, tokenize(text), officialSeq).length > 0
-  const withName = matchingUrl.filter((r) => hasName(String(r.title ?? '')) || hasName(String(r.content ?? '')))
-  if (withName.length === 0) return review('official_name_not_in_evidence')
-
-  const official = withName.filter((r) => isOfficialHost(r.url))
-  if (official.length === 0) return review('no_official_source')
+  if (!candidates.some((r) => cited.has(cleanUrl(r.url)))) return review('evidence_url_not_in_results')
 
   const provSeq = seqOf(submitted.province)
-  let firstFailure = ''
-  for (const r of official) {
+  // Each result is judged on its own: name occurrence, acronym (if used), province, spelling
+  // corrections not touching place words, and the city strictly nearest the name.
+  const judge = (r: SearchResult): string | null => {
     const title = String(r.title ?? '')
     const raw = `${title}\n${String(r.content ?? '')}`
     const words = tokenize(raw)
-    let failure: string | null = null
-    if (!pathA && !acronymInText(submitted.name, raw)) failure = 'acronym_not_in_evidence'
-    else if (provSeq.length === 0 || findSeq(words, provSeq).length === 0) failure = 'province_not_in_evidence'
-    else {
-      // name occurrences must not straddle the title/content boundary
-      const names = nameOccurrences(raw, words, officialSeq).filter((n) => !(n.start < title.length && n.end > title.length))
-      failure = names.length === 0 ? 'official_name_not_in_evidence' : checkCity(raw, words, names, submitted)
+    // name occurrences must not straddle the title/content boundary
+    const names = nameOccurrences(raw, words, officialSeq).filter((n) => !(n.start < title.length && n.end > title.length))
+    if (names.length === 0) return 'official_name_not_in_evidence'
+    if (viaAcronym && !acronymInText(submitted.name, raw)) return 'acronym_not_in_evidence'
+    if (provSeq.length === 0 || findSeq(words, provSeq).length === 0) return 'province_not_in_evidence'
+    const scan = scanCity(raw, words, names, submitted)
+    if (nameMatch.kind === 'corrected') {
+      const blocked = new Set([...place, ...scan.otherCityWords])
+      if (compareNames(typedSeq, officialCanon, blocked, allowCorrection).kind !== 'corrected') return 'different_institution'
     }
-    if (failure === null) {
-      return { action: 'approve', officialName, reason: 'verified', evidenceUrls: [cleanUrl(r.url)] }
-    }
-    if (!firstFailure) firstFailure = failure
+    return scan.failure
   }
-  return review(firstFailure || 'city_not_in_evidence')
+  const judged = candidates.map((r) => {
+    const url = cleanUrl(r.url)
+    return { url, cited: cited.has(url), failure: isBlockedSource(url) ? 'no_official_source' : judge(r) }
+  })
+  const passing = judged.filter((x) => x.failure === null)
+  const passingCited = passing.filter((x) => x.cited)
+  if (passingCited.length > 0) {
+    const official = passingCited.some((x) => isOfficialHost(x.url))
+    const domains = new Set(passing.map((x) => registrableDomain(x.url)))
+    if (official || domains.size >= 2) {
+      const urls = [...passingCited, ...passing.filter((x) => !x.cited)].map((x) => x.url).slice(0, 5)
+      return { action: 'approve', officialName, reason: 'verified', evidenceUrls: urls }
+    }
+    return review('no_official_source')
+  }
+  return review(judged.find((x) => x.cited)?.failure || 'city_not_in_evidence')
 }
 
 /** Cited urls that are http(s) AND the exact url of a search result (cleaned). */
@@ -404,11 +538,14 @@ export function recheckBlock(evidence: unknown, now: number = Date.now()): 'max_
  * Evidence to store when a request claims the row, just before the paid calls: everything
  * already there, the claim time, and this check counted in attempts.
  */
-export function claimEvidence(evidence: unknown, nowIso: string): Record<string, unknown> {
+export function claimEvidence(evidence: unknown, nowIso: string, submittedName?: string): Record<string, unknown> {
   const base = evidence && typeof evidence === 'object' && !Array.isArray(evidence)
     ? (evidence as Record<string, unknown>)
     : {}
-  return { ...base, checking_at: nowIso, attempts: checkAttempts(evidence) + 1 }
+  const keep = typeof base.submitted_name === 'string' && base.submitted_name
+    ? {}
+    : submittedName ? { submitted_name: scrub(submittedName, 200) } : {}
+  return { ...base, ...keep, checking_at: nowIso, attempts: checkAttempts(evidence) + 1 }
 }
 
 export function buildSearchQuery(submitted: SubmittedSchool): string {
@@ -491,18 +628,40 @@ const scrub = (v: unknown, max: number): string =>
     .trim()
     .slice(0, max)
 
-/** Small JSON object stored in schools.evidence. Never contains keys, prompts or page text. */
+export const MAX_HISTORY_ENTRIES = 20
+
+/** Append-only history, capped: the first entry is never dropped, the oldest others are. */
+export function appendHistory(previous: unknown, entry: Record<string, unknown>): Record<string, unknown>[] {
+  const prior = Array.isArray(previous)
+    ? previous.filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === 'object' && !Array.isArray(e))
+    : []
+  const all = [...prior, entry]
+  return all.length <= MAX_HISTORY_ENTRIES ? all : [all[0], ...all.slice(all.length - (MAX_HISTORY_ENTRIES - 1))]
+}
+
+/**
+ * Small JSON object stored in schools.evidence. Top-level fields describe the latest check;
+ * submitted_name (the jobseeker's original text) and history (one entry per outcome) are
+ * carried forward from `previous` so nothing is ever lost. Never contains keys, prompts or
+ * page text.
+ */
 export function buildEvidence(input: {
   checkedAt: string
-  outcome: 'approved' | 'pending'
+  outcome: 'approved' | 'pending' | 'merged'
   reason: string
   officialName?: string
   confidence?: string
   evidenceUrls?: string[]
+  /** The approved school this row was merged into. */
+  matchedSchoolId?: string
   /** Checks that reached the paid calls so far; carried on every write so the cap survives. */
   attempts?: number
+  /** Evidence currently stored on the row: source of submitted_name and history. */
+  previous?: unknown
+  /** The row's name as typed, used when previous has none yet. */
+  submittedName?: string
 }): Record<string, unknown> {
-  // Missing configuration is not a check: it must never start the 24 h limit.
+  // Missing configuration is not a check: it must never start the 24 h limit or add history.
   const notChecked = ['missing_tavily_key', 'missing_cohere_key'].includes(String(input.reason).trim())
   const out: Record<string, unknown> = {
     [notChecked ? 'noted_at' : 'checked_at']: input.checkedAt,
@@ -517,6 +676,90 @@ export function buildEvidence(input: {
     .slice(0, 5)
     .map((u) => scrub(u, 300))
   if (urls.length) out.evidence_urls = urls
-  if (typeof input.attempts === 'number' && Number.isInteger(input.attempts) && input.attempts > 0) out.attempts = input.attempts
+  const matched = typeof input.matchedSchoolId === 'string' && /^[0-9a-f-]{36}$/i.test(input.matchedSchoolId)
+    ? input.matchedSchoolId
+    : undefined
+  if (matched) out.matched_school_id = matched
+  const attempts = typeof input.attempts === 'number' && Number.isInteger(input.attempts) && input.attempts > 0
+    ? input.attempts
+    : undefined
+  if (attempts) out.attempts = attempts
+
+  const prev = input.previous && typeof input.previous === 'object' && !Array.isArray(input.previous)
+    ? (input.previous as Record<string, unknown>)
+    : {}
+  const original = typeof prev.submitted_name === 'string' && prev.submitted_name
+    ? prev.submitted_name
+    : input.submittedName ? scrub(input.submittedName, 200) : ''
+  if (original) out.submitted_name = original
+  const entry: Record<string, unknown> = { at: input.checkedAt, outcome: input.outcome, reason: scrub(input.reason, 100) }
+  if (attempts) entry.attempt = attempts
+  if (name) entry.official_name = name
+  if (matched) entry.matched_school_id = matched
+  if (urls.length) entry.evidence_urls = urls.slice(0, 3)
+  if (out.confidence) entry.confidence = out.confidence
+  const prevHistory = Array.isArray(prev.history) ? prev.history : []
+  const history = notChecked ? prevHistory : appendHistory(prevHistory, entry)
+  if (history.length) out.history = history
   return out
+}
+
+// ---- duplicates ------------------------------------------------------------------------
+
+export interface SchoolRow {
+  id: string
+  name: string
+  status: string
+  merged_into?: string | null
+  province?: string
+  city?: string
+}
+export type DuplicateMatch = { kind: 'none' } | { kind: 'many' } | { kind: 'one'; id: string; name: string }
+
+/** Rows from another province or city never match, whatever their name. */
+const samePlace = (r: SchoolRow, submitted: SubmittedSchool): boolean =>
+  (r.province === undefined || r.province === submitted.province) && (r.city === undefined || r.city === submitted.city)
+
+const toMatch = (hits: Array<{ id: string; name: string }>): DuplicateMatch => {
+  const unique = [...new Map(hits.map((h) => [h.id, h])).values()]
+  if (unique.length === 0) return { kind: 'none' }
+  return unique.length === 1 ? { kind: 'one', id: unique[0].id, name: unique[0].name } : { kind: 'many' }
+}
+
+/**
+ * Before any paid call: the typed name (abbreviations expanded, small spelling corrections
+ * allowed, none touching the city or province) against the APPROVED schools of the same
+ * province and city (rows must already be restricted to that pair).
+ */
+export function findDuplicateOfTyped(typed: string, rows: SchoolRow[], submitted: SubmittedSchool): DuplicateMatch {
+  const typedSeq = expandTypedName(typed)
+  const place = placeTokens(submitted)
+  // every approved school of the city within reach of the typed name counts: one near
+  // school merges, two or more are ambiguous (an exact match does not outrank a near one)
+  return toMatch(
+    rows
+      .filter((r) => r.status === 'approved' && samePlace(r, submitted))
+      .filter((r) =>
+        compareNames(typedSeq, comparableSeq(r.name), place, !hasCampusSuffix(typed) && !hasCampusSuffix(r.name)).kind !== 'none'),
+  )
+}
+
+/**
+ * After the checks: an approved school whose name equals the decided official name, or a
+ * school merged away under that name (follows merged_into to an approved school).
+ */
+export function findExistingByOfficialName(official: string, rows: SchoolRow[], submitted: SubmittedSchool): DuplicateMatch {
+  const seq = comparableSeq(official)
+  const here = rows.filter((r) => samePlace(r, submitted))
+  const approved = new Map(here.filter((r) => r.status === 'approved').map((r) => [r.id, r]))
+  const hits: Array<{ id: string; name: string }> = []
+  for (const r of here) {
+    if (!sameSeq(comparableSeq(r.name), seq)) continue
+    if (r.status === 'approved') hits.push({ id: r.id, name: r.name })
+    else if (r.status === 'rejected' && r.merged_into && approved.has(r.merged_into)) {
+      const t = approved.get(r.merged_into)!
+      hits.push({ id: t.id, name: t.name })
+    }
+  }
+  return toMatch(hits)
 }

@@ -9,9 +9,12 @@ import {
   claimEvidence,
   decideVerification,
   filterResultUrls,
+  findDuplicateOfTyped,
+  findExistingByOfficialName,
   parseJudgement,
   RECHECK_WINDOW_MS,
   recheckBlock,
+  type SchoolRow,
   type SearchResult,
 } from '../_shared/schoolVerification.ts'
 
@@ -81,17 +84,17 @@ Deno.serve(async (req) => {
     return jsonResponse({ status: 'pending' })
   }
 
-  // Re-check limits: one paid check per row per 24 h (missing-key outcomes excepted) and
-  // MAX_CHECK_ATTEMPTS paid checks per row in total. Stored evidence is left as it is, so
-  // an admin still sees what the last check found.
-  const blocked = recheckBlock(school.evidence)
-  if (blocked === 'max_attempts') return jsonResponse({ status: 'pending', reason: 'max_attempts' })
-  if (blocked) return jsonResponse({ status: 'pending' })
+  const province = String(school.province ?? '').trim()
+  const city = String(school.city ?? '').trim()
+  const name = String(school.name ?? '').trim()
+  const submitted = { name, province, city }
 
   // Checks of this row that reached the paid calls. Carried on every evidence write below.
   let attempts = checkAttempts(school.evidence)
+  // Evidence as last read; the original typed name and the history are carried forward from it.
+  let previous: unknown = school.evidence
 
-  // Fail closed: every outcome that is not a verified approval ends here.
+  // Fail closed: every outcome that is not a verified approval or merge ends here.
   // Evidence is only written while the row is still pending; no other column changes.
   const pending = async (reason: string, extra: Record<string, unknown> = {}) => {
     try {
@@ -100,6 +103,8 @@ Deno.serve(async (req) => {
         outcome: 'pending',
         reason,
         attempts,
+        previous,
+        submittedName: school.name,
         ...(extra as { officialName?: string; confidence?: string; evidenceUrls?: string[] }),
       })
       await supabase.from('schools').update({ evidence }).eq('id', school.id).eq('status', 'pending')
@@ -109,21 +114,65 @@ Deno.serve(async (req) => {
     return jsonResponse({ status: 'pending' })
   }
 
+  // Merge this row into an approved school of the SAME province and city through the existing
+  // RPC (it relinks the submitter's profile). The RPC's merge branch does not store evidence,
+  // so the audit trail is written to the merged row afterwards.
+  const mergeInto = async (target: { id: string; name: string }, extra: Record<string, unknown> = {}) => {
+    const evidence = buildEvidence({
+      checkedAt: new Date().toISOString(),
+      outcome: 'merged',
+      reason: 'duplicate_of_existing',
+      matchedSchoolId: target.id,
+      attempts,
+      previous,
+      submittedName: school.name,
+      ...(extra as { officialName?: string; confidence?: string; evidenceUrls?: string[] }),
+    })
+    const { data: applied, error: applyError } = await supabase.rpc('school_apply_verification', {
+      p_school_id: school.id,
+      p_official_name: target.name,
+      p_evidence: evidence,
+    })
+    if (applyError || applied !== 'merged') return await pending('merge_failed')
+    try {
+      await supabase.from('schools').update({ evidence }).eq('id', school.id).eq('merged_into', target.id)
+    } catch {
+      // best effort; the merge itself is done
+    }
+    return jsonResponse({ status: 'merged' })
+  }
+
   try {
-    const province = String(school.province ?? '').trim()
-    const city = String(school.city ?? '').trim()
-    const name = String(school.name ?? '').trim()
+    const blocked = recheckBlock(school.evidence)
+    const blockedResponse = () =>
+      jsonResponse(blocked === 'max_attempts' ? { status: 'pending', reason: 'max_attempts' } : { status: 'pending' })
+
+    // Duplicates of approved schools in this exact province and city, found before any paid
+    // call and without using an attempt. The same rows serve the post-check duplicate test.
+    let cityRows: SchoolRow[] = []
+    if (province && city && name) {
+      const { data: rows } = await supabase
+        .from('schools')
+        .select('id, name, status, merged_into, province, city')
+        .eq('province', province)
+        .eq('city', city)
+        .in('status', ['approved', 'rejected'])
+        .limit(1000)
+      cityRows = Array.isArray(rows) ? rows : []
+      const dup = findDuplicateOfTyped(name, cityRows, submitted)
+      if (dup.kind === 'one') return await mergeInto(dup)
+      if (dup.kind === 'many') return blocked ? blockedResponse() : await pending('ambiguous_duplicate')
+    }
+
+    // Re-check limits: one paid check per row per 24 h (missing-key outcomes excepted) and
+    // MAX_CHECK_ATTEMPTS paid checks per row in total. Stored evidence is left as it is, so
+    // an admin still sees what the last check found.
+    if (blocked) return blockedResponse()
+
     if (!province || !city || !name) return await pending('unrecognised_location')
 
     // Location sanity: a known approved school there, or the submitter's own profile location.
-    const { data: known } = await supabase
-      .from('schools')
-      .select('id')
-      .eq('status', 'approved')
-      .eq('province', province)
-      .eq('city', city)
-      .limit(1)
-    let locationOk = Array.isArray(known) && known.length > 0
+    let locationOk = cityRows.some((r) => r.status === 'approved')
     if (!locationOk) {
       const { data: profile } = await supabase
         .from('jobseeker_profiles')
@@ -138,8 +187,6 @@ Deno.serve(async (req) => {
     const cohereKey = Deno.env.get('COHERE_API_KEY')
     if (!tavilyKey) return await pending('missing_tavily_key')
     if (!cohereKey) return await pending('missing_cohere_key')
-
-    const submitted = { name, province, city }
 
     // Claim the row so only one request makes the paid calls, and at most one check a day.
     // Re-read the evidence now (the copy read earlier may be stale), refuse if it is already
@@ -157,7 +204,7 @@ Deno.serve(async (req) => {
     if (freshBlock === 'max_attempts') return jsonResponse({ status: 'pending', reason: 'max_attempts' })
     if (freshBlock) return jsonResponse({ status: 'pending' })
     // The claim also counts this check (attempts + 1): it is the last step before the paid calls.
-    const claim = claimEvidence(fresh.evidence, new Date().toISOString())
+    const claim = claimEvidence(fresh.evidence, new Date().toISOString(), school.name)
     const claimStale = new Date(Date.now() - CLAIM_TTL_MS).toISOString()
     const checkStale = new Date(Date.now() - RECHECK_WINDOW_MS).toISOString()
     const { data: claimed, error: claimError } = await supabase
@@ -172,6 +219,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ status: 'pending' })
     }
     attempts = checkAttempts(claim)
+    previous = claim
 
     // One search.
     let results: SearchResult[] = []
@@ -234,6 +282,17 @@ Deno.serve(async (req) => {
       })
     }
 
+    // The decided official name may already be an approved school (or one merged away) here.
+    const existing = findExistingByOfficialName(decision.officialName, cityRows, submitted)
+    if (existing.kind === 'many') return await pending('ambiguous_duplicate')
+    if (existing.kind === 'one') {
+      return await mergeInto(existing, {
+        officialName: decision.officialName,
+        confidence: judgement.confidence,
+        evidenceUrls: decision.evidenceUrls,
+      })
+    }
+
     const evidence = buildEvidence({
       checkedAt: new Date().toISOString(),
       outcome: 'approved',
@@ -242,6 +301,8 @@ Deno.serve(async (req) => {
       confidence: judgement.confidence,
       evidenceUrls: decision.evidenceUrls,
       attempts,
+      previous,
+      submittedName: school.name,
     })
     const { data: applied, error: applyError } = await supabase.rpc('school_apply_verification', {
       p_school_id: school.id,

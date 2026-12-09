@@ -58,6 +58,54 @@ function citiesFor(provinceName) {
 // http(s) URLs become links; every other value is rendered as text.
 const isHttpUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value.trim())
 
+// Plain sentences for the codes the automatic checker writes. Unknown codes are shown as they are.
+const REASON_TEXT = {
+    verified: 'Verified by the automatic check.',
+    different_institution: 'The official name found does not match what was typed (for example a campus or branch name is missing).',
+    no_official_source: 'Not enough independent reputable sources mention this school in this city.',
+    official_name_not_in_evidence: 'The sources do not show the official name exactly as the checker reported it.',
+    acronym_not_in_evidence: 'The typed abbreviation does not appear in the sources.',
+    province_not_in_evidence: 'The sources do not place this school in the right province.',
+    city_not_in_evidence: 'The sources do not place this school in the right city.',
+    location_missing: 'The submission has no usable city.',
+    different_city_nearer: 'The sources link this school more closely to a different city.',
+    official_name_generic: 'The official name found is too generic to identify one school.',
+    official_name_not_school: 'The name found does not look like the name of a school.',
+    official_name_length: 'The official name found has an unusable length.',
+    typed_name_empty: 'The typed name has no usable words.',
+    missing_submission: 'The submission is incomplete.',
+    school_not_found: 'The sources do not show that this school exists.',
+    not_in_city: 'The sources do not place this school in the submitted city.',
+    low_confidence: 'The checker was not confident enough to verify this school.',
+    malformed_judgement: 'The checker returned an unusable answer.',
+    unparseable_judgement: 'The checker returned an unusable answer.',
+    no_results: 'The web search found nothing about this school.',
+    no_valid_evidence_url: 'The checker did not cite a usable source.',
+    evidence_url_not_in_results: 'The source the checker cited was not among the search results.',
+    unrecognised_location: 'The city is not one the checker could confirm for this submission.',
+    missing_tavily_key: 'Automatic checking is not configured (no search key).',
+    missing_cohere_key: 'Automatic checking is not configured (no AI key).',
+    search_failed: 'The web search failed or timed out.',
+    llm_failed: 'The AI check failed or timed out.',
+    apply_failed: 'The check passed but saving the result failed.',
+    apply_unchanged: 'The check passed but the school had already been handled.',
+    merge_failed: 'A matching school was found but the merge could not be saved.',
+    max_attempts: 'The automatic check has already run the maximum number of times.',
+    duplicate_of_existing: 'Merged into an approved school with the same name in this city.',
+    ambiguous_duplicate: 'More than one approved school in this city has a similar name, so it needs a person to choose.',
+    unexpected_error: 'The automatic check hit an unexpected error.',
+}
+
+export function reasonSentence(code) {
+    if (typeof code !== 'string') return null
+    if (REASON_TEXT[code]) return REASON_TEXT[code]
+    if (/^search_http_\d+$/.test(code)) return 'The web search service returned an error.'
+    if (/^llm_http_\d+$/.test(code)) return 'The AI service returned an error.'
+    return null
+}
+
+const OUTCOME_LABELS = { approved: 'Approved', merged: 'Merged', pending: 'Sent to review' }
+
 function readEvidence(evidence) {
     const e = evidence && typeof evidence === 'object' && !Array.isArray(evidence) ? evidence : {}
     const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -70,6 +118,15 @@ function readEvidence(evidence) {
         officialName: text(e.official_name),
         reason: text(e.reason),
         outcome: text(e.outcome),
+        submittedName: text(e.submitted_name),
+        history: Array.isArray(e.history)
+            ? e.history.filter((h) => h && typeof h === 'object' && !Array.isArray(h)).map((h) => ({
+                at: text(h.at),
+                outcome: text(h.outcome),
+                reason: text(h.reason),
+                officialName: text(h.official_name),
+            }))
+            : [],
         confidence: typeof e.confidence === 'number' ? e.confidence : null,
     }
 }
@@ -297,8 +354,13 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
                 </div>
             </div>
 
-            {(evidence.reason || evidence.officialName || evidence.urls.length > 0) && (
+            {(evidence.reason || evidence.officialName || evidence.urls.length > 0 || evidence.submittedName || evidence.history.length > 0) && (
                 <div className="mt-3 rounded-lg bg-slate-950/50 p-3 text-sm text-slate-300 space-y-1">
+                    {evidence.submittedName && evidence.submittedName !== school.name && (
+                        <p>
+                            <span className="text-slate-500">Originally submitted as: </span>{evidence.submittedName}
+                        </p>
+                    )}
                     {evidence.officialName && (
                         <p>
                             <span className="text-slate-500">Checker suggests: </span>{evidence.officialName}
@@ -307,7 +369,16 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
                             )}
                         </p>
                     )}
-                    {evidence.reason && <p>{evidence.reason}</p>}
+                    {evidence.reason && (
+                        reasonSentence(evidence.reason)
+                            ? (
+                                <p>
+                                    {reasonSentence(evidence.reason)}{' '}
+                                    <span className="text-xs text-slate-500">({evidence.reason})</span>
+                                </p>
+                            )
+                            : <p>{evidence.reason}</p>
+                    )}
                     {evidence.urls.length > 0 && (
                         <ul className="space-y-0.5">
                             {evidence.urls.map((url, i) => (
@@ -318,6 +389,21 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
                                 </li>
                             ))}
                         </ul>
+                    )}
+                    {evidence.history.length > 0 && (
+                        <details className="pt-1">
+                            <summary className="cursor-pointer text-xs text-slate-400">Check history ({evidence.history.length})</summary>
+                            <ol className="mt-1 space-y-1 text-xs text-slate-400">
+                                {evidence.history.map((h, i) => (
+                                    <li key={`${i}-${h.at}`}>
+                                        <span className="text-slate-500">{h.at ? h.at.slice(0, 10) : 'Unknown date'}</span>
+                                        {' - '}{OUTCOME_LABELS[h.outcome] || h.outcome || 'Checked'}
+                                        {h.officialName ? ` as ${h.officialName}` : ''}
+                                        {h.reason ? `: ${reasonSentence(h.reason) || h.reason}` : ''}
+                                    </li>
+                                ))}
+                            </ol>
+                        </details>
                     )}
                 </div>
             )}
