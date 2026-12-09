@@ -121,6 +121,18 @@ BEGIN
                    AND column_name = 'source' AND is_nullable = 'NO') THEN
     RAISE EXCEPTION 'school_legacy_map_log.source missing';
   END IF;
+  -- who made an admin link: nullable uuid, no foreign key (as schools.reviewed_by)
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'school_legacy_map_log'
+                   AND column_name = 'linked_by' AND data_type = 'uuid' AND is_nullable = 'YES') THEN
+    RAISE EXCEPTION 'school_legacy_map_log.linked_by missing';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_constraint c
+             JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+             WHERE c.conrelid = 'public.school_legacy_map_log'::regclass AND c.contype = 'f'
+               AND a.attname = 'linked_by') THEN
+    RAISE EXCEPTION 'school_legacy_map_log.linked_by must have no foreign key';
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_constraint
              WHERE conrelid = 'public.school_legacy_map_log'::regclass
                AND conname = 'school_legacy_map_log_profile_uniq') THEN
@@ -494,6 +506,10 @@ BEGIN
     RAISE EXCEPTION 'B4: expected 3 log rows';
   END IF;
   FOR l IN SELECT * FROM public.school_legacy_map_log WHERE profile_id::text LIKE '90900000-0000-0000-0000-%' LOOP
+    -- linked_by: the admin who made the call (user 1 in B4)
+    IF l.linked_by IS DISTINCT FROM pg_temp.u(1) THEN
+      RAISE EXCEPTION 'B4: log row must record the admin who linked, got %', l.linked_by;
+    END IF;
     IF l.new_school_id <> pg_temp.u(19) OR l.source <> 'admin' OR l.mapped_at IS NULL
        OR l.old_updated_at IS DISTINCT FROM '2020-01-01 00:00:00+00'::timestamptz THEN
       RAISE EXCEPTION 'B4: bad log row %', l;
@@ -568,6 +584,15 @@ BEGIN
                  WHERE profile_id = pg_temp.u(111) AND source = 'admin'
                    AND old_school_name = 'ZZ-T9 Other Typed' AND new_school_id = pg_temp.u(19)) THEN
     RAISE EXCEPTION 'B6: the admin link''s log row is missing';
+  END IF;
+  -- the actor is per row: user 3 made this link; the one-time mapping's row has none
+  IF (SELECT linked_by FROM public.school_legacy_map_log
+       WHERE profile_id = pg_temp.u(111) AND source = 'admin') IS DISTINCT FROM pg_temp.u(3) THEN
+    RAISE EXCEPTION 'B6: the admin link''s log row must record user 3';
+  END IF;
+  IF (SELECT linked_by FROM public.school_legacy_map_log
+       WHERE profile_id = pg_temp.u(111) AND source = 'migration') IS NOT NULL THEN
+    RAISE EXCEPTION 'B6: the one-time mapping''s log row must have no linked_by';
   END IF;
 END $$;
 

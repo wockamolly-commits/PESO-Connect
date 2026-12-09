@@ -218,6 +218,14 @@ INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updat
 SELECT '00000000-0000-0000-0000-00000000c105', 'Typed Before The Admin Link', '2020-01-01 00:00:00+00', id, 'admin'
   FROM public.schools WHERE name = 'Tañon College' AND status = 'approved';
 
+-- c111: this migration linked it, the owner then changed school, and an admin later linked
+-- it back to the SAME school. The migration's log row still matches school_id, but the
+-- later log row marks the current link as the admin's: the revert must leave it alone.
+INSERT INTO public.school_legacy_map_log (profile_id, old_school_name, old_updated_at, new_school_id, mapped_at, source)
+SELECT '00000000-0000-0000-0000-00000000c111', 'Typed After The Owner Changed School', '2021-01-01 00:00:00+00',
+       id, clock_timestamp(), 'admin'
+  FROM public.schools WHERE name = 'University of Negros Occidental-Recoletos' AND status = 'approved';
+
 -- The documented revert, statement for statement. Its BEGIN; / COMMIT; are left out only
 -- because this whole test is already one transaction (a COMMIT here would keep the fixtures).
 SELECT set_config('peso.school_system_update', '1', true);
@@ -226,7 +234,9 @@ UPDATE public.jobseeker_profiles
   FROM public.school_legacy_map_log l
  WHERE l.profile_id = jobseeker_profiles.id
    AND l.source = 'migration'
-   AND jobseeker_profiles.school_id = l.new_school_id;
+   AND jobseeker_profiles.school_id = l.new_school_id
+   AND NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log a
+                    WHERE a.profile_id = l.profile_id AND a.mapped_at > l.mapped_at);
 SELECT set_config('peso.school_system_update', '', true);
 
 DO $$
@@ -238,6 +248,10 @@ BEGIN
   SELECT school_name, school_id INTO v, sid FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c105';
   IF v <> 'Tañon College' OR sid IS NULL THEN
     RAISE EXCEPTION 'revert reset a profile an admin linked: [%] %', v, sid;
+  END IF;
+  SELECT school_name, school_id INTO v, sid FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c111';
+  IF v <> 'University of Negros Occidental-Recoletos' OR sid IS NULL THEN
+    RAISE EXCEPTION 'revert reset a profile an admin linked back to the migration''s school: [%] %', v, sid;
   END IF;
   SELECT school_name, school_id INTO v, sid FROM public.jobseeker_profiles WHERE id = '00000000-0000-0000-0000-00000000c102';
   IF v <> '  Central Philippine State University - San Carlos Campus ' OR sid IS NOT NULL THEN

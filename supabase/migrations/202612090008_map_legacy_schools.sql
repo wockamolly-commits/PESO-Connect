@@ -41,14 +41,19 @@
 --     FROM public.school_legacy_map_log l
 --    WHERE l.profile_id = jobseeker_profiles.id
 --      AND l.source = 'migration'
---      AND jobseeker_profiles.school_id = l.new_school_id;
+--      AND jobseeker_profiles.school_id = l.new_school_id
+--      AND NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log a
+--                       WHERE a.profile_id = l.profile_id AND a.mapped_at > l.mapped_at);
 --   SELECT set_config('peso.school_system_update', '', true);
 --   COMMIT;
 -- This restores school_name from the log. updated_at cannot be restored by the
 -- UPDATE (the guard trigger overwrites it with now()); old_updated_at is kept for
 -- the record and can be re-applied with the guard trigger disabled.
--- Do not run the revert twice: a profile that was linked again to the same school
--- after the first revert (by its owner or an admin) would be reset a second time.
+-- The NOT EXISTS leaves alone a profile with a later log row: an admin linked it
+-- after this migration did (possibly back to the same school), so the current
+-- link is the admin's, not this migration's.
+-- Do not run the revert twice: a profile its owner linked again to the same school
+-- after the first revert (owners write no log row) would be reset a second time.
 -- Reverted profiles are skipped on re-run (delete their log rows to re-map): the
 -- log row stays, and this file never maps a profile that has one.
 -- ============================================================

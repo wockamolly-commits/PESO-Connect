@@ -15,6 +15,8 @@
 -- 2. school_legacy_map_log is now shared by the one-time mapping (202612090008)
 --    and by admin_link_typed_school below:
 --      * source text NOT NULL DEFAULT 'migration'  ('migration' | 'admin')
+--      * linked_by uuid NULL: the admin who made an 'admin' link (auth.uid());
+--        NULL for the one-time mapping. No foreign key, as schools.reviewed_by.
 --      * the one-row-per-profile constraint is replaced by a unique index on
 --        (profile_id, mapped_at), so a profile the one-time mapping logged can
 --        be linked again later by an admin and BOTH records are kept.
@@ -75,6 +77,9 @@ GRANT EXECUTE ON FUNCTION public.get_school(uuid) TO authenticated, service_role
 -- 2. Shared log: where a row came from, and more than one row per profile
 ALTER TABLE public.school_legacy_map_log
   ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'migration';
+
+ALTER TABLE public.school_legacy_map_log
+  ADD COLUMN IF NOT EXISTS linked_by uuid NULL;
 
 ALTER TABLE public.school_legacy_map_log
   DROP CONSTRAINT IF EXISTS school_legacy_map_log_profile_uniq;
@@ -152,8 +157,8 @@ GRANT EXECUTE ON FUNCTION public.admin_list_unlinked_school_names(text, int, int
 --     link, so a second call is a no-op.
 --     The target row is locked (FOR SHARE) so it cannot be rejected or merged
 --     while profiles are being pointed at it. Candidate profiles are locked
---     (FOR UPDATE), one log row per profile is written first (original text and
---     updated_at), then school_id and school_name (the official name) are set in
+--     (FOR UPDATE), one log row per profile is written first (original text,
+--     updated_at and the calling admin in linked_by), then school_id and school_name (the official name) are set in
 --     one UPDATE that re-asserts the match. Under the bypass the change does not
 --     touch profile_modified_since_verification.
 CREATE OR REPLACE FUNCTION public.admin_link_typed_school(
@@ -195,8 +200,8 @@ BEGIN
   ), logged AS (
     -- clock_timestamp(): several links in one transaction still get distinct times
     INSERT INTO public.school_legacy_map_log
-      (profile_id, old_school_name, old_updated_at, new_school_id, mapped_at, source)
-    SELECT c.id, c.school_name, c.updated_at, v_school.id, clock_timestamp(), 'admin'
+      (profile_id, old_school_name, old_updated_at, new_school_id, mapped_at, source, linked_by)
+    SELECT c.id, c.school_name, c.updated_at, v_school.id, clock_timestamp(), 'admin', auth.uid()
       FROM cand c
     RETURNING profile_id
   )

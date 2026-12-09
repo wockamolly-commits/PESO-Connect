@@ -139,6 +139,11 @@ describe('buildMappingSql', () => {
     expect(header).toMatch(/Reverted profiles are skipped on re-run \(delete their log rows to re-map\)/)
     // only this migration's log rows are reverted (admins write to the same log)
     expect(header).toContain("AND l.source = 'migration'")
+    // a later log row (an admin link back to the same school) owns the current link
+    expect(header).toContain('--      AND NOT EXISTS (SELECT 1 FROM public.school_legacy_map_log a')
+    expect(header).toContain('WHERE a.profile_id = l.profile_id AND a.mapped_at > l.mapped_at);')
+    // the generator must not depend on a column only 202612090009 adds
+    expect(sql).not.toContain('linked_by')
   })
   it('skips a profile that already has a log row, whatever constraints the log has', () => {
     const { sql } = buildMappingSql([link])
