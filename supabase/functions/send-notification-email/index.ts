@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsHeaders, handleCorsPreflightRequest } from '../_shared/cors.ts'
+import { kycEmailTemplateFor } from '../_shared/kycNotificationEmail.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')!
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -255,7 +256,7 @@ Deno.serve(async (req) => {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const { data: user, error: userError } = await supabase
       .from('users')
-      .select('email, notification_preferences')
+      .select('email, name, notification_preferences')
       .eq('id', record.user_id)
       .single()
 
@@ -272,6 +273,34 @@ Deno.serve(async (req) => {
 
     if (!emailEnabled || !typeEnabled) {
       return new Response(JSON.stringify({ skipped: true, reason: 'notifications_disabled' }), { headers: corsHeaders })
+    }
+
+    // KYC decisions made by an admin (admin_kyc_decide). The row is re-read
+    // from the database by id + user_id, so a forged payload cannot pick the
+    // outcome, the message or the recipient (users.email above).
+    if (record.type === 'kyc_status') {
+      if (!record.id) {
+        return new Response(JSON.stringify({ skipped: true, reason: 'no_template' }), { headers: corsHeaders })
+      }
+      const { data: stored } = await supabase
+        .from('notifications')
+        .select('type, message, data')
+        .eq('id', record.id)
+        .eq('user_id', record.user_id)
+        .maybeSingle()
+      const kycTemplate = kycEmailTemplateFor(stored)
+      if (!stored || !kycTemplate) {
+        return new Response(JSON.stringify({ skipped: true, reason: 'no_template' }), { headers: corsHeaders })
+      }
+      const rendered = DIRECT_TEMPLATES[kycTemplate]({
+        email: user.email,
+        full_name: String(user.name ?? '').trim() || undefined,
+        user_message: stored.message,
+      })
+      if (!rendered) {
+        return new Response(JSON.stringify({ skipped: true, reason: 'no_template' }), { headers: corsHeaders })
+      }
+      return sendEmail(user.email, rendered.subject, rendered.html)
     }
 
     const notificationTemplate = NOTIFICATION_TEMPLATES[record.type]?.(record)
