@@ -32,6 +32,30 @@ describe('KycSubmissionCard review reasons', () => {
         expect(screen.getByText('Manual review (no automated check)')).toBeInTheDocument()
     })
 
+    it('shows plain labels instead of raw codes, keeping the code as a tooltip', () => {
+        render(<KycSubmissionCard submission={{
+            ...base,
+            status: 'rejected',
+            id_type: 'drivers_license',
+            reason_code: 'id_not_visible',
+            extracted: { id_type_detected: 'drivers_license' },
+            checks: {
+                id_in_selfie: { pass: false },
+                qr_decoded: { pass: false, detail: '0 decoded' },
+                legible: { pass: true },
+            },
+        }} />)
+        expect(screen.getByText('ID not visible in the selfie')).toHaveAttribute('title', 'id_not_visible')
+        expect(screen.queryByText('id_not_visible')).not.toBeInTheDocument()
+        expect(screen.getAllByText("Driver's License")).toHaveLength(2)
+        expect(screen.getByText('ID visible in selfie')).toBeInTheDocument()
+        expect(screen.getByText('Fail')).toHaveClass('text-red-400')
+        // No QR code on the ID is informational, not a red failure.
+        expect(screen.getByText('QR code found')).toBeInTheDocument()
+        expect(screen.getByText('None')).toHaveClass('text-slate-400')
+        expect(screen.getByText('Photos readable')).toBeInTheDocument()
+    })
+
     it('labels business review', () => {
         render(<KycSubmissionCard submission={{ ...base, role: 'employer', company_name: 'Acme', reason_code: 'business_review' }} />)
         expect(screen.getByText('Business document needs staff review')).toBeInTheDocument()

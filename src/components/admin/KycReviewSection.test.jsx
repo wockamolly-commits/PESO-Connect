@@ -92,9 +92,9 @@ describe('KycReviewSection', () => {
         const nameRow = screen.getByText('Name on ID').closest('tr')
         expect(within(nameRow).getByText('JUAN P DELA CRUZ')).toBeInTheDocument()
         expect(within(nameRow).getByText('Juan Perez Dela Cruz')).toBeInTheDocument()
-        expect(screen.getByText('face_mismatch')).toBeInTheDocument()
+        expect(screen.getByTitle('face_mismatch')).toBeInTheDocument()
         expect(screen.getByText(/Attempt 2/)).toBeInTheDocument()
-        const faceRow = screen.getByText('face_match').closest('tr')
+        const faceRow = screen.getByTitle('face_match').closest('tr')
         expect(within(faceRow).getByText('Fail')).toBeInTheDocument()
         expect(within(faceRow).getByText('0.42')).toBeInTheDocument()
 

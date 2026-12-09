@@ -3,7 +3,7 @@ import {
     User, Building2, CheckCircle, XCircle, Loader2, FileText, Eye, ImageOff, ShieldCheck,
 } from 'lucide-react'
 import { getKycFiles } from '../../services/adminKycService'
-import { NO_EXPIRY_ID_TYPES } from '../../utils/kycConstants'
+import { NO_EXPIRY_ID_TYPES, ID_TYPES, BUSINESS_DOC_TYPES } from '../../utils/kycConstants'
 
 const FILE_LABELS = {
     id_front: 'ID front',
@@ -19,10 +19,48 @@ const STATUS_STYLES = {
     error: 'bg-orange-500/15 text-orange-400',
 }
 
+// Plain-language labels for admins; the raw code stays in the tooltip.
 const REASON_LABELS = {
+    approved: 'All checks passed',
+    id_expired: 'ID is expired',
+    name_mismatch: 'Name does not match the profile',
+    id_not_visible: 'ID not visible in the selfie',
+    unreadable: 'Photos could not be read',
+    wrong_id_type: 'Different ID type than selected',
+    identity_unconfirmed: 'Identity could not be confirmed',
+    business_mismatch: 'Business details do not match',
+    business_doc_expired: 'Business document expired',
+    qr_untrusted: 'QR code points to an unofficial site',
+    low_confidence: 'Low confidence, needs a person',
+    repeated_fraud_signals: 'Repeated warning signs',
+    checker_error: 'Automatic check failed',
     manual_review: 'Manual review (no automated check)',
     business_review: 'Business document needs staff review',
 }
+
+const CHECK_LABELS = {
+    legible: 'Photos readable',
+    id_in_selfie: 'ID visible in selfie',
+    expiry: 'ID not expired',
+    name: 'Name matches profile',
+    face: 'Face matches ID',
+    pose: 'Requested pose',
+    fraud: 'No tampering or screen photo',
+    id_qr: 'ID QR code matches',
+    qr_decoded: 'QR code found',
+    qr_boost: 'Official QR code',
+    business: 'Business details match',
+    business_registry: 'Official registry check',
+    extraction: 'Details read from photos',
+    provider: 'Automatic checker',
+}
+
+// Informational only: a miss here is not a failure (many IDs have no QR code,
+// and the registry check is not available yet).
+const INFO_CHECKS = new Set(['qr_decoded', 'qr_boost', 'business_registry'])
+
+const OPTION_LABELS = Object.fromEntries([...ID_TYPES, ...BUSINESS_DOC_TYPES].map(o => [o.value, o.label]))
+const optionLabel = (value) => (value ? OPTION_LABELS[value] || value : value)
 
 const humanize = (value) => String(value ?? '').replace(/_/g, ' ')
 
@@ -45,20 +83,20 @@ const comparisonRows = (sub) => {
         const doc = extracted.business_doc || {}
         return [
             ['Name on ID', extracted.full_name, joinName(sub.representative_name) || joinName(sub.owner_name)],
-            ['ID type', extracted.id_type_detected, sub.id_type],
+            ['ID type', optionLabel(extracted.id_type_detected), optionLabel(sub.id_type)],
             ['ID number', extracted.id_number, null],
             ['Birthdate', extracted.birthdate, null],
             ['ID expiry', extracted.expiry_date, null],
             ['Business name', doc.business_name, sub.company_name],
             ['Registration no.', doc.registration_number, sub.business_reg_number],
-            ['Business document', doc.doc_type, sub.business_doc_type],
+            ['Business document', optionLabel(doc.doc_type), optionLabel(sub.business_doc_type)],
             ['Document validity', doc.validity_date, null],
             ['Representative on document', doc.representative_name_if_present, sub.representative_name],
         ]
     }
     return [
         ['Name on ID', extracted.full_name, joinName(sub.first_name, sub.middle_name, sub.surname, sub.suffix)],
-        ['ID type', extracted.id_type_detected, sub.id_type],
+        ['ID type', optionLabel(extracted.id_type_detected), optionLabel(sub.id_type)],
         ['ID number', extracted.id_number, null],
         ['Birthdate', extracted.birthdate, null],
         ['ID expiry', extracted.expiry_date, null],
@@ -138,10 +176,9 @@ const KycSubmissionCard = ({
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                     {sub.reason_code && (
-                        <code className="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-300">{sub.reason_code}</code>
-                    )}
-                    {reasonLabel && (
-                        <span className="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-300">{reasonLabel}</span>
+                        <span title={sub.reason_code} className="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-300">
+                            {reasonLabel || humanize(sub.reason_code)}
+                        </span>
                     )}
                     <span className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize ${STATUS_STYLES[sub.status] || 'bg-slate-800 text-slate-300'}`}>
                         {humanize(sub.status)}
@@ -194,10 +231,10 @@ const KycSubmissionCard = ({
                                 <tbody>
                                     {checks.map(([name, check]) => (
                                         <tr key={name} className="border-t border-slate-800/80">
-                                            <td className="py-1.5 pr-3 text-slate-300">{name}</td>
+                                            <td className="py-1.5 pr-3 text-slate-300" title={name}>{CHECK_LABELS[name] || humanize(name)}</td>
                                             <td className="py-1.5 pr-3">
-                                                <span className={check?.pass ? 'text-emerald-400' : 'text-red-400'}>
-                                                    {check?.pass ? 'Pass' : 'Fail'}
+                                                <span className={check?.pass ? 'text-emerald-400' : INFO_CHECKS.has(name) ? 'text-slate-400' : 'text-red-400'}>
+                                                    {check?.pass ? 'Pass' : INFO_CHECKS.has(name) ? 'None' : 'Fail'}
                                                 </span>
                                             </td>
                                             <td className="py-1.5 pr-3 text-slate-300">{formatScore(check?.score)}</td>
