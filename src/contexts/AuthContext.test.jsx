@@ -243,4 +243,39 @@ describe('AuthContext', () => {
     })
   })
 
+
+  describe('homeowner registration completion', () => {
+    it('calls verify_homeowner_self and never writes is_verified', async () => {
+      const mockUser = { id: 'h1', email: 'h@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'h1', role: 'user', subtype: 'homeowner', is_verified: false }, error: null })
+      mockRpc.mockResolvedValue({ data: null, error: null })
+      const mockUpsert = vi.fn().mockResolvedValue({ error: null })
+      mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate, upsert: mockUpsert })
+
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      await waitFor(() => expect(result.current.userData?.subtype).toBe('homeowner'))
+
+      await act(async () => { await result.current.completeRegistration({}) })
+
+      expect(mockRpc).toHaveBeenCalledWith('verify_homeowner_self')
+      const written = [...mockUpdate.mock.calls, ...mockUpsert.mock.calls].map(c => c[0])
+      expect(JSON.stringify(written)).not.toContain('is_verified')
+    })
+
+    it('exposes getKycStatus from userData', async () => {
+      const mockUser = { id: 'j1', email: 'j@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'j1', role: 'user', subtype: 'jobseeker', kyc_status: 'legacy' }, error: null })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.getKycStatus()).toBe('legacy'))
+    })
+  })
 })

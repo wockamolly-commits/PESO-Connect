@@ -634,7 +634,6 @@ const JobseekerRegistration = () => {
                 peso_verification_consent: formData.peso_verification_consent,
                 info_accuracy_confirmation: formData.info_accuracy_confirmation,
                 dole_authorization: formData.dole_authorization,
-                jobseeker_status: 'pending',
                 rejection_reason: '',
             }
 

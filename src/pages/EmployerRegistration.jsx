@@ -398,7 +398,6 @@ const EmployerRegistration = () => {
                 terms_accepted: formData.terms_accepted,
                 peso_consent: formData.peso_consent,
                 labor_compliance: formData.labor_compliance,
-                employer_status: 'pending',
                 rejection_reason: '',
             }
 

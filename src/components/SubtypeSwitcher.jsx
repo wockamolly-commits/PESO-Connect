@@ -42,49 +42,27 @@ const SubtypeSwitcher = () => {
     const handleSwitch = async () => {
         setLoading(true)
         try {
-            const now = new Date().toISOString()
             const targetTable = getProfileTable(ROLES.USER, targetSubtype)
 
             // Read target profile to determine state
             const { data: targetProfile } = await supabase
                 .from(targetTable)
-                .select('is_verified, registration_complete, registration_step')
+                .select('registration_complete')
                 .eq('id', currentUser.uid)
                 .maybeSingle()
 
             const isComplete = targetProfile?.registration_complete === true
 
-            if (isComplete) {
-                // Restore previously completed profile
-                const { error: updateError } = await supabase
-                    .from('users')
-                    .update({
-                        subtype: targetSubtype,
-                        is_verified: targetProfile.is_verified,
-                        registration_complete: true,
-                        registration_step: null,
-                        updated_at: now,
-                    })
-                    .eq('id', currentUser.uid)
-                if (updateError) throw updateError
-            } else {
-                // First time or abandoned â€” create profile row if needed
+            if (!isComplete) {
+                // First time or abandoned — create profile row if needed
                 await supabase
                     .from(targetTable)
                     .upsert({ id: currentUser.uid }, { onConflict: 'id', ignoreDuplicates: true })
-
-                const { error: updateError } = await supabase
-                    .from('users')
-                    .update({
-                        subtype: targetSubtype,
-                        is_verified: false,
-                        registration_complete: false,
-                        registration_step: targetProfile?.registration_step || 1,
-                        updated_at: now,
-                    })
-                    .eq('id', currentUser.uid)
-                if (updateError) throw updateError
             }
+
+            // The server owns subtype + verification state, so the switch is an RPC
+            const { error: switchError } = await supabase.rpc('switch_subtype', { p_target: targetSubtype })
+            if (switchError) throw switchError
 
             // Refresh auth context
             await fetchUserData(currentUser.uid)

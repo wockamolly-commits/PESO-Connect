@@ -91,8 +91,17 @@ export const AuthProvider = ({ children }) => {
     const BASE_FIELDS = new Set([
         'id', 'email', 'role', 'subtype', 'name',
         'surname', 'first_name', 'middle_name', 'suffix',
-        'is_verified', 'registration_complete', 'registration_step',
+        'is_verified', 'kyc_status', 'kyc_verified_at', 'kyc_id_expires_on',
+        'registration_complete', 'registration_step',
         'profile_photo', 'created_at', 'updated_at',
+    ])
+
+    // Verification state is written only by the server (RPCs / edge functions);
+    // a DB guard rejects client writes, so never send these.
+    const SERVER_OWNED_FIELDS = new Set([
+        'is_verified', 'kyc_status', 'kyc_verified_at', 'kyc_id_expires_on',
+        'verified_for_year', 'verification_expires_at', 'verification_expired_at',
+        'jobseeker_status', 'employer_status',
     ])
 
     const fetchUserData = async (userId, { force = false } = {}) => {
@@ -232,7 +241,7 @@ export const AuthProvider = ({ children }) => {
             display_name: '',
             registration_complete: false,
             registration_step: 1,
-            is_verified: role === ROLES.USER && subtype === SUBTYPES.HOMEOWNER,
+            is_verified: false,
             skills: [],
             credentials_url: '',
         }
@@ -278,6 +287,7 @@ export const AuthProvider = ({ children }) => {
         const base = {}
         const profile = {}
         Object.entries(data).forEach(([key, val]) => {
+            if (SERVER_OWNED_FIELDS.has(key)) return
             if (BASE_FIELDS.has(key)) base[key] = val
             else profile[key] = val
         })
@@ -480,11 +490,8 @@ export const AuthProvider = ({ children }) => {
         const role = userData?.role || currentUser?.user_metadata?.role
         const subtype = userData?.subtype || currentUser?.user_metadata?.subtype
 
-        // Build users update — homeowners get is_verified synced to true
+        // Verification columns are server-controlled; never written from the client.
         const usersUpdate = { ...base, registration_complete: true, registration_step: null, updated_at: now }
-        if (subtype === SUBTYPES.HOMEOWNER) {
-            usersUpdate.is_verified = true
-        }
         const { error } = await supabase
             .from('users')
             .update(usersUpdate)
@@ -501,19 +508,28 @@ export const AuthProvider = ({ children }) => {
                 registration_step: null,
                 updated_at: now,
             }
-            // Homeowners are always auto-verified on registration completion
-            if (subtype === SUBTYPES.HOMEOWNER) {
-                profileUpsert.is_verified = true
-            }
             await upsertProfileWithCompatibility(profileTable, profileUpsert)
+        }
+
+        // Homeowners are auto-verified by the server, not by a client write.
+        let homeownerVerified = false
+        if (subtype === SUBTYPES.HOMEOWNER) {
+            const { error: verifyError } = await supabase.rpc('verify_homeowner_self')
+            if (verifyError) throw verifyError
+            homeownerVerified = true
         }
 
         setUserData(prev => {
             const next = { ...prev, ...finalData, registration_complete: true, registration_step: null }
-            if (subtype === SUBTYPES.HOMEOWNER) next.is_verified = true
+            if (homeownerVerified) next.is_verified = true
             try { localStorage.setItem(`peso-profile-${currentUser.uid}`, JSON.stringify(sanitizeLocalProfileSnapshot(next))) } catch {}
             return next
         })
+
+        if (homeownerVerified) {
+            // Pull the server-set kyc_status / verification metadata into the merged cache.
+            await fetchUserData(currentUser.uid, { force: true })
+        }
     }
 
     // Register new user — legacy function kept for backward compatibility
@@ -586,6 +602,7 @@ export const AuthProvider = ({ children }) => {
     // expired-state panel even before the DB cron has flipped is_verified.
     const isVerified = () =>
         userData?.is_verified === true && !isVerificationExpired(userData)
+    const getKycStatus = () => userData?.kyc_status ?? 'none'
     const isEmailVerified = () => !!(currentUser?.email_confirmed_at || currentUser?.confirmed_at)
     const hasRole = (role) => userData?.role === role
     const isAdmin = () => userData?.role === ROLES.ADMIN
@@ -703,6 +720,7 @@ export const AuthProvider = ({ children }) => {
         sendPasswordResetOtp,
         verifyPasswordResetOtp,
         isVerified,
+        getKycStatus,
         isEmailVerified,
         hasRole,
         isAdmin,
