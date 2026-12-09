@@ -19,8 +19,8 @@ const row = (resident_group, school_id, school_name, hires, extra = {}) => ({
   ...extra,
 })
 
-const SAN_CARLOS = /^San Carlos City, Negros Occidental/
-const OUTSIDE = /^Outside San Carlos City/
+const SAN_CARLOS = 'San Carlos City, Negros Occidental'
+const OUTSIDE = 'Outside San Carlos City'
 
 const DATA = [
   row('san_carlos', 'a', 'Alpha College', 5, {
@@ -212,7 +212,79 @@ describe('SchoolHiring page', () => {
     render(<SchoolHiring />)
     expect(await screen.findByText("You don't have permission to view school hiring analytics.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }))
+    expect(screen.getByLabelText('Loading school hiring')).toBeInTheDocument()
     expect(await screen.findByRole('tab', { name: SAN_CARLOS })).toBeInTheDocument()
+  })
+
+  it('gives the tabs their exact names and only wires aria-controls on the selected one', async () => {
+    await renderPage()
+    const [t1, t2] = screen.getAllByRole('tab')
+    expect(t1).toHaveAccessibleName(SAN_CARLOS)
+    expect(t2).toHaveAccessibleName(OUTSIDE)
+    expect(t1).toHaveAttribute('aria-controls', screen.getByRole('tabpanel').id)
+    expect(t2).not.toHaveAttribute('aria-controls')
+  })
+
+  it('keeps expansion separate per group for the same school', async () => {
+    getSchoolHiringStats.mockResolvedValue([row('san_carlos', 'a', 'Alpha College', 2), row('outside', 'a', 'Alpha College', 1)])
+    await renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /Alpha College/ }))
+    expect(screen.getByText(/Exact hiring count:/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: OUTSIDE }))
+    expect(screen.getByRole('button', { name: /Alpha College/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('on a failed Graduates-only refetch keeps the old rows, the note and the filter line', async () => {
+    await renderPage()
+    getSchoolHiringStats.mockRejectedValueOnce(new Error('network'))
+    fireEvent.click(screen.getByLabelText('Graduates only'))
+    expect(await screen.findByText(/^Could not refresh\. Showing figures from /)).toBeInTheDocument()
+    expect(screen.getByText('The figures below are for all hires.')).toBeInTheDocument()
+    expect(screen.getByText('Alpha College')).toBeInTheDocument()
+  })
+
+  it('keeps the filter line visible while a retry is in flight', async () => {
+    await renderPage()
+    getSchoolHiringStats.mockRejectedValueOnce(new Error('network'))
+    fireEvent.click(screen.getByLabelText('Graduates only'))
+    await screen.findByText(/^Could not refresh/)
+    getSchoolHiringStats.mockImplementationOnce(() => new Promise(() => {}))
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/ }))
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.getByText('The figures below are for all hires.')).toBeInTheDocument()
+  })
+
+  it('removes the figures and shows the permission message when a refetch is denied', async () => {
+    await renderPage()
+    const denied = Object.assign(new Error("You don't have permission to view school hiring analytics."), { code: 'permission_denied' })
+    getSchoolHiringStats.mockRejectedValueOnce(denied)
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/ }))
+    expect(await screen.findByText("You don't have permission to view school hiring analytics.")).toBeInTheDocument()
+    expect(screen.queryByText('Alpha College')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+  })
+
+  it('stops the timer after a permission failure', async () => {
+    vi.useFakeTimers()
+    render(<SchoolHiring />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    getSchoolHiringStats.mockRejectedValueOnce(Object.assign(new Error('nope'), { code: 'permission_denied' }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    const calls = getSchoolHiringStats.mock.calls.length
+    await act(async () => { await vi.advanceTimersByTimeAsync(180_000) })
+    expect(getSchoolHiringStats).toHaveBeenCalledTimes(calls)
+  })
+
+  it('removes its visibilitychange listener on unmount', async () => {
+    const add = vi.spyOn(document, 'addEventListener')
+    const remove = vi.spyOn(document, 'removeEventListener')
+    const { unmount } = render(<SchoolHiring />)
+    await screen.findByRole('tab', { name: SAN_CARLOS })
+    const handler = add.mock.calls.find(c => c[0] === 'visibilitychange')[1]
+    unmount()
+    expect(remove).toHaveBeenCalledWith('visibilitychange', handler)
+    add.mockRestore()
+    remove.mockRestore()
   })
 
   describe('live updates', () => {

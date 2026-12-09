@@ -210,3 +210,31 @@ describe('getSchoolHiringStats', () => {
     await expect(getSchoolHiringStats()).rejects.toThrow('boom')
   })
 })
+
+describe('getSchoolHiringStats validation', () => {
+  const base = { resident_group: 'outside', school_id: 's', school_name: 'A', school_city: null, breakdown: [] }
+
+  it('keeps a real zero, including "0"', async () => {
+    supabase.rpc.mockResolvedValue({ data: [{ ...base, hires: '0', people: 0 }], error: null })
+    await expect(getSchoolHiringStats()).resolves.toMatchObject([{ hires: 0, people: 0 }])
+  })
+
+  it.each([
+    ['garbage hires', { hires: 'abc', people: 1 }],
+    ['null people', { hires: 1, people: null }],
+    ['negative hires', { hires: -1, people: 1 }],
+    ['fractional people', { hires: 1, people: 1.5 }],
+    ['bad breakdown count', { hires: 1, people: 1, breakdown: [{ job_title: 'x', employer_name: 'y', hires: 'zz' }] }],
+  ])('throws a user-facing load error for %s', async (_name, patch) => {
+    supabase.rpc.mockResolvedValue({ data: [{ ...base, ...patch }], error: null })
+    await expect(getSchoolHiringStats()).rejects.toMatchObject({
+      message: "We couldn't load the hiring figures. Please try again.",
+      userFacing: true,
+    })
+  })
+
+  it('marks permission errors with code permission_denied', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { code: '42501' } })
+    await expect(getSchoolHiringStats()).rejects.toMatchObject({ code: 'permission_denied' })
+  })
+})

@@ -130,6 +130,8 @@ export async function adminAddSchool({ name, province, city, level }) {
 
 // --- School hiring analytics (view_school_hiring permission, enforced server-side) ---
 
+const HIRING_LOAD_FAILED = "We couldn't load the hiring figures. Please try again."
+
 /**
  * Hires per school, grouped by residence ('san_carlos' | 'outside'). Rows are
  * returned as the database computed them; the only change is that bigint
@@ -141,21 +143,31 @@ export async function getSchoolHiringStats({ graduatesOnly = false } = {}) {
   })
   if (error) {
     if (error.code === '42501') {
-      throw userFacingError("You don't have permission to view school hiring analytics.")
+      throw Object.assign(
+        userFacingError("You don't have permission to view school hiring analytics."),
+        { code: 'permission_denied' },
+      )
     }
     throw new Error(error.message || 'Failed to load school hiring statistics')
+  }
+  const count = value => {
+    const n = Number(value)
+    if (value === null || value === undefined || value === '' || !Number.isInteger(n) || n < 0) {
+      throw userFacingError(HIRING_LOAD_FAILED)
+    }
+    return n
   }
   return (data ?? []).map(row => ({
     resident_group: row.resident_group,
     school_id: row.school_id ?? null,
     school_name: row.school_name,
     school_city: row.school_city ?? null,
-    hires: Number(row.hires) || 0,
-    people: Number(row.people) || 0,
+    hires: count(row.hires),
+    people: count(row.people),
     breakdown: (Array.isArray(row.breakdown) ? row.breakdown : []).map(b => ({
       job_title: b.job_title ?? null,
       employer_name: b.employer_name ?? null,
-      hires: Number(b.hires) || 0,
+      hires: count(b.hires),
     })),
   }))
 }

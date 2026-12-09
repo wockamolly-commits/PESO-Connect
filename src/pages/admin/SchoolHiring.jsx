@@ -109,9 +109,12 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
   const graduatesOnlyRef = useRef(graduatesOnly)
   graduatesOnlyRef.current = graduatesOnly
   const tabRefs = useRef({})
+  const stoppedRef = useRef(false) // set after a permission failure: no more background refreshes
 
   // Only the most recent request may update the page; older (slower) responses are dropped.
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ manual = true } = {}) => {
+    if (manual) stoppedRef.current = false
+    else if (stoppedRef.current) return
     const seq = ++requestSeq.current
     const wanted = graduatesOnlyRef.current
     setFetching(true)
@@ -127,6 +130,12 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
     } catch (err) {
       if (seq !== requestSeq.current) return
       setError(err.message || 'Failed to load school hiring statistics')
+      if (err.code === 'permission_denied') {
+        // Access was revoked: do not keep showing figures the admin may no longer see.
+        stoppedRef.current = true
+        setRows([])
+        setLoaded(false)
+      }
       setRefreshFailed(true)
     } finally {
       if (seq === requestSeq.current) setFetching(false)
@@ -134,15 +143,15 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
   }, [])
 
   // Initial load, and a refetch whenever the Graduates-only toggle changes.
-  useEffect(() => { load() }, [load, graduatesOnly])
+  useEffect(() => { load({ manual: false }) }, [load, graduatesOnly])
 
   // Live updates: every 60 s while the tab is visible, and right away when it becomes visible again.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!document.hidden) load()
+      if (!document.hidden) load({ manual: false })
     }, REFRESH_INTERVAL_MS)
     const onVisibility = () => {
-      if (!document.hidden) load()
+      if (!document.hidden) load({ manual: false })
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
@@ -167,13 +176,13 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
   const ranked = useMemo(() => rankSchools(groupRows[activeGroup]), [groupRows, activeGroup])
 
   if (!loaded) {
-    if (error) {
+    if (!fetching && error) {
       return (
         <div className="flex flex-col items-center justify-center py-32 text-center">
           <AlertTriangle className="w-10 h-10 text-amber-400 mb-3" />
           <p className="text-slate-300 font-semibold mb-1">Could not load school hiring</p>
           <p className="text-slate-500 text-sm mb-4 max-w-sm">{error}</p>
-          <button onClick={load} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors">
+          <button onClick={() => load()} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors">
             <RefreshCw className="w-4 h-4" /> Retry
           </button>
         </div>
@@ -221,7 +230,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
         </div>
         <div className="flex flex-col items-end gap-1 flex-shrink-0">
           <button
-            onClick={load}
+            onClick={() => load()}
             className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm transition-colors border border-slate-700"
           >
             <RefreshCw className="w-4 h-4" /> Refresh
@@ -253,7 +262,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
         <p className="text-xs text-slate-500 mt-1">
           Excludes jobseekers who are still studying or did not graduate.
         </p>
-        {shownGraduatesOnly !== graduatesOnly && !fetching && (
+        {shownGraduatesOnly !== graduatesOnly && (
           <p className="text-xs text-amber-300 mt-1">
             The figures below are for {shownGraduatesOnly ? 'graduates only' : 'all hires'}.
           </p>
@@ -270,8 +279,9 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
               ref={el => { tabRefs.current[group.id] = el }}
               role="tab"
               id={`school-hiring-tab-${group.id}`}
+              aria-label={group.label}
               aria-selected={selected}
-              aria-controls={`school-hiring-panel-${group.id}`}
+              aria-controls={selected ? `school-hiring-panel-${group.id}` : undefined}
               tabIndex={selected ? 0 : -1}
               onClick={() => setActiveGroup(group.id)}
               onKeyDown={e => onTabKeyDown(e, index)}
@@ -280,7 +290,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
               }`}
             >
               {group.label}
-              <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-slate-300">
+              <span aria-hidden="true" className="ml-2 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-slate-300">
                 {summaries[group.id].totalHires.toLocaleString()}
               </span>
             </button>
@@ -358,8 +368,9 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
                     </thead>
                     <tbody>
                       {visible.map(school => {
-                        const isOpen = Boolean(expanded[school.school_id])
-                        const detailId = `school-hiring-detail-${school.school_id}`
+                        const rowKey = `${activeGroup}:${school.school_id}`
+                        const isOpen = Boolean(expanded[rowKey])
+                        const detailId = `school-hiring-detail-${rowKey}`
                         return [
                           <tr key={school.school_id} className="border-b border-slate-800/60">
                             <td className="py-3 pr-3 font-bold text-slate-400">{school.rank}</td>
@@ -368,7 +379,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
                                 type="button"
                                 aria-expanded={isOpen}
                                 aria-controls={detailId}
-                                onClick={() => toggleExpanded(school.school_id)}
+                                onClick={() => toggleExpanded(rowKey)}
                                 className="flex items-center gap-1.5 text-left text-slate-200 hover:text-white"
                               >
                                 {isOpen ? <ChevronDown className="w-4 h-4 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 flex-shrink-0" />}
