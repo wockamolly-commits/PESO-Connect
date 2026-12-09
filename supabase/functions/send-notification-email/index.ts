@@ -122,6 +122,33 @@ const DIRECT_TEMPLATES: Record<string, (data: Record<string, unknown>) => { to: 
       <p>Please contact PESO San Carlos City for clarification.</p>
       <p>Best regards,<br>PESO Connect Team</p>`),
   }),
+  KYC_APPROVED: (data) => ({
+    to: String(data.email || ''),
+    ...template('Your PESO Connect Identity is Verified', `
+      <h2 style="color: #111827; margin-top: 0;">Identity Verified</h2>
+      <p>Dear ${text(data, 'full_name', 'User')},</p>
+      <p>Your identity has been <strong>verified</strong>. Your PESO Connect account now has full access.</p>
+      <p><a href="${APP_URL}/">Go to PESO Connect</a></p>
+      <p>Best regards,<br>PESO Connect Team</p>`),
+  }),
+  KYC_REJECTED: (data) => ({
+    to: String(data.email || ''),
+    ...template('PESO Connect Identity Verification Update', `
+      <h2 style="color: #111827; margin-top: 0;">Identity Verification Unsuccessful</h2>
+      <p>Dear ${text(data, 'full_name', 'User')},</p>
+      <p>We could not verify your identity from the photos you submitted.</p>
+      ${rejectionBlock(data.user_message)}
+      <p>You can try again from the <a href="${APP_URL}/verify-identity">identity verification page</a>.</p>
+      <p>Best regards,<br>PESO Connect Team</p>`),
+  }),
+  KYC_UNDER_REVIEW: (data) => ({
+    to: String(data.email || ''),
+    ...template('PESO Connect Identity Verification Under Review', `
+      <h2 style="color: #111827; margin-top: 0;">Identity Verification Under Review</h2>
+      <p>Dear ${text(data, 'full_name', 'User')},</p>
+      <p>Your documents need a quick manual review by PESO staff. We will notify you once it is done.</p>
+      <p>Best regards,<br>PESO Connect Team</p>`),
+  }),
   APPLICATION_RECEIVED: (data) => ({
     to: String(data.email || ''),
     ...template(`Application Submitted - ${escapeHtml(data.job_title)}`, `
