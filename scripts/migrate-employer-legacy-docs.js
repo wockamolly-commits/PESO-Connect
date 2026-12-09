@@ -11,6 +11,12 @@
  * Re-running is safe (rows already nulled are skipped; uploads use upsert).
  * Only counts are printed, never document contents, names or paths.
  *
+ * The bucket accepts JPEG, PNG and PDF only. A data URL of another type (e.g.
+ * image/webp or image/gif) is NOT moved: it stays in its column and is counted
+ * as "unsupported type" with its MIME type, so it never fails on every re-run.
+ * Convert such a document by hand (or ask the employer to verify again) and
+ * re-run the script.
+ *
  * Usage:
  *   node scripts/migrate-employer-legacy-docs.js            # dry run
  *   node scripts/migrate-employer-legacy-docs.js --dry-run   # same
@@ -20,6 +26,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
+import { parseLegacyDataUrl } from './lib/legacyDocDataUrl.js'
 
 const SUPABASE_URL = process.env.SUPABASE_URL
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -29,14 +36,6 @@ const FIELDS = [
   { column: 'gov_id_url', name: 'gov_id' },
   { column: 'business_permit_url', name: 'business_permit' },
 ]
-const EXT_BY_MIME = {
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'application/pdf': 'pdf',
-}
 
 const args = process.argv.slice(2)
 const apply = args.includes('--apply') && !args.includes('--dry-run')
@@ -50,22 +49,11 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 
-/** Returns { mime, ext, bytes } or null when the value is not a decodable data URL. */
-function parseDataUrl(value) {
-  const match = /^data:([a-z0-9.+/-]+)?(;[^,]*)?,/i.exec(value)
-  if (!match) return null
-  const mime = (match[1] || '').toLowerCase()
-  const ext = EXT_BY_MIME[mime]
-  if (!ext || !/;base64/i.test(match[2] || '')) return null
-  const bytes = Buffer.from(value.slice(match[0].length), 'base64')
-  if (bytes.length === 0) return null
-  return { mime, ext, bytes }
-}
-
 let employers = 0
 let files = 0
 let skipped = 0
 let failed = 0
+const unsupported = new Map() // mime -> count
 
 // Rows are nulled as we go, so re-query from the start each round when applying;
 // in a dry run nothing changes, so page by cursor on id instead.
@@ -92,8 +80,12 @@ for (;;) {
     for (const { column, name } of FIELDS) {
       const value = row[column]
       if (typeof value !== 'string' || !value.startsWith('data:')) continue
-      const parsed = parseDataUrl(value)
-      if (!parsed) {
+      const parsed = parseLegacyDataUrl(value)
+      if (parsed.kind === 'unsupported') {
+        unsupported.set(parsed.mime, (unsupported.get(parsed.mime) || 0) + 1)
+        continue
+      }
+      if (parsed.kind !== 'ok') {
         skipped++
         continue
       }
@@ -129,7 +121,10 @@ for (;;) {
 
 const verb = apply ? 'moved' : 'would move'
 console.log(`${verb} ${files} files for ${employers} employer${employers === 1 ? '' : 's'}`)
-if (skipped > 0) console.log(`skipped ${skipped} value(s) that are not a decodable base64 image/PDF data URL`)
+if (skipped > 0) console.log(`skipped ${skipped} value(s) that are not a decodable base64 data URL`)
+for (const [mime, count] of unsupported) {
+  console.log(`skipped ${count} value(s): unsupported type ${mime} (the bucket accepts JPEG, PNG, PDF; left in place)`)
+}
 if (failed > 0) {
   console.log(`failed ${failed} file(s); re-run to retry`)
   process.exitCode = 1
