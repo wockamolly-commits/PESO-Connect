@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
         attempts,
         previous,
         submittedName: school.name,
-        ...(extra as { officialName?: string; confidence?: string; evidenceUrls?: string[] }),
+        ...(extra as { officialName?: string; confidence?: string; evidenceUrls?: string[]; match?: 'acronym' }),
       })
       await supabase.from('schools').update({ evidence }).eq('id', school.id).eq('status', 'pending')
     } catch {
@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
       attempts,
       previous,
       submittedName: school.name,
-      ...(extra as { officialName?: string; confidence?: string; evidenceUrls?: string[] }),
+      ...(extra as { officialName?: string; confidence?: string; evidenceUrls?: string[]; match?: 'acronym' }),
     })
 
   // The merge RPC discards evidence, so write it to the merged row; retry once, log on failure.
@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
         .limit(1000)
       cityRows = Array.isArray(rows) ? rows : []
       const dup = findDuplicateOfTyped(name, cityRows, submitted)
-      if (dup.kind === 'one') return await mergeInto(dup)
+      if (dup.kind === 'one') return await mergeInto(dup, dup.match ? { match: dup.match } : {})
       if (dup.kind === 'many') return blocked ? blockedResponse() : await pending('ambiguous_duplicate')
     }
 

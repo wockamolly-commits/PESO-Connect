@@ -904,3 +904,70 @@ describe('reason codes', () => {
         }
     })
 })
+
+describe('acronym match against the directory (pre-call)', () => {
+    const sub = { name: 'x', province: 'Negros Occidental', city: 'San Carlos City' }
+    const ap = (id, name, extra = {}) => ({ id, name, status: 'approved', merged_into: null, ...extra })
+    const CPSU = 'Central Philippines State University - San Carlos Campus'
+    const rows = [
+        ap('c1', CPSU),
+        ap('c2', 'Central Philippines State University - Victorias Campus'),
+        ap('x1', 'San Carlos College'),
+    ]
+    const run = (typed, list = rows) => {
+        const fetchSpy = vi.fn()
+        const original = globalThis.fetch
+        globalThis.fetch = fetchSpy
+        try {
+            return findDuplicateOfTyped(typed, list, sub)
+        } finally {
+            expect(fetchSpy).not.toHaveBeenCalled()
+            globalThis.fetch = original
+        }
+    }
+
+    it('merges the real production case: "cpsu san carlos"', () => {
+        expect(run('cpsu san carlos')).toEqual({ kind: 'one', id: 'c1', name: CPSU, match: 'acronym' })
+    })
+    it('merges "CPSU San Carlos Campus" and the plain acronym when it is the only one in the city', () => {
+        expect(run('CPSU San Carlos Campus').id).toBe('c1')
+        expect(run('CPSU', [ap('c1', CPSU), ap('x1', 'San Carlos College')]).id).toBe('c1')
+    })
+    it('does not merge when the campus words differ or have a typo', () => {
+        expect(run('cpsu victorias', [ap('c1', CPSU)]).kind).toBe('none')
+        expect(run('cpsu san carlo').kind).toBe('none')
+        expect(run('cpsu hinigaran').kind).toBe('none')
+    })
+    it('treats several CPSU schools in one city as ambiguous, never as a merge', () => {
+        const kab = { name: 'x', province: 'Negros Occidental', city: 'Kabankalan City' }
+        const list = [
+            ap('k1', 'Central Philippines State University - Main Campus'),
+            ap('k2', 'Central Philippines State University - Hinigaran Campus'),
+            ap('k3', 'Central Philippines State University (CPSU) AEOP School'),
+        ]
+        expect(findDuplicateOfTyped('cpsu', list, kab).kind).toBe('many')
+        expect(findDuplicateOfTyped('cpsu main', list, kab).id).toBe('k1')
+    })
+    it('does not read a single campus letter as a campus word: UNO-R goes to the paid path', () => {
+        const bac = { name: 'x', province: 'Negros Occidental', city: 'Bacolod City' }
+        expect(findDuplicateOfTyped('UNO-R', [ap('u1', 'University of Negros Occidental - Recoletos')], bac).kind).toBe('none')
+        expect(findDuplicateOfTyped('UNO Recoletos', [ap('u1', 'University of Negros Occidental - Recoletos')], bac).id).toBe('u1')
+    })
+    it('uses a parenthesised acronym in the directory name and never crosses cities', () => {
+        expect(run('cpsu', [ap('p1', 'Central Philippines State University (CPSU)')]).id).toBe('p1')
+        expect(run('cpsu san carlos', [ap('o1', CPSU, { city: 'Bacolod City' })]).kind).toBe('none')
+    })
+    it('matches an acronym that is listed in the name even when it is not the initials', () => {
+        expect(run('msuiit', [ap('m1', 'Mindanao State University (MSUIIT)')]).id).toBe('m1')
+    })
+    it('post-check: an official name with the acronym in parentheses is the directory row', () => {
+        const official = 'Central Philippines State University (CPSU) San Carlos Campus'
+        expect(findExistingByOfficialName(official, rows, sub)).toEqual({ kind: 'one', id: 'c1', name: CPSU })
+        expect(findExistingByOfficialName('Central Philippines State University (CPSU) Hinigaran Campus', rows, sub).kind).toBe('none')
+    })
+    it('records the acronym match in evidence and history', () => {
+        const e = buildEvidence({ checkedAt: 't1', outcome: 'merged', reason: 'duplicate_of_existing', matchedSchoolId: '11111111-1111-4111-8111-111111111111', match: 'acronym', submittedName: 'cpsu san carlos' })
+        expect(e.match).toBe('acronym')
+        expect(e.history[0].match).toBe('acronym')
+    })
+})

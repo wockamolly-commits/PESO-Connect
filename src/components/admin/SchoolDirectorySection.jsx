@@ -127,6 +127,7 @@ function readEvidence(evidence) {
                 reason: text(h.reason),
                 officialName: text(h.official_name),
                 matchedId: text(h.matched_school_id),
+                match: text(h.match),
             }))
             : [],
         confidence: typeof e.confidence === 'number' ? e.confidence : null,
@@ -422,6 +423,7 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
                                             ? ` into ${matchedNames[h.matchedId]}`
                                             : h.officialName ? ` as ${h.officialName}` : ''}
                                         {h.reason ? `: ${reasonSentence(h.reason) || h.reason}` : ''}
+                                        {h.match === 'acronym' ? ' (matched by acronym)' : ''}
                                     </li>
                                 ))}
                             </ol>

@@ -520,12 +520,13 @@ describe('SchoolDirectorySection: checker evidence', () => {
                 reason: 'duplicate_of_existing',
                 official_name: 'Julio Ledesma National High School',
                 confidence: 'high',
-                history: [{ at: '2026-12-02T01:00:00Z', outcome: 'merged', reason: 'duplicate_of_existing', matched_school_id: 'm1' }],
+                history: [{ at: '2026-12-02T01:00:00Z', outcome: 'merged', reason: 'duplicate_of_existing', matched_school_id: 'm1', match: 'acronym' }],
             },
         }
         listByStatus({ pending: [school], approved: [], rejected: [] })
         render(<SchoolDirectorySection />)
         expect(await screen.findByText(/Merged into Julio Ledesma National High School: Merged into an approved school with the same or nearly the same name\./)).toBeInTheDocument()
+        expect(screen.getByText(/matched by acronym/)).toBeInTheDocument()
         expect(screen.getByText('(high confidence)')).toBeInTheDocument()
         expect(getSchool).toHaveBeenCalledWith('m1')
     })

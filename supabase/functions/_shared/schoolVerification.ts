@@ -664,6 +664,8 @@ export function buildEvidence(input: {
   evidenceUrls?: string[]
   /** The approved school this row was merged into. */
   matchedSchoolId?: string
+  /** How a merge target was found, when not by an exact name (shown to admins). */
+  match?: 'acronym'
   /** Checks that reached the paid calls so far; carried on every write so the cap survives. */
   attempts?: number
   /** Evidence currently stored on the row: source of submitted_name and history. */
@@ -690,6 +692,8 @@ export function buildEvidence(input: {
     ? input.matchedSchoolId
     : undefined
   if (matched) out.matched_school_id = matched
+  const matchKind = input.match === 'acronym' ? 'acronym' : undefined
+  if (matchKind) out.match = matchKind
   const attempts = typeof input.attempts === 'number' && Number.isInteger(input.attempts) && input.attempts > 0
     ? input.attempts
     : undefined
@@ -706,6 +710,7 @@ export function buildEvidence(input: {
   if (attempts) entry.attempt = attempts
   if (name) entry.official_name = name
   if (matched) entry.matched_school_id = matched
+  if (matchKind) entry.match = matchKind
   if (urls.length) entry.evidence_urls = urls.slice(0, 3)
   if (out.confidence) entry.confidence = out.confidence
   const prevHistory = Array.isArray(prev.history) ? prev.history : []
@@ -724,7 +729,7 @@ export interface SchoolRow {
   province?: string
   city?: string
 }
-export type DuplicateMatch = { kind: 'none' } | { kind: 'many' } | { kind: 'one'; id: string; name: string }
+export type DuplicateMatch = { kind: 'none' } | { kind: 'many' } | { kind: 'one'; id: string; name: string; match?: 'acronym' }
 
 /** Rows from another province or city never match, whatever their name. */
 const samePlace = (r: SchoolRow, submitted: SubmittedSchool): boolean =>
@@ -750,11 +755,77 @@ function hasDistinctiveWord(seq: string[]): boolean {
 export function findDuplicateOfTyped(typed: string, rows: SchoolRow[], submitted: SubmittedSchool): DuplicateMatch {
   const typedSeq = expandTypedName(typed)
   if (!hasDistinctiveWord(typedSeq)) return { kind: 'none' }
-  return toMatch(
-    rows
-      .filter((r) => r.status === 'approved' && samePlace(r, submitted))
-      .filter((r) => sameSeq(typedSeq, expandTypedName(r.name))),
-  )
+  const approved = rows.filter((r) => r.status === 'approved' && samePlace(r, submitted))
+  const exact = toMatch(approved.filter((r) => sameSeq(typedSeq, expandTypedName(r.name))))
+  return exact.kind !== 'none' ? exact : findAcronymMatch(typed, approved)
+}
+
+// ---- acronym matching ("cpsu san carlos" -> "Central Philippines State University - San Carlos Campus")
+
+const MARKER_WORDS = new Set(['campus', 'branch', 'extension', 'annex', 'satellite', 'unit'])
+interface NameParts { base: string[]; campus: string[]; acronym: string | null }
+
+/**
+ * BASE (the institution) and CAMPUS (the place part) of a name. A parenthesised ALL-CAPS
+ * acronym is lifted out and ends the base; otherwise the first dash does; other parenthesised
+ * text is campus text. Marker words (campus, branch, ...) are dropped from the campus part.
+ */
+function splitName(raw: string): NameParts {
+  const s = String(raw ?? '')
+  let acronym: string | null = null
+  let baseStr = s
+  let restStr = ''
+  const paren = s.match(/\(([^()]*)\)/)
+  if (paren) {
+    const inner = paren[1].replace(/[.\s-]/g, '')
+    const after = s.slice(paren.index! + paren[0].length)
+    baseStr = s.slice(0, paren.index)
+    if (/^[A-Z]{3,}$/.test(inner)) {
+      acronym = inner.toLowerCase()
+      restStr = after
+    } else {
+      restStr = `${paren[1]} ${after}`
+    }
+  } else {
+    const dash = s.search(/[-\u2010-\u2015]/)
+    if (dash >= 0) {
+      baseStr = s.slice(0, dash)
+      restStr = s.slice(dash + 1)
+    }
+  }
+  return {
+    base: expandTypedName(baseStr),
+    campus: expandTypedName(restStr).filter((t) => !MARKER_WORDS.has(t)),
+    acronym,
+  }
+}
+
+/** Typed first word is the acronym of the base (particles optional) or the listed acronym. */
+function acronymOf(first: string, parts: NameParts): boolean {
+  if (parts.acronym === first) return true
+  const b = parts.base
+  if (b.length < 3) return false
+  const walk = (i: number, pos: number): boolean => {
+    if (i === b.length) return pos === first.length
+    const take = pos < first.length && first[pos] === b[i][0] && walk(i + 1, pos + 1)
+    return take || (ACRONYM_SKIP.has(b[i]) && walk(i + 1, pos))
+  }
+  return walk(0, 0)
+}
+
+function findAcronymMatch(typed: string, approved: SchoolRow[]): DuplicateMatch {
+  const words = String(typed ?? '').trim().split(/\s+/)
+  const first = acronymCompact(words[0])
+  if (!first || first.length > 8 || ACRONYM_SKIP.has(first) || STOPWORDS.has(first)) return { kind: 'none' }
+  const rest = expandTypedName(words.slice(1).join(' ')).filter((t) => !MARKER_WORDS.has(t))
+  const hits = approved.filter((r) => {
+    const parts = splitName(r.name)
+    if (!acronymOf(first, parts)) return false
+    // REST empty: the plain acronym; the caller merges only when exactly one school fits
+    return rest.length === 0 || sameSeq(rest, parts.campus)
+  })
+  const m = toMatch(hits)
+  return m.kind === 'one' ? { ...m, match: 'acronym' } : m
 }
 
 /**
@@ -763,11 +834,13 @@ export function findDuplicateOfTyped(typed: string, rows: SchoolRow[], submitted
  */
 export function findExistingByOfficialName(official: string, rows: SchoolRow[], submitted: SubmittedSchool): DuplicateMatch {
   const seq = expandTypedName(official)
+  const offParts = splitName(official)
   const here = rows.filter((r) => samePlace(r, submitted))
   const approved = new Map(here.filter((r) => r.status === 'approved').map((r) => [r.id, r]))
   const hits: Array<{ id: string; name: string }> = []
   for (const r of here) {
-    if (!sameSeq(expandTypedName(r.name), seq)) continue
+    const parts = splitName(r.name)
+    if (!sameSeq(expandTypedName(r.name), seq) && !(parts.base.length > 0 && sameSeq(parts.base, offParts.base) && sameSeq(parts.campus, offParts.campus) && parts.base.length >= 2)) continue
     if (r.status === 'approved') hits.push({ id: r.id, name: r.name })
     else if (r.status === 'rejected' && r.merged_into && approved.has(r.merged_into)) {
       const t = approved.get(r.merged_into)!
