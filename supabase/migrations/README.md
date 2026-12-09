@@ -165,9 +165,11 @@ Do these in order; items 1, 2 and 6 are the ones that cause incidents if skipped
      confidential, or personal information to the Unpaid Services".
    - **Before real users: a paid Gemini key (at least $5 prepaid) in its own billing-enabled
      project, or keep `KYC_IDENTITY_PROVIDER=manual`.**
-   - Free-tier 429s are retried, then the submission falls back to admin review.
-   - Employers always reach the admin queue (`business_review`) until an official DTI/SEC
-     registry check exists.
+   - A free-tier 429 (rate or quota limit) is not retried: the user's first attempt ends in
+     an error, and their next attempt goes to admin review. An invalid or blocked key is
+     treated as not configured and goes straight to admin review.
+   - Employers are never auto-approved until an official registry check exists (records that
+     pass go to the admin queue as `business_review`).
    - Didit is a future provider option; its adapter is not built.
 5. Deploy `kyc-verify` and `kyc-admin-files` together with the client build of this branch:
    the new wizard, admin queue and route guard expect them, and the old admin approve/reject
