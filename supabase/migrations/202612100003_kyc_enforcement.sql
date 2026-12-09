@@ -132,6 +132,31 @@ BEGIN
   IF NOT FOUND THEN
     RETURN NULL;
   END IF;
+
+  -- Any real name change voids a check in flight: it compared the ID to the
+  -- names read at claim time. Close it so kyc_apply_decision can no longer
+  -- approve it (kyc_not_processing). needs_review rows stay open: the admin
+  -- queue shows the live profile names.
+  UPDATE public.kyc_submissions s
+     SET status       = 'error',
+         reason_code  = 'name_changed',
+         user_message = 'Your name changed while we were checking your documents. Please verify again.',
+         decided_at   = now()
+   WHERE s.user_id = NEW.id AND s.status = 'processing';
+  IF FOUND AND v_user.kyc_status = 'processing'
+     AND NOT EXISTS (SELECT 1 FROM public.kyc_submissions s
+                      WHERE s.user_id = NEW.id AND s.status = 'processing') THEN
+    -- back to the status before the claim (the closed row's prior); the
+    -- verified/legacy branch below overrides it with 'required'
+    PERFORM public.kyc_system_begin();
+    UPDATE public.users
+       SET kyc_status = public.kyc__last_decided_status(NEW.id, NULL),
+           updated_at = now()
+     WHERE id = NEW.id AND kyc_status = 'processing';
+    PERFORM public.kyc_system_end();
+    SELECT * INTO v_user FROM public.users WHERE id = NEW.id;
+  END IF;
+
   -- only someone whose identity is (or still counts as) verified
   IF v_user.kyc_status = 'exempt'
      OR NOT (v_user.kyc_status IN ('verified', 'legacy') OR coalesce(v_user.is_verified, false)) THEN

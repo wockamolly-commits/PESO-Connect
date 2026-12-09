@@ -345,6 +345,73 @@ BEGIN
   END IF;
 END $$;
 
+-- a name change voids a check in flight, whatever the verified state
+INSERT INTO auth.users (id, email) VALUES
+  ('00000000-0000-0000-0000-0000000c5015', 'ke-js-inflight@test.local'),
+  ('00000000-0000-0000-0000-0000000c5020', 'ke-js-inflight-leg@test.local');
+INSERT INTO public.users (id, email, role, subtype, name, is_verified, kyc_status, verified_for_year, verification_expires_at) VALUES
+  ('00000000-0000-0000-0000-0000000c5015', 'ke-js-inflight@test.local',     'user', 'jobseeker', 'Ke Inflight', false, 'processing', NULL, NULL),
+  ('00000000-0000-0000-0000-0000000c5020', 'ke-js-inflight-leg@test.local', 'user', 'jobseeker', 'Ke InfLeg',   true,  'processing', 2026, now() + interval '30 days');
+INSERT INTO public.jobseeker_profiles (id, first_name, surname, is_verified, jobseeker_status, registration_complete) VALUES
+  ('00000000-0000-0000-0000-0000000c5015', 'Juan', 'Cruz',  false, 'pending',  true),
+  ('00000000-0000-0000-0000-0000000c5020', 'Ana',  'Reyes', true,  'verified', true);
+INSERT INTO public.kyc_submissions (id, user_id, role, id_type, pose_challenge, challenge_expires_at, status,
+                                    prior_kyc_status, created_at, claimed_at) VALUES
+  ('00000000-0000-0000-0000-0000000c7015', '00000000-0000-0000-0000-0000000c5015', 'jobseeker', 'philsys', 'p',
+   now() + interval '8 minutes', 'processing', 'none', now() - interval '2 minutes', now() - interval '1 minute'),
+  ('00000000-0000-0000-0000-0000000c7020', '00000000-0000-0000-0000-0000000c5020', 'jobseeker', 'philsys', 'p',
+   now() + interval '8 minutes', 'processing', 'legacy', now() - interval '2 minutes', now() - interval '1 minute');
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000c5015","role":"authenticated"}';
+UPDATE public.jobseeker_profiles SET first_name = 'Pedro', surname = 'Santos' WHERE id = '00000000-0000-0000-0000-0000000c5015';
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000c5020","role":"authenticated"}';
+UPDATE public.jobseeker_profiles SET surname = 'Santos' WHERE id = '00000000-0000-0000-0000-0000000c5020';
+RESET ROLE;
+DO $$
+DECLARE s public.kyc_submissions; u public.users;
+BEGIN
+  SELECT * INTO s FROM public.kyc_submissions WHERE id = '00000000-0000-0000-0000-0000000c7015';
+  IF s.status <> 'error' OR s.reason_code <> 'name_changed' OR s.decided_at IS NULL THEN
+    RAISE EXCEPTION 'in-flight check not closed on rename: %', s;
+  END IF;
+  SELECT * INTO u FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c5015';
+  IF u.kyc_status <> 'none' OR u.is_verified THEN
+    RAISE EXCEPTION 'unverified in-flight rename: user % / %', u.is_verified, u.kyc_status;
+  END IF;
+  -- legacy user checking at the time: closed, and sent to KYC
+  SELECT * INTO s FROM public.kyc_submissions WHERE id = '00000000-0000-0000-0000-0000000c7020';
+  IF s.status <> 'error' OR s.reason_code <> 'name_changed' THEN
+    RAISE EXCEPTION 'legacy in-flight check not closed on rename: %', s;
+  END IF;
+  SELECT * INTO u FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c5020';
+  IF u.kyc_status <> 'required' OR u.is_verified THEN
+    RAISE EXCEPTION 'legacy in-flight rename: user % / %', u.is_verified, u.kyc_status;
+  END IF;
+  IF coalesce(current_setting('peso.kyc_system_update', true), '') <> '' THEN
+    RAISE EXCEPTION 'system flag leaked after in-flight rename';
+  END IF;
+END $$;
+-- the checker's late approval is refused and verifies nobody
+SET LOCAL ROLE service_role;
+SET LOCAL request.jwt.claims = '{"role":"service_role"}';
+DO $$
+BEGIN
+  PERFORM public.kyc_apply_decision('00000000-0000-0000-0000-0000000c7015', 'approved', 'ok', NULL,
+    '{"id_number":"1234-5678-9012","full_name":"JUAN CRUZ"}', '{}', '2030-01-01');
+  RAISE EXCEPTION 'NOERROR: late approval of a renamed user applied';
+EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM LIKE 'NOERROR:%' THEN RAISE; END IF;
+  IF SQLERRM NOT LIKE 'kyc_not_processing%' THEN RAISE EXCEPTION 'expected kyc_not_processing, got %', SQLERRM; END IF;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT is_verified FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c5015')
+     OR (SELECT kyc_status FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c5015') = 'verified' THEN
+    RAISE EXCEPTION 'renamed user ended verified';
+  END IF;
+END $$;
+
 -- ---------------------------------------------------------------------------
 -- 3. Credential edits send the credentials back to review
 -- ---------------------------------------------------------------------------
