@@ -8,6 +8,10 @@
 -- which cannot exist in the seeded directory. Everything rolls back.
 BEGIN;
 
+-- These fixtures insert public.users rows themselves; drop the signup trigger
+-- (202612100004) for this transaction only, it comes back on ROLLBACK.
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
 CREATE FUNCTION pg_temp.u(n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$
   SELECT ('90900000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
 $$;

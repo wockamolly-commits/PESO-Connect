@@ -1,6 +1,10 @@
 -- Hire records tests. Run against the LOCAL database only.
 BEGIN;
 
+-- These fixtures insert public.users rows themselves; drop the signup trigger
+-- (202612100004) for this transaction only, it comes back on ROLLBACK.
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
 -- Fixtures: one employer, two jobseekers, two jobs
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-00000000e001', 'emp@test.local'),

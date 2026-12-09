@@ -125,13 +125,14 @@ Deno.serve(async (req) => {
 
     // ----------------------------------------------------------------
     // Send the invite — the invitee receives an email with a magic link.
-    // We pass role='admin' in user_metadata so the handle_new_user()
-    // DB trigger creates the public.users row with the correct role.
+    // handle_new_user() ignores any role in user_metadata (the browser can set
+    // that metadata at signup), so it creates a plain user row; the invitee is
+    // promoted to admin with the service role right after (202612100004).
     // ----------------------------------------------------------------
     const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
       normalizedEmail,
       {
-        data: { role: 'admin', needs_password_setup: true },
+        data: { needs_password_setup: true },
         redirectTo: `${Deno.env.get('APP_URL') ?? ''}/admin`,
       }
     )
@@ -151,6 +152,25 @@ Deno.serve(async (req) => {
     const invitedUserId = inviteData?.user?.id
     if (!invitedUserId) {
       return jsonResponse({ error: 'Invite sent but could not retrieve user ID.' }, { status: 500 })
+    }
+
+    // ----------------------------------------------------------------
+    // Promote the invited user. Only the service role (this client) or a
+    // system function may change users.role (KYC guard trigger).
+    // ----------------------------------------------------------------
+    const { data: promoted, error: promoteError } = await adminClient
+      .from('users')
+      .update({ role: 'admin', subtype: null, updated_at: new Date().toISOString() })
+      .eq('id', invitedUserId)
+      .select('id')
+      .maybeSingle()
+
+    if (promoteError || !promoted) {
+      console.error('[invite-admin] promoting the invited user failed:', promoteError?.code ?? 'no users row')
+      // Do not leave a half-created account behind: it would be a plain user.
+      const { error: cleanupError } = await adminClient.auth.admin.deleteUser(invitedUserId)
+      if (cleanupError) console.error('[invite-admin] cleanup of the invited user failed:', cleanupError.message)
+      return jsonResponse({ error: 'Invite failed: the admin account could not be set up.' }, { status: 500 })
     }
 
     // ----------------------------------------------------------------

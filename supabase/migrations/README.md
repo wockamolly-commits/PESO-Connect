@@ -207,3 +207,51 @@ Do these in order; items 1, 2 and 6 are the ones that cause incidents if skipped
    unverified employer cannot post a job and an unverified jobseeker cannot apply; run
    `kyc-purge-images` manually and expect `{"purged": 0, "failed": 0, "closed": 0}` on a fresh
    install; approve or reject a case as an admin and confirm the user gets the KYC email.
+
+## Security fixes (202612100004 → 0005)
+
+Same rules: **do NOT use `supabase db push`**; apply one file at a time, in this order,
+with `psql -v ON_ERROR_STOP=1 -f <file>` or the SQL editor. Every file is idempotent.
+
+### 202612100004_signup_role_allowlist.sql — signup role injection
+
+`handle_new_user()` copied `raw_user_meta_data->>'role'` into `public.users`, so
+`supabase.auth.signUp({ options: { data: { role: 'admin' } } })` created an admin.
+The file:
+
+- redefines `handle_new_user()` with an allow-list of what the registration pages send
+  (`employer`; `user` + `jobseeker`; `user` + `homeowner`). Anything else (admin, unknown,
+  missing, a wrong pair) becomes `user` / `jobseeker`, unverified. EXECUTE is revoked from
+  `PUBLIC`, `anon`, `authenticated`;
+- drops every trigger on `auth.users` that runs `handle_new_user()` (whatever its name) and
+  creates `on_auth_user_created` again;
+- drops the `public.users` INSERT policy "Users can insert own row": the trigger creates
+  every row, the client never inserts one, and the KYC guard does not check `users.role`
+  on INSERT.
+
+Deploy order:
+
+1. **Before applying**, check that no account was created through the hole:
+
+   ```sql
+   select u.id, u.email, u.created_at, a.admin_level
+     from public.users u
+     left join public.admin_access a on a.user_id = u.id
+    where u.role = 'admin'
+    order by u.created_at;
+   ```
+
+   Every row should be an admin you invited (normally with an `admin_access` row). An
+   unknown admin must be demoted/removed by hand (service role or SQL editor) and
+   investigated.
+2. Apply `202612100004_signup_role_allowlist.sql`.
+3. Redeploy `invite-admin` **right after** (it no longer relies on the metadata role: it
+   promotes the invited user with the service role, and deletes the half-created account
+   if that fails). Until it is redeployed, the old version would create invited admins as
+   plain jobseekers.
+4. Smoke-check: register a jobseeker, an employer and a homeowner (each gets its role);
+   invite a sub-admin and confirm `users.role = 'admin'` and the `admin_access` row.
+
+SQL tests: `supabase/tests/signup_role.test.sql`. The older test files insert their own
+`public.users` fixtures, so each drops `on_auth_user_created` inside its own transaction
+(restored by the ROLLBACK).

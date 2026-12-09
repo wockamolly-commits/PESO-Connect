@@ -88,3 +88,11 @@ npx supabase stop
 To start again later, `npx supabase start` fails on the migrations folder in the
 same way; repeat step 2 (the loaded database persists in the Docker volume, so
 steps 1 and 3 are only needed to refresh the schema).
+
+## Signup trigger in fixtures
+
+Migration `202612100004` creates `on_auth_user_created` on `auth.users`, which inserts the
+`public.users` row for every new auth user. Test files that insert their own
+`public.users` fixtures drop that trigger at the start of their transaction (it comes
+back on ROLLBACK). New tests can either do the same or rely on the trigger (pass
+`raw_user_meta_data` with the role, as `signup_role.test.sql` does).

@@ -10,6 +10,10 @@
 --  6. reject needs no date
 BEGIN;
 
+-- These fixtures insert public.users rows themselves; drop the signup trigger
+-- (202612100004) for this transaction only, it comes back on ROLLBACK.
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
 -- The production "send-notification-email" webhook trigger must never fire
 -- from a test. Switched off for this transaction only (rolled back).
 DO $$

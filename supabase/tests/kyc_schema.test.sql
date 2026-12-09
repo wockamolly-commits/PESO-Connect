@@ -2,6 +2,10 @@
 -- Run against the LOCAL database only.
 BEGIN;
 
+-- These fixtures insert public.users rows themselves; drop the signup trigger
+-- (202612100004) for this transaction only, it comes back on ROLLBACK.
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
 -- Fixtures (written as postgres, which the guard lets through)
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-0000000c2001', 'kyc-js1@test.local'),
@@ -215,21 +219,19 @@ BEGIN
   END IF;
 END $$;
 
--- users INSERT as a client (own row) is coerced too
+-- users INSERT as a client (own row) is refused outright since 202612100004
+-- (the signup trigger creates every users row)
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-0000000c2004', 'kyc-js4@test.local');
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000c2004","role":"authenticated"}';
-INSERT INTO public.users (id, email, role, subtype, name, is_verified, kyc_status)
-VALUES ('00000000-0000-0000-0000-0000000c2004', 'kyc-js4@test.local', 'user', 'jobseeker', 'Kyc Four', true, 'verified');
-RESET ROLE;
 DO $$
-DECLARE u public.users;
 BEGIN
-  SELECT * INTO u FROM public.users WHERE id = '00000000-0000-0000-0000-0000000c2004';
-  IF u.is_verified OR u.kyc_status <> 'none' THEN
-    RAISE EXCEPTION 'users INSERT not coerced: is_verified %, kyc_status %', u.is_verified, u.kyc_status;
-  END IF;
+  INSERT INTO public.users (id, email, role, subtype, name, is_verified, kyc_status)
+  VALUES ('00000000-0000-0000-0000-0000000c2004', 'kyc-js4@test.local', 'user', 'jobseeker', 'Kyc Four', true, 'verified');
+  RAISE EXCEPTION 'NOERROR: client INSERT on users allowed';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $$;
+RESET ROLE;
 
 -- 3. kyc_submissions is invisible and read-only to clients
 SET LOCAL ROLE authenticated;

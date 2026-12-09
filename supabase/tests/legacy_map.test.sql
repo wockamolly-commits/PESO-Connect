@@ -5,6 +5,10 @@
 --   docker exec -i supabase_db_PESO-Connect psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/legacy_map.test.sql
 BEGIN;
 
+-- These fixtures insert public.users rows themselves; drop the signup trigger
+-- (202612100004) for this transaction only, it comes back on ROLLBACK.
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
 -- Fixtures: target schools (no-op if the seed migrations are already applied) and decoys
 INSERT INTO public.schools (name, province, city, level, status, source) VALUES
   ('University of Negros Occidental-Recoletos',              'Negros Occidental', 'Bacolod City',    'tertiary', 'approved', 'seed'),

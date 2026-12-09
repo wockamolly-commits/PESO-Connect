@@ -1,6 +1,10 @@
 -- School review RPCs and re-verification bypass tests. Run against the LOCAL database only.
 BEGIN;
 
+-- These fixtures insert public.users rows themselves; drop the signup trigger
+-- (202612100004) for this transaction only, it comes back on ROLLBACK.
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
 -- The local stack has no pg_net, which the production "send-notification-email"
 -- webhook trigger on notifications needs. Switch it off for this transaction
 -- so no notification insert can reach production.
