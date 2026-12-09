@@ -268,8 +268,9 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
     checks.legible = { pass: x.is_legible === true }
     if (!checks.legible.pass) return out('rejected', 'unreadable', MSG.unreadable, checks)
 
-    // null = the provider does not report it (Didit); only an explicit false fails.
-    if (x.id_visible_in_selfie !== null) {
+    // null = the provider does not report it. Only Didit may skip the check;
+    // for every other provider a missing answer fails it.
+    if (!(x.provider === 'didit' && x.id_visible_in_selfie === null)) {
         checks.id_in_selfie = { pass: x.id_visible_in_selfie === true }
         if (!checks.id_in_selfie.pass) return out('rejected', 'id_not_visible', MSG.id_not_visible, checks)
     }
@@ -288,7 +289,7 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
     const idQrConflict = idQrs.length > 0 && !idQrMatches && alnum(x.id_number).length > 0
     const idQrUnverifiable = idQrs.length > 0 && alnum(x.id_number).length === 0
 
-    const T = THRESHOLDS_BY_PROVIDER[x.provider ?? 'gemini']
+    const T = THRESHOLDS_BY_PROVIDER[x.provider ?? 'gemini'] ?? THRESHOLDS_BY_PROVIDER.gemini
     const face = x.selfie_face_matches_id
     const pose = x.pose_performed ?? null
     const liveness = x.liveness ?? null
@@ -327,8 +328,8 @@ export function decideKyc(input: KycDecisionInput): KycDecision {
         return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
     }
 
-    // 4b. no liveness evidence at all: never approve
-    if (pose === null && liveness === null) {
+    // 4b. no liveness evidence at all (or a Didit result without its liveness): never approve
+    if ((pose === null && liveness === null) || (x.provider === 'didit' && liveness === null)) {
         checks.liveness_evidence = { pass: false, detail: 'no pose or liveness result' }
         return out('needs_review', 'low_confidence', MSG.low_confidence, checks)
     }

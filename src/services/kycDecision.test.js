@@ -393,8 +393,39 @@ describe('provider-neutral decisions', () => {
     })
 
     it('no liveness evidence is never approved', () => {
-        const d = dec({ extraction: extraction({ pose_performed: null, liveness: null, id_visible_in_selfie: null }) })
-        expect(d.outcome).toBe('needs_review')
+        const d = dec({ extraction: extraction({ pose_performed: null, liveness: null }) })
+        expect(pair(d)).toEqual(['needs_review', 'low_confidence'])
+    })
+
+    it('a didit extraction without liveness never approves, even with a pose score', () => {
+        expect(pair(dec({ extraction: didit({ liveness: null, pose_performed: 0.95 }) }))).toEqual(['needs_review', 'low_confidence'])
+        expect(pair(dec({ extraction: didit({ liveness: null }) }))).toEqual(['needs_review', 'low_confidence'])
+    })
+
+    it('id_visible_in_selfie null is skipped only for didit', () => {
+        expect(pair(dec({ extraction: extraction({ id_visible_in_selfie: null }) }))).toEqual(['rejected', 'id_not_visible'])
+        expect(pair(dec({ extraction: extraction({ provider: 'gemini', id_visible_in_selfie: null }) }))).toEqual(['rejected', 'id_not_visible'])
+        expect(pair(dec({ extraction: didit({ id_visible_in_selfie: false }) }))).toEqual(['rejected', 'id_not_visible'])
+        expect(pair(dec({ extraction: didit() }))).toEqual(['approved', 'approved'])
+    })
+
+    it('an unknown provider value falls back to the gemini thresholds', () => {
+        const x = extraction({ provider: 'mystery', selfie_face_matches_id: 0.82 })
+        expect(pair(dec({ extraction: x }))).toEqual(['needs_review', 'low_confidence'])
+        expect(pair(dec({ extraction: extraction({ provider: 'mystery' }) }))).toEqual(['approved', 'approved'])
+    })
+
+    it('didit threshold boundaries', () => {
+        expect(pair(dec({ extraction: didit({ selfie_face_matches_id: 0.30 }) }))).toEqual(['needs_review', 'low_confidence'])
+        expect(pair(dec({ extraction: didit({ liveness: 0.30 }) }))).toEqual(['needs_review', 'low_confidence'])
+        expect(pair(dec({ extraction: didit({ liveness: 0.80 }) }))).toEqual(['approved', 'approved'])
+    })
+
+    it('not_configured and quota win even with a name mismatch', () => {
+        const x = extraction({ full_name: 'Maria Santos' })
+        for (const providerOutcome of ['not_configured', 'quota']) {
+            expect(pair(dec({ extraction: x, providerOutcome }))).toEqual(['needs_review', 'manual_review'])
+        }
     })
 
     it('repeated fraud escalation applies to didit', () => {

@@ -1,5 +1,6 @@
 // kyc-verify: checks one KYC submission (ID front/back, selfie, employer business
-// document) with one Gemini call and applies the outcome.
+// document) with the configured identity provider (Gemini, or manual staff review)
+// and applies the outcome.
 //
 // POST { submission_id } with the user's JWT -> 200 { status, reason_code, user_message }
 //
@@ -22,8 +23,10 @@ import {
   type KycDecisionInput,
   type KycExtraction,
   type KycProfile,
+  type ProviderOutcome,
 } from '../_shared/kycDecision.ts'
 import { buildGeminiRequest, buildKycPrompt, parseKycResponse } from '../_shared/kycGemini.ts'
+import { classifyGeminiStatus, resolveKycProviders, verifyBusinessRegistry } from '../_shared/kycProviders.ts'
 import { decodeQrPayloads } from './qr.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -403,12 +406,17 @@ Deno.serve(async (req) => {
       for (const payload of await decodeQrPayloads(u.bytes, u.mime)) qrPayloads.push({ source, payload })
     }
 
-    // 6. One Gemini call. Any failure leaves extraction null -> decideKyc's error path.
+    // 6. Identity check. KYC_IDENTITY_PROVIDER picks the provider; anything not
+    // configured goes to staff review without any external call. Only status codes
+    // and the classification are logged.
     let extraction: KycExtraction | null = null
-    const geminiKey = Deno.env.get('GEMINI_API_KEY')
-    if (!geminiKey) {
-      console.error('kyc-verify: GEMINI_API_KEY missing')
+    let providerOutcome: ProviderOutcome = 'ok'
+    const providers = resolveKycProviders((k) => Deno.env.get(k))
+    if (providers.identity === 'manual') {
+      providerOutcome = 'not_configured'
+      console.log('kyc-verify: manual review,', providers.notConfiguredReason)
     } else {
+      const geminiKey = Deno.env.get('GEMINI_API_KEY')!
       const prompt = buildKycPrompt({
         role,
         idType: sub.id_type,
@@ -417,6 +425,7 @@ Deno.serve(async (req) => {
       })
       // fixed order: id_front, id_back, selfie[, business_doc] (required[] is in that order)
       const images = uploads.map((u) => ({ mime: u.mime, base64: toBase64(u.bytes) }))
+      let status = 0
       try {
         const res = await postJson(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,
@@ -424,14 +433,17 @@ Deno.serve(async (req) => {
           buildGeminiRequest(prompt, images),
           GEMINI_TIMEOUT_MS,
         )
-        if (res.status !== 200) console.error('kyc-verify: gemini http', res.status)
-        else {
+        status = res.status
+        if (status === 200) {
+          // an unparseable 200 stays 'ok' with a null extraction (decideKyc's error rule)
           extraction = parseKycResponse(res.body)
           if (!extraction) console.error('kyc-verify: gemini response unparseable')
         }
       } catch (e) {
         console.error('kyc-verify: gemini request failed', e instanceof Error ? e.name : 'unknown')
       }
+      providerOutcome = classifyGeminiStatus(status)
+      if (providerOutcome !== 'ok') console.error('kyc-verify: gemini http', status, providerOutcome)
     }
 
     // 7. Decide and apply.
@@ -445,6 +457,8 @@ Deno.serve(async (req) => {
       today: manilaToday(),
       recentFraudRejections,
       consecutiveErrors,
+      providerOutcome,
+      businessRegistry: verifyBusinessRegistry(),
     })
     // count only; payloads can hold ID numbers and are never stored or logged
     d.checks.qr_decoded = { pass: qrPayloads.length > 0, detail: `${qrPayloads.length} decoded` }
