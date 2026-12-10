@@ -85,7 +85,7 @@ const SubtypeSwitcher = () => {
         : `You'll need to complete the ${targetLabel.toLowerCase()} registration process.`
 
     return (
-        <div className="border border-gray-200 rounded-xl p-6">
+        <div className="border border-gray-200 rounded-xl p-4 sm:p-6">
             <h3 className="font-semibold text-gray-900 mb-2">Account Type</h3>
             <p className="text-sm text-gray-600 mb-4">
                 You are currently registered as a <strong className="capitalize">{currentSubtype}</strong>.
@@ -95,7 +95,7 @@ const SubtypeSwitcher = () => {
             {!showConfirm ? (
                 <button
                     onClick={handleShowConfirm}
-                    className="btn-secondary text-sm py-2 px-4 inline-flex items-center gap-2"
+                    className="btn-secondary text-sm py-2.5 px-4 min-h-[44px] inline-flex items-center justify-center gap-2 w-full sm:w-auto"
                 >
                     <TargetIcon className="w-4 h-4" />
                     Switch to {targetLabel}
@@ -104,7 +104,7 @@ const SubtypeSwitcher = () => {
                 <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
                     <div className="flex items-start gap-3 mb-3">
                         <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
-                        <div>
+                        <div className="min-w-0">
                             <p className="text-sm font-medium text-yellow-800">
                                 Switch to {targetLabel}?
                             </p>
@@ -113,11 +113,11 @@ const SubtypeSwitcher = () => {
                             </p>
                         </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                         <button
                             onClick={handleSwitch}
                             disabled={loading}
-                            className="btn-primary text-sm py-2 px-4 inline-flex items-center gap-2"
+                            className="btn-primary text-sm py-2.5 px-4 min-h-[44px] inline-flex items-center justify-center gap-2"
                         >
                             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                             {loading ? 'Switching...' : 'Confirm Switch'}
@@ -125,7 +125,7 @@ const SubtypeSwitcher = () => {
                         <button
                             onClick={() => { setShowConfirm(false); setTargetProfileComplete(null) }}
                             disabled={loading}
-                            className="btn-secondary text-sm py-2 px-4"
+                            className="btn-secondary text-sm py-2.5 px-4 min-h-[44px]"
                         >
                             Cancel
                         </button>

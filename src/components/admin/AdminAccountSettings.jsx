@@ -81,21 +81,21 @@ const AdminAccountSettings = () => {
     return (
         <div className="animate-fade-in">
             {/* Header */}
-            <div className="mb-8">
+            <div className="mb-6 sm:mb-8">
                 <div className="flex items-center gap-3 mb-2">
-                    <div className="w-10 h-10 bg-indigo-500/15 rounded-xl flex items-center justify-center">
+                    <div className="w-10 h-10 flex-shrink-0 bg-indigo-500/15 rounded-xl flex items-center justify-center">
                         <Settings className="w-5 h-5 text-indigo-400" />
                     </div>
                     <div>
-                        <h2 className="text-2xl font-bold text-white">Account Settings</h2>
+                        <h2 className="text-xl sm:text-2xl font-bold text-white">Account Settings</h2>
                         <p className="text-sm text-slate-500">Manage your admin profile and security</p>
                     </div>
                 </div>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
                 {/* Profile Section */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6">
                     <div className="flex items-center gap-3 mb-5">
                         <div className="w-8 h-8 bg-slate-800 rounded-lg flex items-center justify-center">
                             <User className="w-4 h-4 text-slate-300" />
@@ -112,7 +112,7 @@ const AdminAccountSettings = () => {
                                 type="text"
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm"
+                                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-base sm:text-sm"
                                 placeholder="Your display name"
                                 required
                             />
@@ -126,13 +126,13 @@ const AdminAccountSettings = () => {
                                 type="email"
                                 value={currentUser?.email || ''}
                                 disabled
-                                className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-xl text-slate-500 text-sm cursor-not-allowed"
+                                className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-xl text-slate-500 text-base sm:text-sm cursor-not-allowed"
                             />
                             <p className="mt-1.5 text-xs text-slate-600">Email cannot be changed.</p>
                         </div>
 
                         {profileError && (
-                            <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-400">
+                            <div className="flex items-center gap-2 p-3 break-words bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-400">
                                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
                                 {profileError}
                             </div>
@@ -147,7 +147,7 @@ const AdminAccountSettings = () => {
                         <button
                             type="submit"
                             disabled={profileLoading}
-                            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors text-sm font-medium disabled:opacity-50"
+                            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors text-sm font-medium disabled:opacity-50"
                         >
                             {profileLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Save Name'}
                         </button>
@@ -155,7 +155,7 @@ const AdminAccountSettings = () => {
                 </div>
 
                 {/* Password Section */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6">
                     <div className="flex items-center gap-3 mb-5">
                         <div className="w-8 h-8 bg-slate-800 rounded-lg flex items-center justify-center">
                             <Lock className="w-4 h-4 text-slate-300" />
@@ -172,7 +172,7 @@ const AdminAccountSettings = () => {
                                 type="password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm"
+                                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-base sm:text-sm"
                                 placeholder="Min. 8 characters, letters and numbers"
                                 required
                             />
@@ -186,14 +186,14 @@ const AdminAccountSettings = () => {
                                 type="password"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm"
+                                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-base sm:text-sm"
                                 placeholder="Confirm your new password"
                                 required
                             />
                         </div>
 
                         {passwordError && (
-                            <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-400">
+                            <div className="flex items-center gap-2 p-3 break-words bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-400">
                                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
                                 {passwordError}
                             </div>
@@ -208,7 +208,7 @@ const AdminAccountSettings = () => {
                         <button
                             type="submit"
                             disabled={passwordLoading}
-                            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors text-sm font-medium disabled:opacity-50"
+                            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors text-sm font-medium disabled:opacity-50"
                         >
                             {passwordLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Update Password'}
                         </button>

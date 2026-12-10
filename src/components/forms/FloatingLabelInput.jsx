@@ -35,7 +35,7 @@ function FloatingLabelInput({ label, name, value, onChange, type = 'text', icon:
       />
       <label
         className={`
-          absolute transition-all duration-200 pointer-events-none
+          absolute transition-all duration-200 pointer-events-none truncate max-w-[calc(100%-1.5rem)]
           ${isActive
             ? '-top-2.5 left-3 text-xs bg-white px-1 ' + (error ? 'text-red-500' : 'text-primary-600')
             : `top-[14px] ${Icon ? 'left-12' : 'left-4'} text-sm text-gray-400`

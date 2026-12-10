@@ -189,18 +189,18 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
 
     return (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] max-h-[90dvh] overflow-y-auto">
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 sticky top-0 bg-white">
+                <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-gray-100 sticky top-0 z-10 bg-white">
                     <h2 className="text-lg font-semibold text-gray-900">
                         {isEdit ? 'Edit Job Fair Event' : 'New Job Fair Event'}
                     </h2>
-                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+                    <button onClick={onClose} className="-mr-2 p-2.5 sm:p-1 sm:mr-0 flex-shrink-0 rounded-lg text-gray-400 hover:text-gray-600">
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
+                <form onSubmit={handleSubmit} className="px-5 sm:px-6 py-5 space-y-4">
                     {/* Title */}
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -210,7 +210,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                             type="text"
                             value={form.title}
                             onChange={e => set('title', e.target.value)}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                             placeholder="e.g. Mega Job Fair 2026"
                         />
                     </div>
@@ -222,7 +222,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                             value={form.description}
                             onChange={e => set('description', e.target.value)}
                             rows={4}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
+                            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
                             placeholder="Describe the event..."
                         />
                     </div>
@@ -237,7 +237,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                                 type="datetime-local"
                                 value={form.event_date}
                                 onChange={e => set('event_date', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                             />
                         </div>
                         <div>
@@ -246,7 +246,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                                 type="datetime-local"
                                 value={form.end_date}
                                 onChange={e => set('end_date', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                             />
                         </div>
                     </div>
@@ -259,7 +259,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                                 type="datetime-local"
                                 value={form.registration_deadline}
                                 onChange={e => set('registration_deadline', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                             />
                         </div>
                         <div>
@@ -268,7 +268,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                                 type="text"
                                 value={form.location}
                                 onChange={e => set('location', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 placeholder="e.g. San Carlos City Coliseum"
                             />
                         </div>
@@ -283,7 +283,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                             type="text"
                             value={form.companies}
                             onChange={e => set('companies', e.target.value)}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                             placeholder="ACME Corp, TechCo, GreenBuild (comma-separated)"
                         />
                     </div>
@@ -295,7 +295,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                             type="url"
                             value={form.google_form_url}
                             onChange={e => set('google_form_url', e.target.value)}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                             placeholder="https://forms.google.com/..."
                         />
                     </div>
@@ -348,7 +348,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                                 setBannerError('')
                                 set('banner_url', e.target.value)
                             }}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                            className="w-full border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                             placeholder="https://..."
                         />
                         <p className="mt-1 text-xs text-gray-400">
@@ -358,7 +358,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
 
                     {/* Toggles */}
                     <div className="flex flex-col sm:flex-row gap-4 pt-2">
-                        <label className="flex items-center gap-3 cursor-pointer">
+                        <label className="flex items-center gap-3 min-h-[44px] sm:min-h-0 cursor-pointer">
                             <div
                                 onClick={() => set('is_registration_open', !form.is_registration_open)}
                                 className={`w-10 h-6 rounded-full transition-colors relative cursor-pointer ${form.is_registration_open ? 'bg-green-500' : 'bg-gray-300'}`}
@@ -367,7 +367,7 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                             </div>
                             <span className="text-sm text-gray-700">Registration Open</span>
                         </label>
-                        <label className="flex items-center gap-3 cursor-pointer">
+                        <label className="flex items-center gap-3 min-h-[44px] sm:min-h-0 cursor-pointer">
                             <div
                                 onClick={() => set('is_highlighted', !form.is_highlighted)}
                                 className={`w-10 h-6 rounded-full transition-colors relative cursor-pointer ${form.is_highlighted ? 'bg-amber-400' : 'bg-gray-300'}`}
@@ -379,18 +379,18 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex justify-end gap-3 pt-2 border-t border-gray-100 mt-4">
+                    <div className="flex flex-col-reverse min-[400px]:flex-row min-[400px]:justify-end gap-3 pt-4 border-t border-gray-100 mt-4">
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50"
+                            className="px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
                             disabled={saving}
-                            className="btn-primary px-5 py-2 text-sm inline-flex items-center gap-2"
+                            className="btn-primary px-5 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 text-sm inline-flex items-center justify-center gap-2"
                         >
                             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                             {isEdit ? 'Save Changes' : 'Create Event'}

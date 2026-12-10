@@ -135,7 +135,7 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
 
   return (
     <div className="space-y-6">
-      <div className="border border-gray-200 rounded-2xl p-5 space-y-5">
+      <div className="border border-gray-200 rounded-2xl p-4 sm:p-5 space-y-5">
         <div className="flex items-center gap-2">
           <GraduationCap className="w-5 h-5 text-primary-600" />
           <h3 className="text-lg font-semibold text-gray-800">Formal Education</h3>
@@ -191,7 +191,7 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
           />
           {unsavedSchoolName && (
             <button type="button" onClick={continueWithTypedSchool}
-              className="mt-2 text-sm font-medium text-primary-600 underline hover:text-primary-700">
+              className="mt-2 py-2 text-sm font-medium text-primary-600 underline hover:text-primary-700">
               Continue with this name for now
             </button>
           )}
@@ -217,7 +217,7 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
         </AnimatedSection>
 
         <AnimatedSection show={showDidNotGraduate}>
-          <label className="flex items-center gap-2 cursor-pointer mt-1">
+          <label className="flex items-center gap-2 min-h-[44px] cursor-pointer mt-1">
             <input type="checkbox" checked={formData.did_not_graduate || false}
               onChange={(e) => setFormData(prev => ({
                 ...prev,
@@ -258,10 +258,10 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
 
         {trainings.map((training, index) => (
           <div key={index} className="relative p-4 bg-gray-50 rounded-xl mb-4 animate-scale-in">
-            <button type="button" onClick={() => removeTraining(index)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 transition-colors">
+            <button type="button" onClick={() => removeTraining(index)} className="absolute top-1 right-1 p-2.5 text-gray-400 hover:text-red-500 transition-colors">
               <X className="w-5 h-5" />
             </button>
-            <p className="text-sm font-medium text-gray-600 mb-3">Training {index + 1}</p>
+            <p className="text-sm font-medium text-gray-600 mb-3 pr-10">Training {index + 1}</p>
             <div className="space-y-3">
               <FloatingLabelInput label="Training/Vocational Course" name={`training_course_${index}`} value={training.course} onChange={(e) => updateTraining(index, 'course', e.target.value)} />
               <FloatingLabelInput label="Training Institution" name={`training_institution_${index}`} value={training.institution} onChange={(e) => updateTraining(index, 'institution', e.target.value)} />
@@ -270,7 +270,7 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
                 <SearchableSelect label="Certificate Received" name={`training_cert_${index}`} value={training.certificate_level} onChange={(e) => updateTraining(index, 'certificate_level', e.target.value)} options={CERTIFICATE_LEVELS} />
               </div>
               <FloatingLabelInput label="Skills Acquired" name={`training_skills_${index}`} value={training.skills_acquired} onChange={(e) => updateTraining(index, 'skills_acquired', e.target.value)} />
-              <div className="rounded-xl border border-gray-200 bg-white p-4">
+              <div className="rounded-xl border border-gray-200 bg-white p-3 sm:p-4">
                 {!training.certificate_path?.trim() && (
                   <div className="mb-3 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
                     <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -300,7 +300,7 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
         ))}
 
         {trainings.length < 3 && (
-          <button type="button" onClick={addTraining} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+          <button type="button" onClick={addTraining} className="flex items-center gap-2 py-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
             <Plus className="w-4 h-4" /> Add Training
           </button>
         )}

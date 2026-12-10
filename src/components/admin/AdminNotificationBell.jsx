@@ -111,7 +111,7 @@ const AdminNotificationBell = ({
             {/* Dropdown */}
             {open && (
                 <div
-                    className="absolute right-0 mt-2 w-96 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-50 overflow-hidden animate-fade-in"
+                    className="fixed inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 mt-2 sm:w-96 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-50 overflow-hidden animate-fade-in"
                     role="menu"
                     aria-label="Admin notifications"
                 >
@@ -130,7 +130,7 @@ const AdminNotificationBell = ({
                     </div>
 
                     {/* List */}
-                    <div className="max-h-[420px] overflow-y-auto">
+                    <div className="max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto overscroll-contain">
                         {loading ? (
                             <div className="flex items-center justify-center py-12">
                                 <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />

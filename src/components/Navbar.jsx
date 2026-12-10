@@ -37,6 +37,11 @@ const Navbar = () => {
         return () => unsubscribe()
     }, [currentUser, shouldLoadRealtimeCounts])
 
+    // Close the mobile menu whenever the route changes.
+    useEffect(() => {
+        setMobileMenuOpen(false)
+    }, [location.pathname])
+
     const handleLogout = async () => {
         try {
             await logout()
@@ -72,26 +77,26 @@ const Navbar = () => {
     return (
         <nav className="bg-white/80 backdrop-blur-md border-b border-gray-200 sticky top-0 z-50">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex justify-between h-16">
+                <div className="flex justify-between items-center h-16 gap-2">
                     {/* Logo */}
-                    <div className="flex items-center">
-                        <Link to="/" className="flex items-center gap-3">
+                    <div className="flex items-center min-w-0">
+                        <Link to="/" className="flex items-center gap-3 min-w-0">
                             <img
                                 src="/peso-logo.png"
                                 alt="PESO Connect"
-                                className="h-10 w-auto"
+                                className="h-9 sm:h-10 w-auto flex-shrink-0"
                             />
-                            <span className="text-xl font-bold gradient-text hidden sm:block">PESO Connect</span>
+                            <span className="text-xl font-bold gradient-text hidden xl:block whitespace-nowrap">PESO Connect</span>
                         </Link>
                     </div>
 
                     {/* Desktop Navigation */}
-                    <div className="hidden md:flex items-center gap-1">
+                    <div className="hidden lg:flex items-center gap-1 min-w-0">
                         {navLinks.map((link) => (
                             <Link
                                 key={link.path}
                                 to={link.path}
-                                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${isActive(link.path)
+                                className={`px-3 xl:px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-200 ${isActive(link.path)
                                     ? 'bg-primary-100 text-primary-700'
                                     : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                                     }`}
@@ -103,7 +108,7 @@ const Navbar = () => {
                             <Link
                                 key={link.path}
                                 to={link.path}
-                                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${isActive(link.path)
+                                className={`px-3 xl:px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-200 ${isActive(link.path)
                                     ? 'bg-primary-100 text-primary-700'
                                     : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                                     }`}
@@ -114,11 +119,11 @@ const Navbar = () => {
                     </div>
 
                     {/* Right side */}
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
                         {currentUser ? (
                             <>
                                 {/* Messages */}
-                                <Link to="/messages" className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors relative">
+                                <Link to="/messages" aria-label={unreadCount > 0 ? `Messages, ${unreadCount} unread` : 'Messages'} className="p-2.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors relative">
                                     <MessageSquare className="w-5 h-5" />
                                     {unreadCount > 0 && (
                                         <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-medium">
@@ -131,9 +136,9 @@ const Navbar = () => {
                                 {shouldLoadRealtimeCounts && <NotificationBell />}
 
                                 {/* User Menu */}
-                                <div className="flex items-center gap-3">
-                                    <div className="hidden sm:block text-right">
-                                        <p className="text-sm font-medium text-gray-900">{userData?.display_name || userData?.full_name || userData?.name || 'User'}</p>
+                                <div className="flex items-center gap-1 sm:gap-3">
+                                    <div className="hidden xl:block text-right max-w-[10rem]">
+                                        <p className="text-sm font-medium text-gray-900 truncate">{userData?.display_name || userData?.full_name || userData?.name || 'User'}</p>
                                         <div className="text-xs text-gray-500 capitalize flex items-center justify-end gap-1 flex-wrap">
                                             {userData?.subtype || userData?.role}
                                             {userData?.is_verified && (
@@ -145,7 +150,8 @@ const Navbar = () => {
                                     </div>
                                     <Link
                                         to="/dashboard"
-                                        className="w-10 h-10 rounded-full flex items-center justify-center shadow-lg shadow-primary-500/25 overflow-hidden"
+                                        aria-label="Dashboard"
+                                        className="w-10 h-10 flex-shrink-0 rounded-full flex items-center justify-center shadow-lg shadow-primary-500/25 overflow-hidden"
                                     >
                                         {userData?.profile_photo ? (
                                             <img
@@ -161,14 +167,16 @@ const Navbar = () => {
                                     </Link>
                                     <Link
                                         to="/settings"
-                                        className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                                        aria-label="Settings"
+                                        className="hidden lg:inline-flex p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
                                         title="Settings"
                                     >
                                         <Settings className="w-5 h-5" />
                                     </Link>
                                     <button
                                         onClick={handleLogout}
-                                        className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                        aria-label="Logout"
+                                        className="hidden lg:inline-flex p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                         title="Logout"
                                     >
                                         <LogOut className="w-5 h-5" />
@@ -177,10 +185,10 @@ const Navbar = () => {
                             </>
                         ) : (
                             <div className="flex items-center gap-2">
-                                <Link to="/login" className="btn-secondary text-sm py-2 px-4">
+                                <Link to="/login" className="btn-secondary text-sm py-2 px-3 sm:px-4 whitespace-nowrap">
                                     Sign In
                                 </Link>
-                                <Link to="/register" className="btn-primary text-sm py-2 px-4">
+                                <Link to="/register" className="btn-primary text-sm py-2 px-3 sm:px-4 whitespace-nowrap hidden min-[340px]:inline-block">
                                     Register
                                 </Link>
                             </div>
@@ -189,7 +197,10 @@ const Navbar = () => {
                         {/* Mobile menu button */}
                         <button
                             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                            className="md:hidden p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
+                            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+                            aria-expanded={mobileMenuOpen}
+                            aria-controls="mobile-nav"
+                            className="lg:hidden p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
                         >
                             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
                         </button>
@@ -198,7 +209,20 @@ const Navbar = () => {
 
                 {/* Mobile Navigation */}
                 {mobileMenuOpen && (
-                    <div className="md:hidden py-4 border-t border-gray-100">
+                    <div id="mobile-nav" className="lg:hidden py-3 border-t border-gray-100 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
+                        {currentUser && (
+                            <div className="flex items-center gap-3 px-4 py-3 mb-2 rounded-xl bg-gray-50">
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-semibold text-gray-900 truncate">{userData?.display_name || userData?.full_name || userData?.name || 'User'}</p>
+                                    <p className="text-xs text-gray-500 capitalize">{userData?.subtype || userData?.role}</p>
+                                </div>
+                                {userData?.is_verified && (
+                                    userData?.profile_modified_since_verification
+                                        ? <PendingReverificationBadge variant="compact" />
+                                        : <span className="text-xs font-medium text-green-700 bg-green-100 rounded-full px-2 py-0.5">Verified</span>
+                                )}
+                            </div>
+                        )}
                         <div className="space-y-1">
                             {navLinks.map((link) => (
                                 <Link
@@ -228,7 +252,42 @@ const Navbar = () => {
                                     {link.label}
                                 </Link>
                             ))}
+                            {!currentUser && (
+                                <Link
+                                    to="/register"
+                                    className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-primary-700 hover:bg-primary-50 min-[340px]:hidden"
+                                >
+                                    <User className="w-5 h-5" />
+                                    Register
+                                </Link>
+                            )}
                         </div>
+                        {currentUser && (
+                            <div className="mt-2 pt-2 border-t border-gray-100 space-y-1">
+                                <Link
+                                    to="/dashboard"
+                                    className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${isActive('/dashboard') ? 'bg-primary-100 text-primary-700' : 'text-gray-600 hover:bg-gray-100'}`}
+                                >
+                                    <User className="w-5 h-5" />
+                                    Dashboard
+                                </Link>
+                                <Link
+                                    to="/settings"
+                                    className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${isActive('/settings') ? 'bg-primary-100 text-primary-700' : 'text-gray-600 hover:bg-gray-100'}`}
+                                >
+                                    <Settings className="w-5 h-5" />
+                                    Settings
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-all"
+                                >
+                                    <LogOut className="w-5 h-5" />
+                                    Logout
+                                </button>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

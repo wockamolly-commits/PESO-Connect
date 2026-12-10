@@ -97,13 +97,13 @@ function SearchableSelect({ label, name, value, onChange, options, grouped = fal
         `}
       >
         {/* Only show text when there's a value — the label serves as placeholder when empty */}
-        <span className={hasValue ? 'text-gray-900' : 'text-transparent select-none'}>
+        <span className={`min-w-0 truncate ${value ? 'pr-6' : ''} ${hasValue ? 'text-gray-900' : 'text-transparent select-none'}`}>
           {hasValue ? displayValue : '\u00A0'}
         </span>
       </div>
       <label
         className={`
-          absolute transition-all duration-200 pointer-events-none
+          absolute transition-all duration-200 pointer-events-none truncate max-w-[calc(100%-4rem)]
           ${isActive
             ? '-top-2.5 left-3 text-xs bg-white px-1 ' + (error ? 'text-red-500' : 'text-primary-600')
             : `top-[14px] ${Icon ? 'left-12' : 'left-4'} text-sm text-gray-400`
@@ -116,12 +116,12 @@ function SearchableSelect({ label, name, value, onChange, options, grouped = fal
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); handleSelect('') }}
-          className="absolute right-10 top-[14px] text-gray-400 hover:text-gray-600"
+          className="absolute right-8 top-1.5 p-2.5 text-gray-400 hover:text-gray-600"
         >
           <X className="w-4 h-4" />
         </button>
       )}
-      <ChevronDown className={`absolute right-4 top-[14px] w-5 h-5 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+      <ChevronDown className={`absolute right-4 top-[14px] w-5 h-5 text-gray-400 transition-transform pointer-events-none ${isOpen ? 'rotate-180' : ''}`} />
 
       {error && (
         <p className="mt-1 text-sm text-red-500 flex items-center gap-1">
@@ -145,7 +145,7 @@ function SearchableSelect({ label, name, value, onChange, options, grouped = fal
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Type to search..."
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg outline-none focus:border-primary-400"
+                className="w-full pl-9 pr-3 py-2 text-base sm:text-sm border border-gray-200 rounded-lg outline-none focus:border-primary-400"
               />
             </div>
           </div>
@@ -161,7 +161,7 @@ function SearchableSelect({ label, name, value, onChange, options, grouped = fal
                       key={ci}
                       type="button"
                       onClick={() => handleSelect(course)}
-                      className={`w-full text-left px-4 py-2 text-sm hover:bg-primary-50 transition-colors ${value === course ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700'}`}
+                      className={`w-full text-left px-4 py-3 sm:py-2 text-sm hover:bg-primary-50 transition-colors ${value === course ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700'}`}
                     >
                       {course}
                     </button>
@@ -177,7 +177,7 @@ function SearchableSelect({ label, name, value, onChange, options, grouped = fal
                     key={i}
                     type="button"
                     onClick={() => handleSelect(optValue)}
-                    className={`w-full text-left px-4 py-2 text-sm hover:bg-primary-50 transition-colors ${value === optValue ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700'}`}
+                    className={`w-full text-left px-4 py-3 sm:py-2 text-sm hover:bg-primary-50 transition-colors ${value === optValue ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700'}`}
                   >
                     {optLabel}
                   </button>

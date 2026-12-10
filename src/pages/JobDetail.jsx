@@ -360,12 +360,12 @@ const JobDetail = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+            <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
                 <div className="max-w-4xl mx-auto">
                     <div className="h-4 w-24 bg-gray-200 rounded animate-pulse mb-6" />
                     <div className="card animate-pulse">
                         <div className="h-8 w-3/4 bg-gray-200 rounded mb-4" />
-                        <div className="flex gap-4 mb-6">
+                        <div className="flex flex-wrap gap-3 sm:gap-4 mb-6">
                             <div className="h-5 w-32 bg-gray-200 rounded" />
                             <div className="h-5 w-24 bg-gray-200 rounded" />
                             <div className="h-5 w-28 bg-gray-200 rounded" />
@@ -384,23 +384,23 @@ const JobDetail = () => {
     if (!job) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-white p-4">
-                <div className="card max-w-md text-center">
+                <div className="card w-full max-w-md text-center">
                     <AlertCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                     <h2 className="text-xl font-semibold text-gray-900 mb-2">Job Not Found</h2>
                     <p className="text-gray-600 mb-4">This job listing may have been removed or does not exist.</p>
-                    <Link to="/jobs" className="btn-primary">Browse Jobs</Link>
+                    <Link to="/jobs" className="btn-primary inline-block">Browse Jobs</Link>
                 </div>
             </div>
         )
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white pt-6 sm:pt-8 pb-28 md:pb-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl mx-auto">
                 {/* Back Button */}
                 <button
                     onClick={() => navigate(-1)}
-                    className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6 transition-colors"
+                    className="flex items-center gap-2 py-2 text-gray-600 hover:text-gray-900 mb-3 sm:mb-4 transition-colors"
                 >
                     <ArrowLeft className="w-5 h-5" />
                     Back to listings
@@ -408,10 +408,10 @@ const JobDetail = () => {
 
                 {/* Success Message */}
                 {success && (
-                    <div className="card bg-green-50 border-green-200 mb-6 animate-fade-in">
+                    <div className="card bg-green-50 border-green-200 mb-4 sm:mb-6 animate-fade-in">
                         <div className="flex items-center gap-3">
-                            <CheckCircle className="w-6 h-6 text-green-600" />
-                            <div>
+                            <CheckCircle className="w-6 h-6 text-green-600 flex-shrink-0" />
+                            <div className="min-w-0">
                                 <p className="font-semibold text-green-800">Application Submitted!</p>
                                 <p className="text-green-700 text-sm">Your application has been sent to the employer.</p>
                             </div>
@@ -420,17 +420,17 @@ const JobDetail = () => {
                 )}
 
                 {/* Job Header */}
-                <div className="card mb-6">
-                    <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
-                        <div className="flex items-start gap-4">
+                <div className="card mb-4 sm:mb-6">
+                    <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 md:gap-6">
+                        <div className="flex items-start gap-3 sm:gap-4 min-w-0">
                             <EmployerAvatar
                                 job={job}
-                                className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg"
+                                className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0"
                                 fallbackClassName="bg-gradient-to-br from-primary-400 to-primary-600 text-white"
                                 textClassName="text-2xl font-bold"
                             />
-                            <div>
-                                <h1 className="text-2xl font-bold text-gray-900 mb-1">{job.title}</h1>
+                            <div className="min-w-0">
+                                <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1 break-words">{job.title}</h1>
                                 {job.employer_id ? (
                                     <Link to={`/profile/${job.employer_id}`} className="text-gray-600 mb-3 hover:text-primary-600 transition-colors inline-block">
                                         {getEmployerDisplayName(job)}
@@ -438,7 +438,7 @@ const JobDetail = () => {
                                 ) : (
                                     <p className="text-gray-600 mb-3">{getEmployerDisplayName(job)}</p>
                                 )}
-                                <div className="flex flex-wrap gap-4 text-sm text-gray-500">
+                                <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-gray-500">
                                     <span className="flex items-center gap-1">
                                         <MapPin className="w-4 h-4" />
                                         {job.location}
@@ -462,7 +462,7 @@ const JobDetail = () => {
                                 </div>
                             </div>
                         </div>
-                        <div className="flex flex-col items-end gap-2">
+                        <div className="flex flex-row flex-wrap items-center md:flex-col md:items-end gap-2 flex-shrink-0">
                             <div className="flex items-center gap-2">
                                 <span className={`badge ${job.filter_mode === 'strict' ? 'badge-info' : 'badge-success'}`}>
                                     {job.filter_mode} matching
@@ -470,7 +470,7 @@ const JobDetail = () => {
                                 {currentUser && isJobseeker() && (
                                     <button
                                         onClick={toggleSaveJob}
-                                        className={`p-2 rounded-lg transition-colors ${isSaved
+                                        className={`p-3 md:p-2 rounded-lg transition-colors ${isSaved
                                             ? 'text-primary-600 bg-primary-50'
                                             : 'text-gray-400 hover:text-primary-600 hover:bg-primary-50'
                                             }`}
@@ -487,9 +487,9 @@ const JobDetail = () => {
                     </div>
                 </div>
 
-                <div className="grid md:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
                     {/* Main Content */}
-                    <div className="md:col-span-2 space-y-6">
+                    <div className="md:col-span-2 space-y-4 sm:space-y-6 min-w-0">
                         {/* Description */}
                         <div className="card">
                             <h2 className="text-lg font-semibold text-gray-900 mb-4">Job Description</h2>
@@ -580,12 +580,12 @@ const JobDetail = () => {
                     </div>
 
                     {/* Sidebar */}
-                    <div className="space-y-6">
+                    <div className="space-y-4 sm:space-y-6 min-w-0">
                         {/* AI Match Analysis */}
                         {isJobseeker() && (
                             <div className="card overflow-hidden border-indigo-100 bg-gradient-to-br from-indigo-50/30 via-white to-purple-50/20 p-0">
                                 {/* Header */}
-                                <div className="px-5 pt-5 pb-3 flex items-center justify-between">
+                                <div className="px-4 sm:px-5 pt-4 sm:pt-5 pb-3 flex items-center justify-between">
                                     <div className="flex items-center gap-2">
                                         <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center">
                                             <Sparkles className="w-4 h-4 text-white" />
@@ -597,13 +597,13 @@ const JobDetail = () => {
                                     </div>
                                 </div>
 
-                                <div className="px-5 pb-5">
+                                <div className="px-4 sm:px-5 pb-4 sm:pb-5">
                                     {matchError ? (
                                         <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-sm">
                                             <p className="text-red-700">We couldn't compute a match right now.</p>
                                             <button
                                                 onClick={refetch}
-                                                className="text-red-600 font-medium mt-1 hover:text-red-800"
+                                                className="text-red-600 font-medium mt-1 py-2 hover:text-red-800"
                                             >
                                                 Retry
                                             </button>
@@ -667,7 +667,7 @@ const JobDetail = () => {
                                                 <div className="text-center pt-2">
                                                     <button
                                                         onClick={loadExplanation}
-                                                        className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-sm font-medium rounded-lg hover:shadow-lg transition-all"
+                                                        className="inline-flex items-center gap-2 px-4 py-2.5 sm:py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-sm font-medium rounded-lg hover:shadow-lg transition-all"
                                                     >
                                                         <Sparkles className="w-4 h-4" />
                                                         Explain My Match
@@ -692,7 +692,7 @@ const JobDetail = () => {
                                                         ].map((row) => (
                                                             <div key={row.key}>
                                                                 <div className="flex items-center justify-between text-xs mb-0.5">
-                                                                    <span className="font-medium text-gray-700">{row.label}</span>
+                                                                    <span className="font-medium text-gray-700 min-w-0">{row.label}</span>
                                                                     <span className={`font-semibold ${row.textClass}`}>{row.data?.percent ?? 0}%</span>
                                                                 </div>
                                                                 <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -830,7 +830,7 @@ const JobDetail = () => {
                                 <div className="text-center">
                                     <User className="w-10 h-10 text-gray-300 mx-auto mb-3" />
                                     <p className="text-gray-600 mb-4">Sign in to apply for this job</p>
-                                    <Link to="/login" className="btn-primary w-full">Sign In</Link>
+                                    <Link to="/login" className="btn-primary w-full block text-center">Sign In</Link>
                                 </div>
                             ) : !isJobseeker() ? (
                                 <div className="text-center">
@@ -841,7 +841,7 @@ const JobDetail = () => {
                                 <div className="text-center">
                                     <CheckCircle className="w-10 h-10 text-green-500 mx-auto mb-3" />
                                     <p className="text-green-700 font-medium">You have already applied</p>
-                                    <Link to="/my-applications" className="text-primary-600 text-sm hover:underline mt-2 inline-block">
+                                    <Link to="/my-applications" className="text-primary-600 text-sm hover:underline mt-1 py-2 inline-block">
                                         View your applications
                                     </Link>
                                 </div>
@@ -857,7 +857,7 @@ const JobDetail = () => {
                                     <p className="text-sm text-gray-400 mt-1">Deadline was {new Date(job.deadline).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
                                 </div>
                             ) : showApplyForm ? (
-                                <div>
+                                <div id="apply-form" className="scroll-mt-20">
                                     <h3 className="font-semibold text-gray-900 mb-4">Apply for this position</h3>
 
                                     {error && (
@@ -904,11 +904,11 @@ const JobDetail = () => {
                                         {userData?.resume_url && useProfileResume ? (
                                             <div>
                                                 <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-xl">
-                                                    <CheckCircle className="w-4 h-4 text-green-600" />
-                                                    <span className="text-sm text-green-700 flex-1">Using your saved resume</span>
+                                                    <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
+                                                    <span className="text-sm text-green-700 flex-1 min-w-0">Using your saved resume</span>
                                                     <ResumeLink
                                                         resumePath={userData.resume_url}
-                                                        className="text-sm text-primary-600 hover:underline"
+                                                        className="text-sm text-primary-600 hover:underline py-1 px-1"
                                                     >
                                                         View
                                                     </ResumeLink>
@@ -916,7 +916,7 @@ const JobDetail = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => setUseProfileResume(false)}
-                                                    className="text-sm text-primary-600 hover:text-primary-700 mt-2"
+                                                    className="text-sm text-primary-600 hover:text-primary-700 mt-1 py-2"
                                                 >
                                                     Upload a different resume
                                                 </button>
@@ -930,7 +930,7 @@ const JobDetail = () => {
                                                             setUseProfileResume(true)
                                                             setApplicationResumeUrl('')
                                                         }}
-                                                        className="text-sm text-primary-600 hover:text-primary-700 mb-2"
+                                                        className="text-sm text-primary-600 hover:text-primary-700 mb-1 py-2"
                                                     >
                                                         Use saved resume instead
                                                     </button>
@@ -948,7 +948,7 @@ const JobDetail = () => {
                                         )}
                                     </div>
 
-                                    <div className="flex gap-2">
+                                    <div className="flex flex-col-reverse sm:flex-row md:flex-col-reverse lg:flex-row gap-2">
                                         <button
                                             onClick={() => {
                                                 setShowApplyForm(false)
@@ -1048,19 +1048,19 @@ const JobDetail = () => {
                 {/* Confirmation Modal */}
                 {showConfirmModal && (
                     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Confirm application">
-                        <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+                        <div className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl max-h-[90dvh] overflow-y-auto">
                             <h3 className="text-lg font-bold text-gray-900 mb-4">Confirm Application</h3>
 
                             <div className="space-y-3 mb-6">
                                 <div className="p-3 bg-gray-50 rounded-lg">
                                     <p className="text-xs text-gray-500">Position</p>
-                                    <p className="font-medium text-gray-900">{job.title}</p>
+                                    <p className="font-medium text-gray-900 break-words">{job.title}</p>
                                 </div>
 
                                 <div className="p-3 bg-gray-50 rounded-lg">
                                     <p className="text-xs text-gray-500">Applicant</p>
                                     <p className="font-medium text-gray-900">{userData?.display_name || userData?.full_name || userData?.name}</p>
-                                    <p className="text-sm text-gray-600">{userData?.email}</p>
+                                    <p className="text-sm text-gray-600 break-all">{userData?.email}</p>
                                 </div>
 
                                 <div className="p-3 bg-gray-50 rounded-lg">
@@ -1090,19 +1090,19 @@ const JobDetail = () => {
                                 {coverLetter.trim() && (
                                     <div className="p-3 bg-gray-50 rounded-lg">
                                         <p className="text-xs text-gray-500">Cover Letter</p>
-                                        <p className="text-sm text-gray-700 whitespace-pre-wrap">{coverLetter}</p>
+                                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">{coverLetter}</p>
                                     </div>
                                 )}
 
                                 {justification && (
                                     <div className="p-3 bg-gray-50 rounded-lg">
                                         <p className="text-xs text-gray-500">Justification</p>
-                                        <p className="text-sm text-gray-700">{justification}</p>
+                                        <p className="text-sm text-gray-700 break-words">{justification}</p>
                                     </div>
                                 )}
                             </div>
 
-                            <div className="flex gap-2">
+                            <div className="flex flex-col-reverse sm:flex-row gap-2">
                                 <button
                                     onClick={() => setShowConfirmModal(false)}
                                     className="btn-secondary flex-1"
@@ -1130,9 +1130,20 @@ const JobDetail = () => {
 
                 {/* Sticky Mobile Apply Button */}
                 {currentUser && isJobseeker() && !hasApplied && job?.status === 'open' && !showApplyForm && !showConfirmModal && (
-                    <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 shadow-lg md:hidden z-40">
+                    <div className="fixed bottom-0 left-0 right-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-200 shadow-lg md:hidden z-40">
                         <button
-                            onClick={() => setShowApplyForm(true)}
+                            onClick={() => {
+                                setShowApplyForm(true)
+                                // On phones the form sits below the description;
+                                // bring it into view once it has rendered.
+                                requestAnimationFrame(() => {
+                                    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+                                    document.getElementById('apply-form')?.scrollIntoView?.({
+                                        behavior: reduceMotion ? 'auto' : 'smooth',
+                                        block: 'start',
+                                    })
+                                })
+                            }}
                             disabled={!isVerified() || (job.filter_mode === 'strict' && !checkSkillMatch())}
                             className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                             aria-label={`Apply now for ${job.title}`}

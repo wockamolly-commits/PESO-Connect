@@ -110,7 +110,7 @@ function Step3ContactEmployment({ formData, handleChange, setFormData, errors = 
 
       <div className="pt-4 border-t border-gray-200">
         <h3 className="text-lg font-semibold text-gray-800 mb-4">Employment Status</h3>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
           {['Employed', 'Unemployed', 'Self-Employed'].map(status => (
             <button key={status} type="button" onClick={() => handleEmploymentStatusChange(status)}
               className={`p-3 rounded-xl border-2 text-center text-sm transition-all duration-200 ${formData.employment_status === status ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>

@@ -83,12 +83,12 @@ function Step2PersonalInfo({ formData, handleChange, setFormData, errors = {} })
               Disability Type <span className="text-red-500">*</span>
               <Tooltip text="Select all types of disability that apply to you." />
             </label>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
               {DISABILITY_TYPES.map(type => (
-                <label key={type} className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors">
+                <label key={type} className="flex items-center gap-2 min-h-[44px] p-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors">
                   <input type="checkbox" checked={(formData.disability_type || []).includes(type)} onChange={() => handleDisabilityToggle(type)}
-                    className="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-                  <span className="text-sm text-gray-700">{type}</span>
+                    className="w-5 h-5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+                  <span className="min-w-0 break-words text-sm text-gray-700">{type}</span>
                 </label>
               ))}
             </div>

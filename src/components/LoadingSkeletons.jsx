@@ -1,20 +1,20 @@
 const Skeleton = ({ className = '' }) => (
-    <div className={`animate-pulse bg-gray-200 rounded ${className}`} />
+    <div className={`animate-pulse bg-gray-200 rounded max-w-full ${className}`} />
 )
 
 export const CardSkeleton = () => (
     <div className="card animate-pulse">
         <div className="flex items-start gap-4">
             <div className="w-14 h-14 bg-gray-200 rounded-2xl flex-shrink-0" />
-            <div className="flex-1 space-y-3">
+            <div className="flex-1 min-w-0 space-y-3">
                 <Skeleton className="h-5 w-3/4" />
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
                     <Skeleton className="h-4 w-24" />
                     <Skeleton className="h-4 w-20" />
                     <Skeleton className="h-4 w-28" />
                 </div>
             </div>
-            <Skeleton className="h-6 w-20 rounded-full" />
+            <Skeleton className="h-6 w-16 sm:w-20 rounded-full flex-shrink-0" />
         </div>
     </div>
 )
@@ -23,12 +23,12 @@ export const JobCardSkeleton = () => (
     <div className="card animate-pulse">
         <div className="flex flex-col md:flex-row md:items-center gap-4">
             <div className="w-14 h-14 bg-gray-200 rounded-2xl flex-shrink-0" />
-            <div className="flex-1 space-y-3">
+            <div className="flex-1 min-w-0 space-y-3">
                 <div className="flex items-center gap-2">
-                    <Skeleton className="h-5 w-48" />
+                    <Skeleton className="h-5 w-48 min-w-0 shrink" />
                     <Skeleton className="h-5 w-16 rounded-full" />
                 </div>
-                <div className="flex flex-wrap gap-4">
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
                     <Skeleton className="h-4 w-28" />
                     <Skeleton className="h-4 w-24" />
                     <Skeleton className="h-4 w-32" />
@@ -49,7 +49,7 @@ export const StatCardSkeleton = () => (
 
 export const ProfileSkeleton = () => (
     <div className="card animate-pulse">
-        <div className="flex flex-col items-center mb-8 pb-8 border-b border-gray-100">
+        <div className="flex flex-col items-center mb-6 pb-6 sm:mb-8 sm:pb-8 border-b border-gray-100">
             <div className="w-24 h-24 bg-gray-200 rounded-full mb-4" />
             <Skeleton className="h-6 w-40 mb-2" />
             <Skeleton className="h-4 w-48 mb-2" />
@@ -84,14 +84,14 @@ export const TableRowSkeleton = () => (
 )
 
 export const AdminCardSkeleton = () => (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 animate-pulse">
+    <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 animate-pulse">
         <div className="flex items-center gap-4">
             <div className="w-11 h-11 bg-slate-800 rounded-xl flex-shrink-0" />
-            <div className="flex-1 space-y-2">
-                <div className="h-5 w-48 bg-slate-800 rounded" />
-                <div className="h-4 w-64 bg-slate-800 rounded" />
+            <div className="flex-1 min-w-0 space-y-2">
+                <div className="h-5 w-48 max-w-full bg-slate-800 rounded" />
+                <div className="h-4 w-64 max-w-full bg-slate-800 rounded" />
             </div>
-            <div className="h-6 w-20 bg-slate-800 rounded-lg" />
+            <div className="h-6 w-16 sm:w-20 bg-slate-800 rounded-lg flex-shrink-0" />
         </div>
     </div>
 )
@@ -122,7 +122,7 @@ export const ConversationListSkeleton = () => (
             {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="px-4 py-3 flex items-center gap-3 border-b border-gray-100 animate-pulse">
                     <div className="w-11 h-11 bg-gray-200 rounded-full flex-shrink-0" />
-                    <div className="flex-1 space-y-2">
+                    <div className="flex-1 min-w-0 space-y-2">
                         <Skeleton className="h-4 w-32" />
                         <Skeleton className="h-3 w-48" />
                     </div>

@@ -40,7 +40,7 @@ const CameraCapture = ({ pose, onCapture }) => {
     return (
         <div className="space-y-3">
             {pose && <p className="rounded-xl bg-primary-50 p-3 text-sm font-medium text-primary-800">{pose}</p>}
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-gray-900">
+            <div className="relative mx-auto aspect-[4/3] w-full max-h-[60dvh] max-w-[80dvh] overflow-hidden rounded-xl bg-gray-900">
                 {!captured && status === 'starting' && (
                     <div className="absolute inset-0 flex items-center justify-center text-white">
                         <Loader2 className="h-8 w-8 animate-spin" aria-label="Starting camera" />
@@ -54,12 +54,12 @@ const CameraCapture = ({ pose, onCapture }) => {
                 )}
             </div>
             {!captured && status === 'live' && (
-                <button type="button" onClick={capture} className="btn-primary flex items-center gap-2">
+                <button type="button" onClick={capture} className="btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 sm:w-auto">
                     <Camera className="h-5 w-5" /> Take photo
                 </button>
             )}
             {captured && (
-                <button type="button" onClick={retake} className="btn-secondary flex items-center gap-2">
+                <button type="button" onClick={retake} className="btn-secondary flex min-h-[44px] w-full items-center justify-center gap-2 sm:w-auto">
                     <RotateCcw className="h-5 w-5" /> Retake
                 </button>
             )}

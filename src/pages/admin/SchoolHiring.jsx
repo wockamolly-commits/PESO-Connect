@@ -53,11 +53,11 @@ const formatTime = date => date.toLocaleTimeString([], { hour: 'numeric', minute
 
 function StatCard({ icon: Icon, label, value, color, bg }) {
   return (
-    <div className="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 flex items-center gap-4">
+    <div className="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
       <div className={`w-12 h-12 ${bg} rounded-xl flex items-center justify-center flex-shrink-0`}>
         <Icon className={`w-6 h-6 ${color}`} />
       </div>
-      <div>
+      <div className="min-w-0">
         <p className="text-2xl font-bold text-white">{value.toLocaleString()}</p>
         <p className="text-sm font-medium text-slate-300">{label}</p>
       </div>
@@ -76,8 +76,8 @@ function Breakdown({ school }) {
       </p>
       <ul className="space-y-1.5">
         {school.breakdown.map((line, i) => (
-          <li key={i} className="flex items-center justify-between gap-3 text-sm bg-slate-800/60 border border-slate-700/50 rounded-lg px-3 py-2">
-            <span className="min-w-0 truncate text-slate-200">
+          <li key={i} className="flex items-start sm:items-center justify-between gap-3 text-sm bg-slate-800/60 border border-slate-700/50 rounded-lg px-3 py-2">
+            <span className="min-w-0 break-words sm:truncate text-slate-200">
               {line.job_title || 'Untitled position'}
               <span className="text-slate-500"> at </span>
               {line.employer_name || 'Unknown employer'}
@@ -178,18 +178,18 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
   if (!loaded) {
     if (!fetching && error) {
       return (
-        <div className="flex flex-col items-center justify-center py-32 text-center">
+        <div className="flex flex-col items-center justify-center py-20 sm:py-32 px-4 text-center">
           <AlertTriangle className="w-10 h-10 text-amber-400 mb-3" />
           <p className="text-slate-300 font-semibold mb-1">Could not load school hiring</p>
           <p className="text-slate-500 text-sm mb-4 max-w-sm">{error}</p>
-          <button onClick={() => load()} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors">
+          <button onClick={() => load()} className="flex items-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors">
             <RefreshCw className="w-4 h-4" /> Retry
           </button>
         </div>
       )
     }
     return (
-      <div className="flex items-center justify-center py-40">
+      <div className="flex items-center justify-center py-24 sm:py-40">
         <Loader2 className="w-8 h-8 animate-spin text-indigo-400" aria-label="Loading school hiring" />
       </div>
     )
@@ -218,20 +218,20 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <GraduationCap className="w-6 h-6 text-indigo-400" />
+            <GraduationCap className="w-6 h-6 text-indigo-400 flex-shrink-0" />
             School Hiring
           </h2>
           <p className="text-slate-400 text-sm mt-1">
             Jobseekers hired, ranked by the school they came from.
           </p>
         </div>
-        <div className="flex flex-col items-end gap-1 flex-shrink-0">
+        <div className="flex flex-col items-start sm:items-end gap-1 sm:flex-shrink-0">
           <button
             onClick={() => load()}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm transition-colors border border-slate-700"
+            className="flex items-center gap-2 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm transition-colors border border-slate-700"
           >
             <RefreshCw className="w-4 h-4" /> Refresh
           </button>
@@ -250,7 +250,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
 
       {/* Graduates only */}
       <div>
-        <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-200 cursor-pointer">
+        <label className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-sm font-medium text-slate-200 cursor-pointer">
           <input
             type="checkbox"
             checked={graduatesOnly}
@@ -270,7 +270,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
       </div>
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Residence group" className="flex flex-wrap gap-2 border-b border-slate-800">
+      <div role="tablist" aria-label="Residence group" className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap sm:flex-wrap gap-2 border-b border-slate-800 overflow-x-auto">
         {GROUPS.map((group, index) => {
           const selected = group.id === activeGroup
           return (
@@ -285,7 +285,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
               tabIndex={selected ? 0 : -1}
               onClick={() => setActiveGroup(group.id)}
               onKeyDown={e => onTabKeyDown(e, index)}
-              className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              className={`flex-shrink-0 whitespace-nowrap px-3 sm:px-4 py-3 sm:py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
                 selected ? 'border-indigo-500 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -325,7 +325,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
                   <button
                     type="button"
                     onClick={onOpenSchools}
-                    className="mt-2 text-indigo-300 hover:text-indigo-200 underline underline-offset-2"
+                    className="mt-2 py-2 sm:py-0 text-indigo-300 hover:text-indigo-200 underline underline-offset-2"
                   >
                     Review schools
                   </button>
@@ -333,10 +333,10 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
               </div>
             )}
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h3 className="text-base font-semibold text-white">Schools ranked by hires</h3>
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
@@ -344,7 +344,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
                     onChange={e => setSearch(e.target.value)}
                     placeholder="Search schools"
                     aria-label="Search schools"
-                    className="pl-9 pr-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm text-slate-200 placeholder-slate-500"
+                    className="w-full sm:w-auto pl-9 pr-3 py-2.5 sm:py-2 rounded-xl bg-slate-800 border border-slate-700 text-base sm:text-sm text-slate-200 placeholder-slate-500"
                   />
                 </div>
               </div>
@@ -361,7 +361,7 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
                     <caption className="sr-only">Schools ranked by successful hires, {activeLabel}</caption>
                     <thead>
                       <tr className="text-xs uppercase text-slate-500 border-b border-slate-800">
-                        <th scope="col" className="py-2 pr-3 w-16">Rank</th>
+                        <th scope="col" className="py-2 pr-3 w-12 sm:w-16">Rank</th>
                         <th scope="col" className="py-2 pr-3">School</th>
                         <th scope="col" className="py-2 text-right">Hires</th>
                       </tr>
@@ -380,10 +380,10 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
                                 aria-expanded={isOpen}
                                 aria-controls={detailId}
                                 onClick={() => toggleExpanded(rowKey)}
-                                className="flex items-center gap-1.5 text-left text-slate-200 hover:text-white"
+                                className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 py-1 text-left text-slate-200 hover:text-white"
                               >
                                 {isOpen ? <ChevronDown className="w-4 h-4 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 flex-shrink-0" />}
-                                <span className="font-medium">{school.school_name}</span>
+                                <span className="font-medium break-words">{school.school_name}</span>
                                 {school.school_city && <span className="text-slate-500">({school.school_city})</span>}
                               </button>
                             </td>

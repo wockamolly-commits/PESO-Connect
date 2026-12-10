@@ -693,16 +693,16 @@ const JobseekerRegistration = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4 py-12">
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4 py-8 sm:py-12">
             <div className="w-full max-w-3xl">
                 {/* Logo and Header */}
-                <div className="text-center mb-8 animate-fade-in">
+                <div className="text-center mb-6 sm:mb-8 animate-fade-in">
                     <img
                         src="/peso-logo.png"
                         alt="PESO Connect"
-                        className="w-20 h-20 mx-auto mb-4"
+                        className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-3 sm:mb-4"
                     />
-                    <h1 className="text-3xl font-bold gradient-text">Jobseeker Registration</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text">Jobseeker Registration</h1>
                     <p className="text-gray-600 mt-2">Step {currentStep} of {TOTAL_STEPS}</p>
                 </div>
 
@@ -732,12 +732,12 @@ const JobseekerRegistration = () => {
                         </AnimatePresence>
 
                         {/* Navigation Buttons */}
-                        <div className="flex items-center gap-3 mt-8">
+                        <div className="flex flex-wrap items-center gap-3 mt-6 sm:mt-8">
                             {currentStep > 1 && !(currentStep === 2 && accountCreated) && (
                                 <button
                                     type="button"
                                     onClick={prevStep}
-                                    className="btn-secondary flex items-center gap-2"
+                                    className="btn-secondary flex items-center justify-center gap-2 !px-4 sm:!px-6"
                                 >
                                     <ChevronLeft className="w-5 h-5" />
                                     Previous
@@ -757,7 +757,7 @@ const JobseekerRegistration = () => {
                                             setError(err?.message ? ('Failed to save: ' + err.message) : 'Failed to save progress. Please try again.')
                                         }
                                     }}
-                                    className="text-sm text-gray-500 hover:text-primary-600 transition-colors"
+                                    className="order-last w-full sm:order-none sm:w-auto py-2 text-center text-sm text-gray-500 hover:text-primary-600 transition-colors"
                                 >
                                     Save & Continue Later
                                 </button>
@@ -768,7 +768,7 @@ const JobseekerRegistration = () => {
                                     type="button"
                                     onClick={nextStep}
                                     disabled={loading || saving}
-                                    className="btn-primary flex-1 flex items-center justify-center gap-2"
+                                    className="btn-primary flex-1 min-w-0 flex items-center justify-center gap-2 !px-4 sm:!px-6"
                                 >
                                     {(loading || saving) ? (
                                         <>
@@ -786,7 +786,7 @@ const JobseekerRegistration = () => {
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="btn-primary flex-1 flex items-center justify-center gap-2"
+                                    className="btn-primary flex-1 min-w-0 flex items-center justify-center gap-2 !px-4 sm:!px-6"
                                 >
                                     {loading ? (
                                         <>

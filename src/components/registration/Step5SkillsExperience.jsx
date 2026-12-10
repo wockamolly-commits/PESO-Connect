@@ -203,10 +203,10 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
 
         {experiences.map((exp, index) => (
           <div key={index} className="relative p-4 bg-gray-50 rounded-xl mb-4 animate-scale-in">
-            <button type="button" onClick={() => removeExperience(index)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 transition-colors">
+            <button type="button" onClick={() => removeExperience(index)} className="absolute top-1 right-1 p-2.5 text-gray-400 hover:text-red-500 transition-colors">
               <X className="w-5 h-5" />
             </button>
-            <p className="text-sm font-medium text-gray-600 mb-3">Experience {index + 1}</p>
+            <p className="text-sm font-medium text-gray-600 mb-3 pr-10">Experience {index + 1}</p>
             <div className="space-y-3">
               <FloatingLabelInput label="Company Name" name={`exp_company_${index}`} value={exp.company} onChange={(e) => updateExperience(index, 'company', e.target.value)} icon={Briefcase} required error={errors[`exp_company_${index}`]} />
               <FloatingLabelInput label="Address (City/Municipality)" name={`exp_address_${index}`} value={exp.address} onChange={(e) => updateExperience(index, 'address', e.target.value)} />
@@ -228,7 +228,7 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
                           logSkillAcceptance(skill, 'ai_enrichment', inferredCategory || null, userId || null)
                           addSuggestedSkill(skill)
                         }}
-                        className="px-2 py-0.5 rounded-full text-xs font-medium bg-white text-blue-700 border border-blue-300 hover:bg-blue-50 transition-colors"
+                        className="px-3 py-1.5 sm:px-2 sm:py-0.5 rounded-full text-xs font-medium bg-white text-blue-700 border border-blue-300 hover:bg-blue-50 transition-colors"
                       >
                         + {skill}
                       </button>
@@ -246,7 +246,7 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
         ))}
 
         {experiences.length < 5 && (
-          <button type="button" onClick={addExperience} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+          <button type="button" onClick={addExperience} className="flex items-center gap-2 py-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
             <Plus className="w-4 h-4" /> Add Work Experience
           </button>
         )}
@@ -258,7 +258,7 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
 
         {/* AI skill suggestions — user-triggered, review-only */}
         <div className="p-4 bg-violet-50 border border-violet-200 rounded-xl">
-          <div className="flex items-start justify-between gap-3 mb-2">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
             <div className="flex items-center gap-2">
               <Brain className="w-4 h-4 text-violet-600" />
               <span className="text-sm font-semibold text-violet-800">AI Skill Suggestions</span>
@@ -267,7 +267,7 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
               type="button"
               onClick={handleGenerateAiSuggestions}
               disabled={aiLoading}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors disabled:opacity-60 text-xs font-semibold"
+              className="flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors disabled:opacity-60 text-xs font-semibold"
             >
               {aiLoading
                 ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -305,7 +305,7 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
                         key={`ai-profile-${skill}`}
                         type="button"
                         onClick={() => handleSuggestedSkillClick(skill, 'ai_profile')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
                       >
                         <span className="text-[11px] leading-none">+</span>
                         <span>{skill}</span>
@@ -333,7 +333,7 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
                         type="button"
                         onClick={() => handleSuggestedSkillClick(skill, 'ai_growth')}
                         title="Only add if you already have this skill"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-amber-700 border-amber-300 hover:bg-amber-100 transition-all"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-amber-700 border-amber-300 hover:bg-amber-100 transition-all"
                       >
                         <span className="text-[11px] leading-none">+</span>
                         <span>{skill}</span>
@@ -360,7 +360,7 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
                         key={`ai-soft-${skill}`}
                         type="button"
                         onClick={() => handleSuggestedSkillClick(skill, 'ai_soft')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-sky-700 border-sky-300 hover:bg-sky-100 transition-all"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-sky-700 border-sky-300 hover:bg-sky-100 transition-all"
                       >
                         <span className="text-[11px] leading-none">+</span>
                         <span>{skill}</span>
@@ -400,7 +400,7 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
                       key={`det-${skill}`}
                       type="button"
                       onClick={() => handleSuggestedSkillClick(skill, 'deterministic_fallback')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
                     >
                       <span className="text-[11px] leading-none">+</span>
                       <span>{skill}</span>
@@ -436,7 +436,7 @@ function Step5SkillsExperience({ formData, handleChange, setFormData, userId, er
                     key={d.requirement}
                     type="button"
                     onClick={() => handleSuggestedSkillClick(d.requirement, 'demand_side')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border transition-all ${
                       selected
                         ? 'bg-emerald-600 text-white border-emerald-600'
                         : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-100'

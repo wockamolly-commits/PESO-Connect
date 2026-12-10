@@ -82,10 +82,10 @@ const SavedJobs = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-5xl mx-auto">
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">Saved Jobs</h1>
+                <div className="mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Saved Jobs</h1>
                     <p className="text-gray-600">Jobs you've bookmarked for later</p>
                 </div>
 
@@ -93,13 +93,13 @@ const SavedJobs = () => {
                     <div className="space-y-4">
                         {[1, 2, 3].map(i => (
                             <div key={i} className="card animate-pulse">
-                                <div className="h-6 w-48 bg-gray-200 rounded mb-2" />
+                                <div className="h-6 w-48 max-w-full bg-gray-200 rounded mb-2" />
                                 <div className="h-4 w-32 bg-gray-200 rounded" />
                             </div>
                         ))}
                     </div>
                 ) : savedJobs.length === 0 ? (
-                    <div className="card text-center py-12">
+                    <div className="card text-center py-10 sm:py-12">
                         <Bookmark className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                         <p className="text-gray-600 mb-4">You haven't saved any jobs yet</p>
                         <Link to="/jobs" className="btn-primary inline-flex items-center gap-2">
@@ -114,20 +114,20 @@ const SavedJobs = () => {
                             if (!job) return null
                             return (
                                 <div key={saved.id} className="card card-hover">
-                                    <div className="flex flex-col md:flex-row md:items-center gap-4">
-                                        <Link to={`/jobs/${job.id}`} className="flex-1 flex items-start gap-4">
+                                    <div className="flex flex-col md:flex-row md:items-center gap-3 sm:gap-4">
+                                        <Link to={`/jobs/${job.id}`} className="flex-1 min-w-0 flex items-start gap-3 sm:gap-4">
                                             <EmployerAvatar
                                                 job={job}
-                                                className="w-12 h-12 rounded-xl flex items-center justify-center text-lg shadow-lg flex-shrink-0"
+                                                className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-lg shadow-lg flex-shrink-0"
                                                 fallbackClassName="bg-gradient-to-br from-primary-500 to-primary-700 text-white"
                                                 textClassName="font-bold"
                                             />
-                                            <div>
-                                                <h3 className="text-lg font-semibold text-gray-900 hover:text-primary-600 transition-colors">
+                                            <div className="min-w-0">
+                                                <h3 className="text-base sm:text-lg font-semibold break-words text-gray-900 hover:text-primary-600 transition-colors">
                                                     {job.title}
                                                 </h3>
                                                 <p className="text-sm text-gray-600">{getEmployerDisplayName(job)}</p>
-                                                <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 mt-1">
+                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500 mt-1">
                                                     <span className="flex items-center gap-1">
                                                         <MapPin className="w-3.5 h-3.5" />
                                                         {job.location}
@@ -141,19 +141,19 @@ const SavedJobs = () => {
                                             </div>
                                         </Link>
 
-                                        <div className="flex items-center gap-3 flex-shrink-0">
+                                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-shrink-0">
                                             {job.status !== 'open' && (
                                                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">
                                                     Closed
                                                 </span>
                                             )}
-                                            <span className="text-xs text-gray-400">
+                                            <span className="text-xs text-gray-400 mr-auto md:mr-0">
                                                 Saved {formatDate(saved.created_at)}
                                             </span>
                                             <button
                                                 onClick={() => removeSavedJob(saved.id)}
                                                 disabled={removingId === saved.id}
-                                                className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                                className="p-3 sm:p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                                                 title="Remove from saved"
                                             >
                                                 {removingId === saved.id

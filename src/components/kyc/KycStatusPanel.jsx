@@ -12,7 +12,7 @@ const KycStatusPanel = ({ status, userMessage, onRetry }) => {
     }
 
     const retryButton = onRetry && (
-        <button type="button" onClick={onRetry} className="btn-primary mt-4">Retry</button>
+        <button type="button" onClick={onRetry} className="btn-primary mt-4 min-h-[44px] w-full sm:w-auto">Retry</button>
     )
 
     if (status === 'approved') {

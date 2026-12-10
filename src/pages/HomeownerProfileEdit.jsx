@@ -121,10 +121,10 @@ const HomeownerProfileEdit = () => {
     ]
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 py-12 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 py-6 sm:py-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-3xl mx-auto">
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold gradient-text mb-2">Edit Your Profile</h1>
+                <div className="text-center mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text mb-2">Edit Your Profile</h1>
                     <p className="text-gray-600 mb-6">Keep your information up to date</p>
                     <ProfilePhotoUpload
                         name={formData.full_name}
@@ -154,10 +154,10 @@ const HomeownerProfileEdit = () => {
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="card space-y-8">
+                <form onSubmit={handleSubmit} className="card space-y-6 sm:space-y-8">
                     {/* Personal Information */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <User className="w-5 h-5 text-primary-600" />
                             Personal Information
                         </h2>
@@ -175,7 +175,7 @@ const HomeownerProfileEdit = () => {
 
                     {/* Address */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Home className="w-5 h-5 text-primary-600" />
                             Address
                         </h2>
@@ -197,7 +197,7 @@ const HomeownerProfileEdit = () => {
 
                     {/* Bio */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <FileText className="w-5 h-5 text-primary-600" />
                             About You
                         </h2>
@@ -213,7 +213,7 @@ const HomeownerProfileEdit = () => {
 
                     {/* Service Preferences */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4">Service Preferences</h2>
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4">Service Preferences</h2>
                         <p className="text-sm text-gray-500 mb-3">What kind of services are you looking for?</p>
 
                         <div className="flex gap-2 mb-3">
@@ -222,10 +222,10 @@ const HomeownerProfileEdit = () => {
                                 value={newService}
                                 onChange={(e) => setNewService(e.target.value)}
                                 onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addService())}
-                                className="input-field flex-1"
+                                className="input-field flex-1 min-w-0"
                                 placeholder="e.g. House Cleaning"
                             />
-                            <button type="button" onClick={addService} className="btn-secondary flex items-center gap-2">
+                            <button type="button" onClick={addService} className="btn-secondary flex items-center gap-2 flex-shrink-0 px-4 sm:px-6">
                                 <Plus className="w-4 h-4" /> Add
                             </button>
                         </div>
@@ -242,7 +242,7 @@ const HomeownerProfileEdit = () => {
                                             ...prev,
                                             service_preferences: [...prev.service_preferences, suggestion]
                                         }))}
-                                        className="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-sm hover:bg-primary-100 hover:text-primary-700 transition-colors"
+                                        className="px-3 py-2 sm:py-1 bg-gray-100 text-gray-600 rounded-full text-sm hover:bg-primary-100 hover:text-primary-700 transition-colors"
                                     >
                                         + {suggestion}
                                     </button>
@@ -252,9 +252,9 @@ const HomeownerProfileEdit = () => {
                         {formData.service_preferences.length > 0 && (
                             <div className="flex flex-wrap gap-2">
                                 {formData.service_preferences.map((service, index) => (
-                                    <span key={index} className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm flex items-center gap-2">
+                                    <span key={index} className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm flex items-center gap-2 max-w-full break-words">
                                         {service}
-                                        <button type="button" onClick={() => removeService(service)} className="hover:text-primary-900">
+                                        <button type="button" onClick={() => removeService(service)} className="hover:text-primary-900 p-1.5 -m-1.5 sm:p-0 sm:m-0 flex-shrink-0">
                                             <X className="w-4 h-4" />
                                         </button>
                                     </span>
@@ -264,7 +264,7 @@ const HomeownerProfileEdit = () => {
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex gap-3 pt-4">
+                    <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4">
                         <button type="button" onClick={() => navigate('/dashboard')} className="btn-secondary flex-1">
                             Cancel
                         </button>

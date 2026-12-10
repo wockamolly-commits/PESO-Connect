@@ -36,13 +36,13 @@ const ConversationList = ({ conversations, currentUserId, activeConversationId, 
                         placeholder="Search conversations..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        className="w-full pl-9 pr-4 py-2.5 sm:py-2 text-base sm:text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                     />
                 </div>
             </div>
 
             {/* Conversation list */}
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto">
                 {filtered.length === 0 ? (
                     <div className="text-center py-8 px-4">
                         <p className="text-gray-400 text-sm">
@@ -71,15 +71,15 @@ const ConversationList = ({ conversations, currentUserId, activeConversationId, 
 
                                 {/* Content */}
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center justify-between mb-0.5">
+                                    <div className="flex items-center justify-between gap-2 mb-0.5">
                                         <span className={`text-sm truncate ${unread > 0 ? 'font-bold text-gray-900' : 'font-medium text-gray-900'}`}>
                                             {otherUser?.name || 'User'}
                                         </span>
-                                        <span className="text-xs text-gray-400 flex-shrink-0 ml-2">
+                                        <span className="text-xs text-gray-400 flex-shrink-0">
                                             {formatTime(conv.last_message?.timestamp || conv.updated_at)}
                                         </span>
                                     </div>
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex items-center justify-between gap-2">
                                         <p className={`text-xs truncate ${unread > 0 ? 'font-semibold text-gray-700' : 'text-gray-500'}`}>
                                             {conv.last_message
                                                 ? `${conv.last_message.senderId === currentUserId ? 'You: ' : ''}${conv.last_message.text}`
@@ -87,7 +87,7 @@ const ConversationList = ({ conversations, currentUserId, activeConversationId, 
                                             }
                                         </p>
                                         {unread > 0 && (
-                                            <span className="flex-shrink-0 ml-2 w-5 h-5 bg-primary-500 text-white text-xs rounded-full flex items-center justify-center font-medium">
+                                            <span className="flex-shrink-0 w-5 h-5 bg-primary-500 text-white text-xs rounded-full flex items-center justify-center font-medium">
                                                 {unread > 9 ? '9+' : unread}
                                             </span>
                                         )}

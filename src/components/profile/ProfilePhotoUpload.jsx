@@ -53,7 +53,7 @@ const ProfilePhotoUpload = ({ name, currentPhoto, onPhotoChange, size = 'lg' }) 
             <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="relative group"
+                className="relative group rounded-full"
             >
                 {currentPhoto ? (
                     <img
@@ -66,9 +66,12 @@ const ProfilePhotoUpload = ({ name, currentPhoto, onPhotoChange, size = 'lg' }) 
                         {initial}
                     </div>
                 )}
-                <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
                     <Camera className="w-6 h-6 text-white" />
                 </div>
+                <span className="sm:hidden absolute bottom-0 right-0 w-8 h-8 bg-white rounded-full shadow-md border border-gray-200 flex items-center justify-center" aria-hidden="true">
+                    <Camera className="w-4 h-4 text-gray-600" />
+                </span>
             </button>
             <input
                 ref={fileInputRef}

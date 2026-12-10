@@ -99,9 +99,9 @@ export function JobFairManagementSection() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-indigo-500/10 rounded-lg">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 bg-indigo-500/10 rounded-lg flex-shrink-0">
                         <CalendarDays className="w-5 h-5 text-indigo-400" />
                     </div>
                     <div>
@@ -111,7 +111,7 @@ export function JobFairManagementSection() {
                 </div>
                 <button
                     onClick={handleNew}
-                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg transition-colors"
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg transition-colors"
                 >
                     <Plus className="w-4 h-4" />
                     New Event
@@ -125,12 +125,102 @@ export function JobFairManagementSection() {
                         <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
                     </div>
                 ) : events.length === 0 ? (
-                    <div className="text-center py-16 text-slate-500">
+                    <div className="text-center py-16 px-4 text-slate-500">
                         <CalendarDays className="w-10 h-10 mx-auto mb-3 opacity-30" />
                         <p>No events yet. Create one to get started.</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <>
+                    {/* Mobile: stacked cards (same handlers as the table below) */}
+                    <ul className="md:hidden divide-y divide-slate-700/50">
+                        {events.map(ev => {
+                            const status = deriveStatus(ev)
+                            const statusCfg = STATUS_CONFIG[status] || STATUS_CONFIG.closed
+                            const isTogglingReg = togglingId === `${ev.id}-is_registration_open`
+                            const isTogglingHL = togglingId === `${ev.id}-is_highlighted`
+
+                            return (
+                                <li key={ev.id} className="p-4 space-y-3">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <div className="font-medium text-slate-200 break-words">{ev.title}</div>
+                                            {ev.location && (
+                                                <div className="text-xs text-slate-500 mt-0.5 break-words">{ev.location}</div>
+                                            )}
+                                            <div className="text-xs text-slate-400 mt-1">{formatDate(ev.event_date)}</div>
+                                        </div>
+                                        <span className={`flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-medium ${statusCfg.classes}`}>
+                                            {statusCfg.label}
+                                        </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <button
+                                            onClick={() => handleToggle(ev, 'is_registration_open')}
+                                            disabled={isTogglingReg}
+                                            title={ev.is_registration_open ? 'Click to close registration' : 'Click to open registration'}
+                                            className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg border border-slate-700 text-xs text-slate-300 transition-opacity disabled:opacity-40"
+                                        >
+                                            {isTogglingReg
+                                                ? <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+                                                : ev.is_registration_open
+                                                    ? <CheckCircle className="w-5 h-5 text-green-400" />
+                                                    : <XCircle className="w-5 h-5 text-gray-500" />
+                                            }
+                                            Registration
+                                        </button>
+                                        <button
+                                            onClick={() => handleToggle(ev, 'is_highlighted')}
+                                            disabled={isTogglingHL}
+                                            title={ev.is_highlighted ? 'Remove featured status' : 'Mark as featured'}
+                                            className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg border border-slate-700 text-xs text-slate-300 transition-opacity disabled:opacity-40"
+                                        >
+                                            {isTogglingHL
+                                                ? <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+                                                : <Star className={`w-5 h-5 ${ev.is_highlighted ? 'text-amber-400 fill-amber-400' : 'text-slate-600'}`} />
+                                            }
+                                            Featured
+                                        </button>
+                                        <div className="ml-auto flex items-center gap-1">
+                                            <button
+                                                onClick={() => handleEdit(ev)}
+                                                title="Edit event"
+                                                className="p-3 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-lg transition-colors"
+                                            >
+                                                <Pencil className="w-4 h-4" />
+                                            </button>
+                                            {confirmDeleteId === ev.id ? (
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-xs text-red-400">Delete?</span>
+                                                    <button
+                                                        onClick={() => handleDeleteConfirm(ev.id)}
+                                                        disabled={deletingId === ev.id}
+                                                        className="text-xs text-red-400 hover:text-red-300 font-medium min-h-[44px] px-3 hover:bg-red-500/10 rounded"
+                                                    >
+                                                        {deletingId === ev.id ? '...' : 'Yes'}
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setConfirmDeleteId(null)}
+                                                        className="text-xs text-slate-500 hover:text-slate-300 min-h-[44px] px-3 hover:bg-slate-700 rounded"
+                                                    >
+                                                        No
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <button
+                                                    onClick={() => setConfirmDeleteId(ev.id)}
+                                                    title="Delete event"
+                                                    className="p-3 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded-lg transition-colors"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </li>
+                            )
+                        })}
+                    </ul>
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="border-b border-slate-700 text-slate-400 text-xs uppercase tracking-wider">
@@ -238,6 +328,7 @@ export function JobFairManagementSection() {
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
             </div>
 

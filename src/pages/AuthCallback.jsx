@@ -75,11 +75,11 @@ const AuthCallback = () => {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
                 <div className="w-full max-w-md">
-                    <div className="text-center mb-8">
+                    <div className="text-center mb-6 sm:mb-8">
                         <img
                             src="/peso-logo.png"
                             alt="PESO Connect"
-                            className="w-20 h-20 mx-auto mb-4"
+                            className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4"
                         />
                     </div>
 
@@ -88,11 +88,11 @@ const AuthCallback = () => {
                             <AlertCircle className="w-8 h-8 text-red-600" />
                         </div>
 
-                        <h1 className="text-2xl font-bold text-gray-900 mb-2">
+                        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">
                             Verification Failed
                         </h1>
 
-                        <p className="text-gray-600 mb-6">{error}</p>
+                        <p className="text-gray-600 mb-6 break-words">{error}</p>
 
                         <div className="space-y-3">
                             <button

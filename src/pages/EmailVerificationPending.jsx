@@ -85,11 +85,11 @@ const EmailVerificationPending = () => {
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
             <div className="w-full max-w-md">
                 {/* Logo */}
-                <div className="text-center mb-8 animate-fade-in">
+                <div className="text-center mb-6 sm:mb-8 animate-fade-in">
                     <img
                         src="/peso-logo.png"
                         alt="PESO Connect"
-                        className="w-20 h-20 mx-auto mb-4"
+                        className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4"
                     />
                 </div>
 
@@ -99,14 +99,14 @@ const EmailVerificationPending = () => {
                         <Mail className="w-8 h-8 text-primary-600" />
                     </div>
 
-                    <h1 className="text-2xl font-bold text-gray-900 text-center mb-2">
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-900 text-center mb-2">
                         Verify Your Email
                     </h1>
 
                     <p className="text-gray-600 text-center mb-6">
                         We sent a 6-digit code to{' '}
                         {email ? (
-                            <span className="font-semibold text-gray-900">{email}</span>
+                            <span className="font-semibold text-gray-900 break-all">{email}</span>
                         ) : (
                             'your email address'
                         )}
@@ -125,7 +125,7 @@ const EmailVerificationPending = () => {
                     {error && (
                         <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 mb-4">
                             <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                            <p className="text-sm">{error}</p>
+                            <p className="text-sm min-w-0 break-words">{error}</p>
                         </div>
                     )}
 
@@ -207,7 +207,7 @@ const EmailVerificationPending = () => {
                     <div className="text-center">
                         <Link
                             to="/login"
-                            className="text-primary-600 hover:text-primary-700 font-medium text-sm"
+                            className="inline-block py-2 text-primary-600 hover:text-primary-700 font-medium text-sm"
                         >
                             Back to Sign In
                         </Link>
@@ -215,7 +215,7 @@ const EmailVerificationPending = () => {
                 </div>
 
                 {/* Footer */}
-                <p className="text-center text-gray-500 text-sm mt-8">
+                <p className="text-center text-gray-500 text-sm mt-6 sm:mt-8">
                     PESO Connect | San Carlos City, Negros Occidental
                 </p>
             </div>

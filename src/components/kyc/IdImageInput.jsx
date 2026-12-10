@@ -99,7 +99,7 @@ const IdImageInput = ({ label, onChange, allowPdf = false, value = null }) => {
                 <button
                     type="button"
                     onClick={() => setCameraOpen(false)}
-                    className="mt-3 flex items-center gap-2 text-sm font-medium text-primary-700"
+                    className="mt-3 flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary-700"
                 >
                     <Upload className="h-4 w-4" /> Upload a file instead
                 </button>
@@ -110,11 +110,11 @@ const IdImageInput = ({ label, onChange, allowPdf = false, value = null }) => {
     return (
         <div>
             <span className="label">{label}</span>
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 p-6 text-center hover:border-primary-400">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 p-4 text-center hover:border-primary-400 sm:p-6">
                 {busy ? (
                     <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
                 ) : previewUrl ? (
-                    <img src={previewUrl} alt={`${label} preview`} className="max-h-48 rounded-lg" />
+                    <img src={previewUrl} alt={`${label} preview`} className="max-h-48 max-w-full rounded-lg" />
                 ) : fileName ? (
                     <FileText className="h-8 w-8 text-primary-600" />
                 ) : (
@@ -134,7 +134,7 @@ const IdImageInput = ({ label, onChange, allowPdf = false, value = null }) => {
                     onChange={handleFile}
                 />
             </label>
-            <button type="button" onClick={openCamera} className="btn-secondary mt-3 flex w-full items-center justify-center gap-2 sm:w-auto">
+            <button type="button" onClick={openCamera} className="btn-secondary mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 sm:w-auto">
                 <Camera className="h-5 w-5" /> Take photo
             </button>
             {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}

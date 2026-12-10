@@ -117,7 +117,7 @@ const DocumentViewer = ({ documentViewer, onClose }) => {
     const isImage = isImageDocument(src)
     const isPdf = !isImage && isPdfDocument(src)
     const loading = isImage && !natural && !imageError
-    const btn = 'p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors disabled:opacity-40 disabled:hover:bg-white/10'
+    const btn = 'inline-flex items-center justify-center min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors disabled:opacity-40 disabled:hover:bg-white/10'
 
     const viewer = (
         <div
@@ -127,26 +127,26 @@ const DocumentViewer = ({ documentViewer, onClose }) => {
             aria-label={title}
         >
             {/* Toolbar */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-                <h3 className="truncate text-base font-semibold text-white">{title}</h3>
-                <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/10 px-3 py-2.5 sm:px-4 sm:py-3">
+                <h3 className="min-w-[8rem] flex-1 truncate text-sm font-semibold text-white sm:text-base">{title}</h3>
+                <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1 sm:gap-1.5">
                     {isImage && natural && (
                         <>
                             <button type="button" className={btn} onClick={() => zoomBy(1 / STEP)} disabled={zoom <= MIN_ZOOM} title="Zoom out (-)" aria-label="Zoom out">
                                 <ZoomOut className="h-5 w-5" />
                             </button>
-                            <span className="min-w-[3.5rem] text-center text-sm font-medium text-white/80">{Math.round(zoom * 100)}%</span>
+                            <span className="min-w-[3rem] text-center text-xs font-medium text-white/80 sm:min-w-[3.5rem] sm:text-sm">{Math.round(zoom * 100)}%</span>
                             <button type="button" className={btn} onClick={() => zoomBy(STEP)} disabled={zoom >= MAX_ZOOM} title="Zoom in (+)" aria-label="Zoom in">
                                 <ZoomIn className="h-5 w-5" />
                             </button>
-                            <div className="mx-1 h-6 w-px bg-white/20" />
+                            <div className="mx-1 hidden h-6 w-px bg-white/20 sm:block" />
                             <button type="button" className={btn} onClick={fit} title="Fit to screen (0)" aria-label="Fit to screen">
                                 <Maximize2 className="h-5 w-5" />
                             </button>
                             <button type="button" className={`${btn} px-2.5 text-xs font-semibold`} onClick={actualSize} title="Actual size (1)" aria-label="Actual size">
                                 1:1
                             </button>
-                            <div className="mx-1 h-6 w-px bg-white/20" />
+                            <div className="mx-1 hidden h-6 w-px bg-white/20 sm:block" />
                         </>
                     )}
                     <a href={src} download={title.replace(/\s/g, '_')} className={btn} title="Download" aria-label="Download">
@@ -174,7 +174,7 @@ const DocumentViewer = ({ documentViewer, onClose }) => {
                             </div>
                         )}
                         {imageError ? (
-                            <div className="m-auto max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl">
+                            <div className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center shadow-2xl sm:p-8">
                                 <XCircle className="mx-auto mb-4 h-16 w-16 text-red-400" />
                                 <h4 className="mb-2 text-lg font-semibold text-white">Failed to load image</h4>
                                 <p className="mb-4 text-sm text-slate-400">The document could not be displayed.</p>
@@ -202,11 +202,11 @@ const DocumentViewer = ({ documentViewer, onClose }) => {
                         )}
                     </>
                 ) : isPdf ? (
-                    <iframe src={src} title={title} className="m-4 min-h-0 flex-1 rounded-xl border border-slate-800 bg-white" />
+                    <iframe src={src} title={title} className="m-2 min-h-0 min-w-0 flex-1 rounded-xl sm:m-4 border border-slate-800 bg-white" />
                 ) : (
-                    <div className="m-auto max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl">
+                    <div className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center shadow-2xl sm:p-8">
                         <FileText className="mx-auto mb-4 h-16 w-16 text-indigo-400" />
-                        <h4 className="mb-2 text-lg font-semibold text-white">{title}</h4>
+                        <h4 className="mb-2 break-words text-lg font-semibold text-white">{title}</h4>
                         <p className="mb-4 text-sm text-slate-400">This document cannot be previewed inline.</p>
                         <a
                             href={src}
@@ -220,7 +220,7 @@ const DocumentViewer = ({ documentViewer, onClose }) => {
             </div>
 
             {isImage && natural && (
-                <div className="shrink-0 py-2 text-center text-xs text-white/40">
+                <div className="hidden shrink-0 py-2 text-center text-xs text-white/40 sm:block">
                     Ctrl + scroll or +/- to zoom · 0 to fit · 1 for actual size · Esc to close
                 </div>
             )}

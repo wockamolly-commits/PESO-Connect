@@ -103,11 +103,11 @@ const Dashboard = () => {
         : '/profile/edit'
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-6xl mx-auto">
                 {/* Welcome Header */}
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">
+                <div className="mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">
                         Welcome back, {userData?.name?.split(' ')[0] || 'User'}!
                     </h1>
                     <p className="text-gray-600">
@@ -117,17 +117,17 @@ const Dashboard = () => {
 
                 {/* Incomplete Registration Banner */}
                 {userData?.registration_complete === false && (
-                    <div className="card mb-8 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
-                        <div className="flex items-start gap-4">
-                            <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <div className="card mb-6 sm:mb-8 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
+                        <div className="flex items-start gap-3 sm:gap-4">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
                                 <AlertCircle className="w-6 h-6 text-blue-600" />
                             </div>
-                            <div className="flex-1">
+                            <div className="flex-1 min-w-0">
                                 <h3 className="font-semibold text-blue-800 mb-1">Complete Your Registration</h3>
                                 <p className="text-blue-700 text-sm mb-3">
                                     Your registration is not yet complete. Finish setting up your profile to unlock all platform features.
                                 </p>
-                                <Link to="/register/continue" className="btn-primary text-sm py-2 px-4 inline-flex items-center gap-2">
+                                <Link to="/register/continue" className="btn-primary text-sm py-2.5 px-4 min-h-[44px] inline-flex items-center justify-center gap-2 w-full sm:w-auto">
                                     Continue Registration <ArrowRight className="w-4 h-4" />
                                 </Link>
                             </div>
@@ -141,17 +141,17 @@ const Dashboard = () => {
                     const status = userData.kyc_status
                     const showStatus = isKycInFlight(status) || status === 'rejected'
                     return (
-                        <div className="card mb-8 bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200">
-                            <div className="flex items-center gap-4">
+                        <div className="card mb-6 sm:mb-8 bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
                                 <AlertCircle className="w-6 h-6 text-yellow-600 flex-shrink-0" />
-                                <div className="flex-1">
+                                <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium text-yellow-800">{LEGACY_DEADLINE_COPY}</p>
                                     {showStatus && (
                                         <KycStatusNotice status={status} className="text-sm text-yellow-800 mt-2" />
                                     )}
                                 </div>
                                 {!showStatus && (
-                                    <Link to={VERIFY_IDENTITY_PATH} className="btn-primary text-sm py-2 px-4">
+                                    <Link to={VERIFY_IDENTITY_PATH} className="btn-primary text-sm py-2.5 px-4 min-h-[44px] inline-flex items-center justify-center w-full sm:w-auto flex-shrink-0">
                                         Verify your identity
                                     </Link>
                                 )}
@@ -169,12 +169,12 @@ const Dashboard = () => {
                     // expired but already submitted: show that status instead
                     if (isExpired && !isKycInFlight(userData?.kyc_status)) {
                         return (
-                            <div className="card mb-8 bg-gradient-to-r from-orange-50 to-amber-50 border-orange-200">
-                                <div className="flex items-start gap-4">
-                                    <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <div className="card mb-6 sm:mb-8 bg-gradient-to-r from-orange-50 to-amber-50 border-orange-200">
+                                <div className="flex items-start gap-3 sm:gap-4">
+                                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-orange-100 rounded-xl flex items-center justify-center flex-shrink-0">
                                         <AlertCircle className="w-6 h-6 text-orange-600" />
                                     </div>
-                                    <div className="flex-1">
+                                    <div className="flex-1 min-w-0">
                                         <h3 className="font-semibold mb-1 text-orange-800">
                                             {EXPIRED_HEADING}
                                         </h3>
@@ -190,7 +190,7 @@ const Dashboard = () => {
                                             </p>
                                         )}
                                         {userData?.kyc_status !== 'exempt' && (
-                                            <Link to={VERIFY_IDENTITY_PATH} className="btn-primary text-sm py-2 px-4 inline-block mt-3">
+                                            <Link to={VERIFY_IDENTITY_PATH} className="btn-primary text-sm py-2.5 px-4 min-h-[44px] inline-flex items-center justify-center mt-3 w-full sm:w-auto">
                                                 Verify your identity
                                             </Link>
                                         )}
@@ -202,31 +202,31 @@ const Dashboard = () => {
 
                     if (isKycBlocking(userData?.kyc_status)) {
                         return (
-                            <div className="card mb-8 bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200">
-                                <div className="flex items-start gap-4">
-                                    <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <div className="card mb-6 sm:mb-8 bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200">
+                                <div className="flex items-start gap-3 sm:gap-4">
+                                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-yellow-100 rounded-xl flex items-center justify-center flex-shrink-0">
                                         <Clock className="w-6 h-6 text-yellow-600" />
                                     </div>
-                                    <KycStatusNotice status={userData.kyc_status} className="flex-1 text-yellow-800" />
+                                    <KycStatusNotice status={userData.kyc_status} className="flex-1 min-w-0 text-yellow-800" />
                                 </div>
                             </div>
                         );
                     }
 
                     return (
-                    <div className={`card mb-8 ${isRejected
+                    <div className={`card mb-6 sm:mb-8 ${isRejected
                         ? 'bg-gradient-to-r from-red-50 to-orange-50 border-red-200'
                         : 'bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200'
                         }`}>
-                        <div className="flex items-start gap-4">
-                            <div className={`w-12 h-12 ${isRejected ? 'bg-red-100' : 'bg-yellow-100'
+                        <div className="flex items-start gap-3 sm:gap-4">
+                            <div className={`w-10 h-10 sm:w-12 sm:h-12 ${isRejected ? 'bg-red-100' : 'bg-yellow-100'
                                 } rounded-xl flex items-center justify-center flex-shrink-0`}>
                                 {isRejected
                                     ? <AlertCircle className="w-6 h-6 text-red-600" />
                                     : <Clock className="w-6 h-6 text-yellow-600" />
                                 }
                             </div>
-                            <div className="flex-1">
+                            <div className="flex-1 min-w-0">
                                 <h3 className={`font-semibold mb-1 ${isRejected ? 'text-red-800' : 'text-yellow-800'
                                     }`}>
                                     {isRejected
@@ -250,7 +250,7 @@ const Dashboard = () => {
                                 )}
                                 {isRejected && (
                                     <div className="mt-3 flex flex-wrap gap-2">
-                                        <Link to="/profile" className="btn-secondary text-sm py-2 px-4 inline-flex items-center gap-2">
+                                        <Link to="/profile" className="btn-secondary text-sm py-2.5 px-4 min-h-[44px] inline-flex items-center justify-center gap-2 w-full sm:w-auto">
                                             Edit Profile <ArrowRight className="w-4 h-4" />
                                         </Link>
                                         <button
@@ -271,7 +271,7 @@ const Dashboard = () => {
                                                 }
                                             }}
                                             disabled={resubmitting}
-                                            className="btn-primary text-sm py-2 px-4 inline-flex items-center gap-2"
+                                            className="btn-primary text-sm py-2.5 px-4 min-h-[44px] inline-flex items-center justify-center gap-2 w-full sm:w-auto"
                                         >
                                             <RefreshCw className={`w-4 h-4 ${resubmitting ? 'animate-spin' : ''}`} />
                                             {resubmitting ? 'Requesting...' : 'Request Re-Review'}
@@ -285,15 +285,15 @@ const Dashboard = () => {
                 })()}
 
                 {currentUser && !isEmailVerified() && !isAdmin() && (
-                    <div className="card bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 mb-8">
-                        <div className="flex items-start gap-4">
-                            <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <div className="card bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 mb-6 sm:mb-8">
+                        <div className="flex items-start gap-3 sm:gap-4">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
                                 <Mail className="w-6 h-6 text-blue-600" />
                             </div>
-                            <div className="flex-1">
+                            <div className="flex-1 min-w-0">
                                 <h3 className="font-semibold text-blue-800 mb-1">Verify Your Email</h3>
                                 <p className="text-blue-700 text-sm">
-                                    Please verify your email (<strong>{currentUser?.email}</strong>) using the 6-digit code we sent you. You won't be able to apply for jobs until your email is verified.
+                                    Please verify your email (<strong className="break-all">{currentUser?.email}</strong>) using the 6-digit code we sent you. You won't be able to apply for jobs until your email is verified.
                                 </p>
                             </div>
                         </div>
@@ -301,12 +301,12 @@ const Dashboard = () => {
                 )}
 
                 {isVerified() && (
-                    <div className="card bg-gradient-to-r from-green-50 to-emerald-50 border-green-200 mb-8">
-                        <div className="flex items-start gap-4">
-                            <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <div className="card bg-gradient-to-r from-green-50 to-emerald-50 border-green-200 mb-6 sm:mb-8">
+                        <div className="flex items-start gap-3 sm:gap-4">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-green-100 rounded-xl flex items-center justify-center flex-shrink-0">
                                 <CheckCircle className="w-6 h-6 text-green-600" />
                             </div>
-                            <div className="flex-1">
+                            <div className="flex-1 min-w-0">
                                 <div className="mb-1 flex flex-wrap items-center gap-2">
                                     <h3 className="font-semibold text-green-800">Account Verified</h3>
                                     {userData?.profile_modified_since_verification && <PendingReverificationBadge />}
@@ -331,7 +331,7 @@ const Dashboard = () => {
 
                 {/* Profile Completion */}
                 {completion.percentage < 100 && (
-                    <div className="mb-8">
+                    <div className="mb-6 sm:mb-8">
                         <ProfileCompletionBar
                             percentage={completion.percentage}
                             missing={completion.missing}
@@ -341,9 +341,9 @@ const Dashboard = () => {
                 )}
 
                 {/* Quick Actions */}
-                <div className="mb-8">
-                    <h2 className="text-xl font-semibold text-gray-900 mb-4">Quick Actions</h2>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="mb-6 sm:mb-8">
+                    <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4">Quick Actions</h2>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                         {quickActions.map((action, index) => (
                             <Link
                                 key={index}
@@ -353,31 +353,31 @@ const Dashboard = () => {
                                 <div className={`w-12 h-12 ${action.color} rounded-xl flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform shadow-lg`}>
                                     <action.icon className="w-6 h-6 text-white" />
                                 </div>
-                                <p className="font-medium text-gray-900">{action.label}</p>
+                                <p className="font-medium text-gray-900 text-sm sm:text-base">{action.label}</p>
                             </Link>
                         ))}
                     </div>
                 </div>
 
                 {/* Profile Summary */}
-                <div className="grid md:grid-cols-2 gap-6">
+                <div className="grid md:grid-cols-2 gap-4 sm:gap-6">
                     <div className="card">
                         <h3 className="text-lg font-semibold text-gray-900 mb-4">Profile Summary</h3>
                         <div className="space-y-3">
-                            <div className="flex justify-between">
-                                <span className="text-gray-600">Name</span>
-                                <span className="font-medium text-gray-900">{userData?.name || 'Not set'}</span>
+                            <div className="flex justify-between gap-4">
+                                <span className="text-gray-600 flex-shrink-0">Name</span>
+                                <span className="font-medium text-gray-900 text-right min-w-0 [overflow-wrap:anywhere]">{userData?.name || 'Not set'}</span>
                             </div>
-                            <div className="flex justify-between">
-                                <span className="text-gray-600">Email</span>
-                                <span className="font-medium text-gray-900">{userData?.email || 'Not set'}</span>
+                            <div className="flex justify-between gap-4">
+                                <span className="text-gray-600 flex-shrink-0">Email</span>
+                                <span className="font-medium text-gray-900 text-right min-w-0 [overflow-wrap:anywhere]">{userData?.email || 'Not set'}</span>
                             </div>
-                            <div className="flex justify-between">
-                                <span className="text-gray-600">Role</span>
+                            <div className="flex justify-between gap-4">
+                                <span className="text-gray-600 flex-shrink-0">Role</span>
                                 <span className="font-medium text-gray-900 capitalize">{userData?.subtype || userData?.role || 'Not set'}</span>
                             </div>
-                            <div className="flex justify-between">
-                                <span className="text-gray-600">Status</span>
+                            <div className="flex justify-between gap-4">
+                                <span className="text-gray-600 flex-shrink-0">Status</span>
                                 {(() => {
                                     const sf = getStatusField(userData?.role, userData?.subtype)
                                     const status = sf ? userData?.[sf] : null;
@@ -455,9 +455,9 @@ const Dashboard = () => {
                 {isAdmin() && (
                     <div className="mt-6">
                         <Link to="/admin" className="card bg-gradient-to-r from-purple-500 to-indigo-600 text-white block hover:shadow-xl transition-shadow">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-4">
-                                    <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
                                         <Eye className="w-6 h-6" />
                                     </div>
                                     <div>
@@ -465,7 +465,7 @@ const Dashboard = () => {
                                         <p className="text-purple-100 text-sm">Manage users, jobs, and platform settings</p>
                                     </div>
                                 </div>
-                                <ArrowRight className="w-6 h-6" />
+                                <ArrowRight className="w-6 h-6 flex-shrink-0" />
                             </div>
                         </Link>
                     </div>

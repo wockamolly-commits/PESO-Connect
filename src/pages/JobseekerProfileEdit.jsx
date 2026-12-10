@@ -1041,11 +1041,11 @@ const JobseekerProfileEdit = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 py-12 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 py-6 sm:py-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl mx-auto">
                 {/* Header */}
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold gradient-text mb-2">Edit Your Profile</h1>
+                <div className="text-center mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text mb-2">Edit Your Profile</h1>
                     <p className="text-gray-600 mb-6">Update your information to keep your profile current</p>
 
                     <div className="mb-6">
@@ -1069,22 +1069,22 @@ const JobseekerProfileEdit = () => {
                 {success && (
                     <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-xl flex items-start gap-3">
                         <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                        <div className="flex-1 flex items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                             <p className="text-green-700 text-sm">{success}</p>
-                            <Link to="/dashboard" className="btn-primary text-sm py-1.5 px-4 flex-shrink-0">
+                            <Link to="/dashboard" className="btn-primary text-sm py-2.5 sm:py-1.5 px-4 min-h-[44px] sm:min-h-0 inline-flex items-center justify-center w-full sm:w-auto flex-shrink-0">
                                 Back to Dashboard
                             </Link>
                         </div>
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="card space-y-8">
+                <form onSubmit={handleSubmit} className="card space-y-6 sm:space-y-8">
 
                     {/* ============================================================ */}
                     {/* 1. PERSONAL INFORMATION */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <User className="w-5 h-5 text-primary-600" />
                             Personal Information
                         </h2>
@@ -1161,7 +1161,7 @@ const JobseekerProfileEdit = () => {
                     {/* 2. CONTACT & ADDRESS */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <MapPin className="w-5 h-5 text-primary-600" />
                             Contact & Address
                         </h2>
@@ -1182,12 +1182,12 @@ const JobseekerProfileEdit = () => {
                     {/* 3. EMPLOYMENT STATUS */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Briefcase className="w-5 h-5 text-primary-600" />
                             Employment Status
                         </h2>
                         <div className="space-y-4">
-                            <div className="grid grid-cols-3 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
                                 {['Employed', 'Unemployed', 'Self-Employed'].map(status => (
                                     <button key={status} type="button" onClick={() => handleEmploymentStatusChange(status)}
                                         className={`p-3 rounded-xl border-2 text-center text-sm transition-all duration-200 ${formData.employment_status === status ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
@@ -1227,12 +1227,12 @@ const JobseekerProfileEdit = () => {
                     {/* 4. EDUCATION & TRAINING */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <GraduationCap className="w-5 h-5 text-primary-600" />
                             Education & Training
                         </h2>
 
-                        <div className="border border-gray-200 rounded-2xl p-5 space-y-5">
+                        <div className="border border-gray-200 rounded-2xl p-4 sm:p-5 space-y-5">
                             <div className="flex items-center gap-2">
                                 <GraduationCap className="w-5 h-5 text-primary-600" />
                                 <h3 className="text-lg font-semibold text-gray-800">Formal Education</h3>
@@ -1339,7 +1339,7 @@ const JobseekerProfileEdit = () => {
 
                             {(formData.vocational_training || []).map((training, index) => (
                                 <div key={index} className="relative p-4 bg-gray-50 rounded-xl mb-4 animate-scale-in">
-                                    <button type="button" onClick={() => removeTraining(index)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 transition-colors">
+                                    <button type="button" onClick={() => removeTraining(index)} className="absolute top-1 right-1 p-2.5 sm:top-2 sm:right-2 sm:p-1 text-gray-400 hover:text-red-500 transition-colors">
                                         <X className="w-5 h-5" />
                                     </button>
                                     <p className="text-sm font-medium text-gray-600 mb-3">Training {index + 1}</p>
@@ -1381,7 +1381,7 @@ const JobseekerProfileEdit = () => {
                             ))}
 
                             {(formData.vocational_training || []).length < 3 && (
-                                <button type="button" onClick={addTraining} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+                                <button type="button" onClick={addTraining} className="flex items-center gap-2 min-h-[44px] sm:min-h-0 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
                                     <Plus className="w-4 h-4" /> Add Training
                                 </button>
                             )}
@@ -1392,7 +1392,7 @@ const JobseekerProfileEdit = () => {
                     {/* 5. SKILLS & QUALIFICATIONS */}
                     {/* ============================================================ */}
                     <div id="skills-section">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Award className="w-5 h-5 text-primary-600" />
                             Skills & Qualifications
                         </h2>
@@ -1401,7 +1401,7 @@ const JobseekerProfileEdit = () => {
                         <div className="space-y-4">
                             {/* Unified skill suggestions card — companion by default, AI when generated */}
                             <div className="p-4 bg-violet-50 border border-violet-200 rounded-xl">
-                                <div className="flex items-start justify-between gap-3 mb-3">
+                                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
                                     <div className="flex items-center gap-2">
                                         <Brain className="w-4 h-4 text-violet-600" />
                                         <span className="text-sm font-semibold text-violet-800">Skill Suggestions</span>
@@ -1410,7 +1410,7 @@ const JobseekerProfileEdit = () => {
                                         type="button"
                                         onClick={handleGenerateAiSuggestions}
                                         disabled={aiLoading}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors disabled:opacity-60 text-xs font-semibold shrink-0"
+                                        className="flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-1.5 min-h-[44px] sm:min-h-0 w-full sm:w-auto rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors disabled:opacity-60 text-xs font-semibold shrink-0"
                                     >
                                         {aiLoading
                                             ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1431,7 +1431,7 @@ const JobseekerProfileEdit = () => {
                                     <div className="space-y-4">
                                         {visibleAiProfileSkills.length > 0 && (
                                             <div>
-                                                <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700 mb-1">
+                                                <p className="text-xs uppercase tracking-wide font-semibold text-violet-700 mb-1">
                                                     AI Suggested Profile Skills
                                                 </p>
                                                 <p className="text-xs text-violet-700/80 mb-2">
@@ -1443,7 +1443,7 @@ const JobseekerProfileEdit = () => {
                                                             key={`ai-profile-${skill}`}
                                                             type="button"
                                                             onClick={() => handleSuggestedSkillClick(skill, 'ai_profile')}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
                                                         >
                                                             <span className="text-[11px] leading-none">+</span>
                                                             <span>{skill}</span>
@@ -1457,7 +1457,7 @@ const JobseekerProfileEdit = () => {
                                             <div>
                                                 <div className="flex items-center gap-1.5 mb-1">
                                                     <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
-                                                    <p className="text-[11px] uppercase tracking-wide font-semibold text-amber-700">
+                                                    <p className="text-xs uppercase tracking-wide font-semibold text-amber-700">
                                                         Skills To Consider Learning
                                                     </p>
                                                 </div>
@@ -1471,7 +1471,7 @@ const JobseekerProfileEdit = () => {
                                                             type="button"
                                                             onClick={() => handleSuggestedSkillClick(skill, 'ai_growth')}
                                                             title="Only add if you already have this skill"
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-amber-700 border-amber-300 hover:bg-amber-100 transition-all"
+                                                            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-amber-700 border-amber-300 hover:bg-amber-100 transition-all"
                                                         >
                                                             <span className="text-[11px] leading-none">+</span>
                                                             <span>{skill}</span>
@@ -1485,7 +1485,7 @@ const JobseekerProfileEdit = () => {
                                             <div>
                                                 <div className="flex items-center gap-1.5 mb-1">
                                                     <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-                                                    <p className="text-[11px] uppercase tracking-wide font-semibold text-sky-700">
+                                                    <p className="text-xs uppercase tracking-wide font-semibold text-sky-700">
                                                         Nice-to-have Skills
                                                     </p>
                                                 </div>
@@ -1498,7 +1498,7 @@ const JobseekerProfileEdit = () => {
                                                             key={`ai-soft-${skill}`}
                                                             type="button"
                                                             onClick={() => handleSuggestedSkillClick(skill, 'ai_soft')}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-sky-700 border-sky-300 hover:bg-sky-100 transition-all"
+                                                            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-sky-700 border-sky-300 hover:bg-sky-100 transition-all"
                                                         >
                                                             <span className="text-[11px] leading-none">+</span>
                                                             <span>{skill}</span>
@@ -1515,7 +1515,7 @@ const JobseekerProfileEdit = () => {
                                         )}
 
                                         {aiWarnings.length > 0 && (
-                                            <p className="text-[11px] text-violet-600/80 italic">
+                                            <p className="text-xs text-violet-600/80 italic">
                                                 Notes: {aiWarnings.join(' | ')}
                                             </p>
                                         )}
@@ -1527,13 +1527,13 @@ const JobseekerProfileEdit = () => {
                                     <div>
                                         {aiGenerated && aiSource === 'fallback' && (
                                             <div className="mb-3">
-                                                <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700 mb-1">
+                                                <p className="text-xs uppercase tracking-wide font-semibold text-violet-700 mb-1">
                                                     Suggested Skills From Your Profile
                                                 </p>
                                                 <p className="text-xs text-violet-700/80 mb-2">
                                                     AI suggestions were unavailable — showing suggestions based on your course, training, and work experience.
                                                 </p>
-                                                {aiError && <p className="text-[11px] text-violet-500 italic mb-2">{aiError}</p>}
+                                                {aiError && <p className="text-xs text-violet-500 italic mb-2">{aiError}</p>}
                                                 {visibleAiProfileSkills.length > 0 ? (
                                                     <div className="flex flex-wrap gap-2 mb-3">
                                                         {visibleAiProfileSkills.map(skill => (
@@ -1541,7 +1541,7 @@ const JobseekerProfileEdit = () => {
                                                                 key={`det-${skill}`}
                                                                 type="button"
                                                                 onClick={() => handleSuggestedSkillClick(skill, 'deterministic_fallback')}
-                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                                className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
                                                             >
                                                                 <span className="text-[11px] leading-none">+</span>
                                                                 <span>{skill}</span>
@@ -1566,7 +1566,7 @@ const JobseekerProfileEdit = () => {
                                             <div>
                                                 {companionRequired.length > 0 && (
                                                     <div className="mb-3">
-                                                        <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700/60 mb-1.5">Typically go together</p>
+                                                        <p className="text-xs uppercase tracking-wide font-semibold text-violet-700/60 mb-1.5">Typically go together</p>
                                                         <div className="flex flex-wrap gap-2">
                                                             {companionRequired.map(skill => {
                                                                 const selected = isSkillSelected(skill)
@@ -1575,7 +1575,7 @@ const JobseekerProfileEdit = () => {
                                                                         key={skill}
                                                                         type="button"
                                                                         onClick={() => handleSuggestedSkillClick(skill, 'deterministic')}
-                                                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                                                                        className={`inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border transition-all ${
                                                                             selected ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-violet-700 border-violet-300 hover:bg-violet-50'
                                                                         }`}
                                                                     >
@@ -1589,7 +1589,7 @@ const JobseekerProfileEdit = () => {
                                                 )}
                                                 {companionPreferred.length > 0 && (
                                                     <div className="mb-3">
-                                                        <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700/60 mb-1.5">Nice to have</p>
+                                                        <p className="text-xs uppercase tracking-wide font-semibold text-violet-700/60 mb-1.5">Nice to have</p>
                                                         <div className="flex flex-wrap gap-2">
                                                             {companionPreferred.map(({ skill, reason }) => {
                                                                 const selected = isSkillSelected(skill)
@@ -1599,7 +1599,7 @@ const JobseekerProfileEdit = () => {
                                                                         type="button"
                                                                         onClick={() => handleSuggestedSkillClick(skill, 'ai_enrichment')}
                                                                         title={reason}
-                                                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                                                                        className={`inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border transition-all ${
                                                                             selected ? 'bg-violet-500 text-white border-violet-500' : 'bg-white text-violet-600 border-violet-200 hover:bg-violet-50'
                                                                         }`}
                                                                     >
@@ -1615,7 +1615,7 @@ const JobseekerProfileEdit = () => {
                                                     <button
                                                         type="button"
                                                         onClick={addAllSuggestions}
-                                                        className="mt-1 text-xs font-medium text-violet-600 hover:text-violet-800 hover:underline"
+                                                        className="mt-1 min-h-[44px] sm:min-h-0 text-xs font-medium text-violet-600 hover:text-violet-800 hover:underline"
                                                     >
                                                         Add all {companionRequired.length + companionPreferred.length} suggestions
                                                     </button>
@@ -1629,9 +1629,9 @@ const JobseekerProfileEdit = () => {
                             {/* Employer-demand panel — kept separate from "skills you have" */}
                             {inferredCategory && demandSkills.length > 0 && (
                                 <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <TrendingUp className="w-4 h-4 text-emerald-600" />
-                                        <span className="text-sm font-semibold text-emerald-800">Commonly requested by employers in {inferredCategory}</span>
+                                    <div className="flex items-start sm:items-center gap-2 mb-2">
+                                        <TrendingUp className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+                                        <span className="text-sm font-semibold text-emerald-800 min-w-0">Commonly requested by employers in {inferredCategory}</span>
                                     </div>
                                     <p className="text-xs text-emerald-700 mb-3">Based on currently open job postings. Only add these if you actually have them.</p>
                                     <div className="flex flex-wrap gap-2">
@@ -1642,7 +1642,7 @@ const JobseekerProfileEdit = () => {
                                                     key={item.requirement}
                                                     type="button"
                                                     onClick={() => handleSuggestedSkillClick(item.requirement, 'demand_side')}
-                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                                                    className={`inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border transition-all ${
                                                         selected ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-100'
                                                     }`}
                                                     title={`Requested in ${item.demand_count} open job${item.demand_count > 1 ? 's' : ''}`}
@@ -1665,19 +1665,19 @@ const JobseekerProfileEdit = () => {
                                         value={newSkill}
                                         onChange={(e) => setNewSkill(e.target.value)}
                                         onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addSkill())}
-                                        className="input-field"
+                                        className="input-field flex-1 min-w-0"
                                         placeholder="e.g. Microsoft Excel"
                                     />
-                                    <button type="button" onClick={addSkill} className="btn-secondary flex items-center gap-2">
+                                    <button type="button" onClick={addSkill} className="btn-secondary flex items-center gap-2 flex-shrink-0 px-4 sm:px-6">
                                         <Plus className="w-4 h-4" /> Add
                                     </button>
                                 </div>
                                 {formData.skills.length > 0 && (
                                     <div className="flex flex-wrap gap-2 mt-3">
                                         {formData.skills.map((skill, index) => (
-                                            <span key={index} className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm flex items-center gap-2">
+                                            <span key={index} className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm flex items-center gap-2 max-w-full break-words">
                                                 {skill}
-                                                <button type="button" onClick={() => removeSkill(skill)} className="hover:text-primary-900">
+                                                <button type="button" onClick={() => removeSkill(skill)} className="hover:text-primary-900 p-1.5 -m-1.5 sm:p-0 sm:m-0 flex-shrink-0">
                                                     <X className="w-4 h-4" />
                                                 </button>
                                             </span>
@@ -1693,7 +1693,7 @@ const JobseekerProfileEdit = () => {
 
                                 {(formData.professional_licenses || []).map((lic, index) => (
                                     <div key={index} className="relative p-4 bg-gray-50 rounded-xl mb-4 animate-scale-in">
-                                        <button type="button" onClick={() => removeLicense(index)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 transition-colors">
+                                        <button type="button" onClick={() => removeLicense(index)} className="absolute top-1 right-1 p-2.5 sm:top-2 sm:right-2 sm:p-1 text-gray-400 hover:text-red-500 transition-colors">
                                             <X className="w-5 h-5" />
                                         </button>
                                         <p className="text-sm font-medium text-gray-600 mb-3">License {index + 1}</p>
@@ -1708,7 +1708,7 @@ const JobseekerProfileEdit = () => {
                                 ))}
 
                                 {(formData.professional_licenses || []).length < 2 && (
-                                    <button type="button" onClick={addLicense} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+                                    <button type="button" onClick={addLicense} className="flex items-center gap-2 min-h-[44px] sm:min-h-0 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
                                         <Plus className="w-4 h-4" /> Add License
                                     </button>
                                 )}
@@ -1730,7 +1730,7 @@ const JobseekerProfileEdit = () => {
 
                                 {(formData.work_experiences || []).map((exp, index) => (
                                     <div key={index} className="relative p-4 bg-gray-50 rounded-xl mb-4 animate-scale-in">
-                                        <button type="button" onClick={() => removeExperience(index)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 transition-colors">
+                                        <button type="button" onClick={() => removeExperience(index)} className="absolute top-1 right-1 p-2.5 sm:top-2 sm:right-2 sm:p-1 text-gray-400 hover:text-red-500 transition-colors">
                                             <X className="w-5 h-5" />
                                         </button>
                                         <p className="text-sm font-medium text-gray-600 mb-3">Experience {index + 1}</p>
@@ -1742,7 +1742,7 @@ const JobseekerProfileEdit = () => {
                                                 const positionSkills = getSkillsForPosition(exp.position).filter(skill => !isSkillSelected(skill))
                                                 if (positionSkills.length === 0) return null
                                                 return (
-                                                    <div className="flex flex-wrap gap-1.5 -mt-1">
+                                                    <div className="flex flex-wrap gap-2 sm:gap-1.5 -mt-1">
                                                         <span className="inline-flex items-center text-xs text-gray-500 mr-1">
                                                             <Sparkles className="w-3 h-3 mr-1 text-blue-500" />
                                                             Add skills:
@@ -1755,7 +1755,7 @@ const JobseekerProfileEdit = () => {
                                                                     logSkillAcceptance(skill, 'ai_enrichment', inferredCategory || null, currentUser?.uid || null)
                                                                     addSuggestedSkill(skill)
                                                                 }}
-                                                                className="px-2 py-0.5 rounded-full text-xs font-medium bg-white text-blue-700 border border-blue-300 hover:bg-blue-50 transition-colors"
+                                                                className="px-2.5 sm:px-2 py-1.5 sm:py-0.5 rounded-full text-xs font-medium bg-white text-blue-700 border border-blue-300 hover:bg-blue-50 transition-colors"
                                                             >
                                                                 + {skill}
                                                             </button>
@@ -1773,7 +1773,7 @@ const JobseekerProfileEdit = () => {
                                 ))}
 
                                 {(formData.work_experiences || []).length < 5 && (
-                                    <button type="button" onClick={addExperience} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+                                    <button type="button" onClick={addExperience} className="flex items-center gap-2 min-h-[44px] sm:min-h-0 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
                                         <Plus className="w-4 h-4" /> Add Work Experience
                                     </button>
                                 )}
@@ -1793,19 +1793,19 @@ const JobseekerProfileEdit = () => {
                                         value={newCert}
                                         onChange={(e) => setNewCert(e.target.value)}
                                         onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addCertification())}
-                                        className="input-field"
+                                        className="input-field flex-1 min-w-0"
                                         placeholder="e.g. PRC License"
                                     />
-                                    <button type="button" onClick={addCertification} className="btn-secondary flex items-center gap-2">
+                                    <button type="button" onClick={addCertification} className="btn-secondary flex items-center gap-2 flex-shrink-0 px-4 sm:px-6">
                                         <Plus className="w-4 h-4" /> Add
                                     </button>
                                 </div>
                                 {formData.certifications.length > 0 && (
                                     <div className="flex flex-wrap gap-2 mt-3">
                                         {formData.certifications.map((cert, index) => (
-                                            <span key={index} className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm flex items-center gap-2">
+                                            <span key={index} className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm flex items-center gap-2 max-w-full break-words">
                                                 {cert}
-                                                <button type="button" onClick={() => removeCertification(cert)} className="hover:text-green-900">
+                                                <button type="button" onClick={() => removeCertification(cert)} className="hover:text-green-900 p-1.5 -m-1.5 sm:p-0 sm:m-0 flex-shrink-0">
                                                     <X className="w-4 h-4" />
                                                 </button>
                                             </span>
@@ -1820,20 +1820,20 @@ const JobseekerProfileEdit = () => {
                     {/* 6. JOB PREFERENCES */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Briefcase className="w-5 h-5 text-primary-600" />
                             Job Preferences
                         </h2>
                         <div className="space-y-4">
                             <div>
                                 <label className="label">Preferred Job Type</label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 sm:gap-3">
                                     {JOB_TYPE_OPTIONS.map(type => {
                                         const isSelected = (formData.preferred_job_type || []).includes(type.id)
                                         return (
                                             <button key={type.id} type="button" onClick={() => handleJobTypeChange(type.id)}
-                                                className={`p-4 rounded-xl border-2 text-left transition-all duration-200 flex items-center gap-3 ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'}`}>
-                                                <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${isSelected ? 'border-primary-500 bg-primary-500' : 'border-gray-300'}`}>
+                                                className={`p-3 sm:p-4 rounded-xl border-2 text-left transition-all duration-200 flex items-center gap-3 ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'}`}>
+                                                <div className={`w-5 h-5 flex-shrink-0 rounded border-2 flex items-center justify-center ${isSelected ? 'border-primary-500 bg-primary-500' : 'border-gray-300'}`}>
                                                     {isSelected && <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>}
                                                 </div>
                                                 <span className={isSelected ? 'text-primary-700 font-medium' : 'text-gray-600'}>{type.label}</span>
@@ -1865,7 +1865,7 @@ const JobseekerProfileEdit = () => {
                             </div>
 
                             <button type="button" onClick={() => setShowOverseas(!showOverseas)}
-                                className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+                                className="flex items-center gap-2 min-h-[44px] sm:min-h-0 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
                                 <Globe className="w-4 h-4" />
                                 {showOverseas ? 'Hide Overseas Locations' : 'Add Overseas Locations'}
                             </button>
@@ -1905,7 +1905,7 @@ const JobseekerProfileEdit = () => {
                     {/* 7. LANGUAGE PROFICIENCY */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Languages className="w-5 h-5 text-primary-600" />
                             Language Proficiency
                         </h2>
@@ -1913,17 +1913,17 @@ const JobseekerProfileEdit = () => {
 
                         {(formData.languages || []).map((lang, index) => (
                             <div key={index} className="flex items-start gap-3 mb-3 animate-scale-in">
-                                <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div className="flex-1 min-w-0 grid grid-cols-1 md:grid-cols-2 gap-3">
                                     <FloatingLabelInput label="Language" name={`lang_name_${index}`} value={lang.language} onChange={(e) => updateLanguage(index, 'language', e.target.value)} required />
                                     <SearchableSelect label="Proficiency Level" name={`lang_prof_${index}`} value={lang.proficiency} onChange={(e) => updateLanguage(index, 'proficiency', e.target.value)} options={PROFICIENCY_LEVELS} required />
                                 </div>
-                                <button type="button" onClick={() => removeLanguage(index)} className="mt-3 p-1 text-gray-400 hover:text-red-500 transition-colors">
+                                <button type="button" onClick={() => removeLanguage(index)} className="mt-1.5 p-2.5 sm:mt-3 sm:p-1 flex-shrink-0 text-gray-400 hover:text-red-500 transition-colors">
                                     <X className="w-5 h-5" />
                                 </button>
                             </div>
                         ))}
 
-                        <button type="button" onClick={addLanguage} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+                        <button type="button" onClick={addLanguage} className="flex items-center gap-2 min-h-[44px] sm:min-h-0 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
                             <Plus className="w-4 h-4" /> Add Language
                         </button>
                     </div>
@@ -1932,7 +1932,7 @@ const JobseekerProfileEdit = () => {
                     {/* 8. DOCUMENTS */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <FileText className="w-5 h-5 text-primary-600" />
                             Documents
                         </h2>
@@ -1953,7 +1953,7 @@ const JobseekerProfileEdit = () => {
 
                             <div>
                                 <label className="label">Supporting Documents (Certificates)</label>
-                                <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-primary-400 transition-colors">
+                                <div className="border-2 border-dashed border-gray-300 rounded-xl p-4 sm:p-6 text-center hover:border-primary-400 transition-colors">
                                     <input type="file" accept=".pdf,.jpg,.jpeg,.png" multiple onChange={handleCertificateUpload} className="hidden" id="cert-upload" />
                                     <label htmlFor="cert-upload" className="cursor-pointer">
                                         <Award className="w-10 h-10 text-gray-400 mx-auto mb-2" />
@@ -1964,9 +1964,9 @@ const JobseekerProfileEdit = () => {
                                 {(formData.certificate_urls || []).length > 0 && (
                                     <div className="mt-3 space-y-2">
                                         {formData.certificate_urls.map((file, i) => (
-                                            <div key={i} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
-                                                <span className="text-sm text-gray-700 truncate">{file.name}</span>
-                                                <button type="button" onClick={() => removeCertificateFile(i)} className="text-gray-400 hover:text-red-500"><X className="w-4 h-4" /></button>
+                                            <div key={i} className="flex items-center justify-between gap-2 p-2 bg-gray-50 rounded-lg">
+                                                <span className="text-sm text-gray-700 truncate min-w-0">{file.name}</span>
+                                                <button type="button" onClick={() => removeCertificateFile(i)} className="p-2 -m-1 sm:p-0 sm:m-0 flex-shrink-0 text-gray-400 hover:text-red-500"><X className="w-4 h-4" /></button>
                                             </div>
                                         ))}
                                     </div>
@@ -1983,7 +1983,7 @@ const JobseekerProfileEdit = () => {
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex gap-3 pt-4">
+                    <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4">
                         <button
                             type="button"
                             onClick={() => navigate('/dashboard')}

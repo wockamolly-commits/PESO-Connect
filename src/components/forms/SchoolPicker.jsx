@@ -64,7 +64,7 @@ function resolveLocation(provinceName, cityName) {
 
 const PROVINCE_NAMES = sortNames(psgcData.provinces.map((p) => p.name))
 
-const selectClass = (hasError) => `w-full px-4 py-3 rounded-xl border-2 bg-white/50 text-gray-900 transition-all duration-300 outline-none focus:ring-4 ${
+const selectClass = (hasError) => `w-full min-w-0 px-4 py-3 rounded-xl border-2 bg-white/50 text-gray-900 transition-all duration-300 outline-none focus:ring-4 ${
   hasError ? 'border-red-400 focus:border-red-500 focus:ring-red-100' : 'border-gray-200 focus:border-primary-400 focus:ring-primary-100'
 }`
 
@@ -309,7 +309,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
 
   const isLegacy = !schoolId && Boolean(schoolName)
   const describedBy = [error ? ids.error : null, isLegacy ? ids.status : null].filter(Boolean).join(' ') || undefined
-  const optionClass = (selected) => `px-4 py-2 text-sm cursor-pointer hover:bg-primary-50 focus:bg-primary-50 focus:outline-none transition-colors ${
+  const optionClass = (selected) => `px-4 py-3 sm:py-2 text-sm break-words cursor-pointer hover:bg-primary-50 focus:bg-primary-50 focus:outline-none transition-colors ${
     selected ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700'
   }`
   const tabbableIndex = Math.min(activeIndex, Math.max(filteredSchools.length - 1, 0))
@@ -423,7 +423,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
             type="button"
             onClick={openManual}
             aria-expanded={manualMode}
-            className="mt-2 text-sm font-medium text-primary-600 underline hover:text-primary-700"
+            className="mt-2 py-2 text-sm font-medium text-primary-600 underline hover:text-primary-700"
           >
             {NOT_LISTED_LABEL}
           </button>
@@ -449,12 +449,12 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
           {submitError && (
             <p id={ids.manualError} role="alert" className="text-sm text-red-500">{submitError}</p>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={confirmManual}
               disabled={submitting || !typedName.trim()}
-              className="px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-[44px] px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? 'Saving...' : 'Confirm'}
             </button>
@@ -462,7 +462,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
               type="button"
               onClick={() => { setManualMode(false); setTypedName(''); setSubmitError('') }}
               disabled={submitting}
-              className="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+              className="min-h-[44px] px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
             >
               Cancel
             </button>

@@ -91,7 +91,7 @@ const RoleTemplateSelect = ({ value, onChange }) => {
                             {selectedTemplate?.description || 'Choose the permission template for this sub-admin'}
                         </span>
                     </div>
-                    <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-4 h-4 flex-shrink-0 text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                 </div>
             </button>
 
@@ -197,10 +197,10 @@ const InviteAdminModal = ({ onClose, onSuccess }) => {
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
             onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
         >
-            <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden animate-fade-in">
-                <div className="flex items-center justify-between px-6 py-5 border-b border-slate-800">
-                    <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-indigo-500/15 flex items-center justify-center">
+            <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl animate-fade-in">
+                <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 sm:py-5 border-b border-slate-800">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 flex-shrink-0 rounded-xl bg-indigo-500/15 flex items-center justify-center">
                             <ShieldCheck className="w-5 h-5 text-indigo-400" />
                         </div>
                         <div>
@@ -210,13 +210,13 @@ const InviteAdminModal = ({ onClose, onSuccess }) => {
                     </div>
                     <button
                         onClick={onClose}
-                        className="p-1.5 text-slate-500 hover:text-slate-300 transition-colors rounded-lg hover:bg-slate-800"
+                        className="p-2.5 sm:p-1.5 flex-shrink-0 text-slate-500 hover:text-slate-300 transition-colors rounded-lg hover:bg-slate-800"
                     >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-5">
+                <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
                     <div>
                         <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
                             Email Address
@@ -229,7 +229,7 @@ const InviteAdminModal = ({ onClose, onSuccess }) => {
                                 onChange={e => setEmail(e.target.value)}
                                 placeholder="official@organization.gov.ph"
                                 required
-                                className="w-full pl-9 pr-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm"
+                                className="w-full pl-9 pr-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-base sm:text-sm"
                             />
                         </div>
                         <p className="mt-1.5 text-xs text-slate-500">
@@ -253,7 +253,7 @@ const InviteAdminModal = ({ onClose, onSuccess }) => {
                                     {template.permissions.map(p => (
                                         <span
                                             key={p}
-                                            className="px-2 py-0.5 bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 rounded-md text-xs font-mono"
+                                            className="px-2 py-0.5 bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 rounded-md text-xs font-mono break-words"
                                         >
                                             {getPermissionLabel(p)}
                                         </span>
@@ -269,18 +269,18 @@ const InviteAdminModal = ({ onClose, onSuccess }) => {
                         </div>
                     )}
 
-                    <div className="flex gap-3 pt-1">
+                    <div className="flex flex-col-reverse min-[400px]:flex-row gap-3 pt-1">
                         <button
                             type="button"
                             onClick={onClose}
-                            className="flex-1 px-4 py-2.5 bg-slate-800 text-slate-300 rounded-xl hover:bg-slate-700 transition-colors text-sm font-medium"
+                            className="flex-1 px-4 py-2.5 min-h-[44px] bg-slate-800 text-slate-300 rounded-xl hover:bg-slate-700 transition-colors text-sm font-medium"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
                             disabled={loading || !email.trim() || !selectedTemplate}
-                            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors text-sm font-medium disabled:opacity-50"
+                            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors text-sm font-medium disabled:opacity-50"
                         >
                             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
                             Send Invite

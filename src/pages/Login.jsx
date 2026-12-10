@@ -56,19 +56,19 @@ const Login = () => {
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
             <div className="w-full max-w-md">
                 {/* Logo and Header */}
-                <div className="text-center mb-8 animate-fade-in">
+                <div className="text-center mb-6 sm:mb-8 animate-fade-in">
                     <img
                         src="/peso-logo.png"
                         alt="PESO Connect"
-                        className="w-20 h-20 mx-auto mb-4"
+                        className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4"
                     />
-                    <h1 className="text-3xl font-bold gradient-text">Welcome Back</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text">Welcome Back</h1>
                     <p className="text-gray-600 mt-2">Sign in to PESO Connect</p>
                 </div>
 
                 {/* Login Form */}
                 <div className="card animate-slide-up">
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                    <form onSubmit={handleSubmit} className="space-y-5 sm:space-y-6">
                         {successMessage && (
                             <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700">
                                 <CheckCircle className="w-5 h-5 flex-shrink-0" />
@@ -78,13 +78,13 @@ const Login = () => {
                         {error && (
                             <div className={`flex items-start gap-3 p-4 ${emailNotVerified ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-700'} border rounded-xl`}>
                                 {emailNotVerified ? <Info className="w-5 h-5 flex-shrink-0 mt-0.5" /> : <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />}
-                                <div className="text-sm">
+                                <div className="text-sm min-w-0">
                                     <p>{error}</p>
                                     {emailNotVerified && (
                                         <button
                                             type="button"
                                             onClick={() => navigate('/verify-email', { state: { email } })}
-                                            className="mt-2 text-primary-600 hover:text-primary-700 font-semibold underline"
+                                            className="mt-1 py-1.5 text-left text-primary-600 hover:text-primary-700 font-semibold underline"
                                         >
                                             Resend verification email
                                         </button>
@@ -123,7 +123,7 @@ const Login = () => {
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                                    className="absolute right-1 top-1/2 -translate-y-1/2 p-3 text-gray-400 hover:text-gray-600 transition-colors"
                                 >
                                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                                 </button>
@@ -131,7 +131,7 @@ const Login = () => {
                         </div>
 
                         <div className="flex justify-end">
-                            <Link to="/forgot-password" className="text-sm text-primary-600 hover:text-primary-700 font-medium">
+                            <Link to="/forgot-password" className="inline-block py-2 text-sm text-primary-600 hover:text-primary-700 font-medium">
                                 Forgot password?
                             </Link>
                         </div>
@@ -155,7 +155,7 @@ const Login = () => {
                     <div className="mt-6 text-center">
                         <p className="text-gray-600">
                             Do not have an account?{' '}
-                            <Link to="/register" className="text-primary-600 hover:text-primary-700 font-semibold">
+                            <Link to="/register" className="inline-block py-2 text-primary-600 hover:text-primary-700 font-semibold">
                                 Register here
                             </Link>
                         </p>
@@ -163,7 +163,7 @@ const Login = () => {
                 </div>
 
                 {/* Footer */}
-                <p className="text-center text-gray-500 text-sm mt-8">
+                <p className="text-center text-gray-500 text-sm mt-6 sm:mt-8">
                     PESO Connect | San Carlos City, Negros Occidental
                 </p>
             </div>

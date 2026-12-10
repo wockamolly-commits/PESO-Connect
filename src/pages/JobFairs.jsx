@@ -122,19 +122,19 @@ export default function JobFairs() {
     return (
         <div className="min-h-screen bg-gray-50">
             {/* Header */}
-            <div className="bg-gradient-to-br from-primary-600 to-primary-800 text-white py-12">
+            <div className="bg-gradient-to-br from-primary-600 to-primary-800 text-white py-8 sm:py-12">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center gap-3 mb-3">
-                        <CalendarDays className="w-8 h-8" />
-                        <h1 className="text-3xl font-bold">Job Fair Events</h1>
+                        <CalendarDays className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+                        <h1 className="text-2xl sm:text-3xl font-bold">Job Fair Events</h1>
                     </div>
-                    <p className="text-primary-100 text-lg">
+                    <p className="text-primary-100 text-base sm:text-lg">
                         Discover upcoming job fairs and connect with employers in person.
                     </p>
                 </div>
             </div>
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
                 {/* Search + Sort */}
                 <div className="flex flex-col sm:flex-row gap-3 mb-6">
                     <div className="relative flex-1">
@@ -144,13 +144,13 @@ export default function JobFairs() {
                             placeholder="Search by title or location..."
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                         />
                     </div>
                     <select
                         value={sort}
                         onChange={e => setSort(e.target.value)}
-                        className="px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
+                        className="w-full sm:w-auto px-3 py-2.5 border border-gray-200 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                     >
                         {SORTS.map(s => (
                             <option key={s.value} value={s.value}>{s.label}</option>
@@ -159,7 +159,7 @@ export default function JobFairs() {
                 </div>
 
                 {/* Filter chips */}
-                <div className="flex gap-2 flex-wrap mb-8">
+                <div className="flex gap-2 flex-wrap mb-6 sm:mb-8">
                     {FILTERS.map(f => {
                         const isBookmarked = f === 'Bookmarked'
                         const disabled = isBookmarked && !currentUser
@@ -169,7 +169,7 @@ export default function JobFairs() {
                                 disabled={disabled}
                                 onClick={() => !disabled && setActiveFilter(f)}
                                 title={disabled ? 'Log in to view bookmarks' : undefined}
-                                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${
+                                className={`px-4 py-2.5 sm:py-1.5 rounded-full text-sm font-medium transition-colors border ${
                                     activeFilter === f
                                         ? 'bg-primary-600 text-white border-primary-600'
                                         : 'bg-white text-gray-600 border-gray-200 hover:border-primary-300 hover:text-primary-600'
@@ -183,7 +183,7 @@ export default function JobFairs() {
 
                 {/* States */}
                 {loading && (
-                    <div className="flex justify-center items-center py-20">
+                    <div className="flex justify-center items-center py-12 sm:py-20">
                         <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
                     </div>
                 )}
@@ -191,12 +191,12 @@ export default function JobFairs() {
                 {!loading && error && (
                     <div className="flex items-center gap-3 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3">
                         <AlertCircle className="w-5 h-5 shrink-0" />
-                        <p className="text-sm">{error}</p>
+                        <p className="text-sm min-w-0 break-words">{error}</p>
                     </div>
                 )}
 
                 {!loading && !error && sorted.length === 0 && (
-                    <div className="text-center py-20 text-gray-400">
+                    <div className="text-center py-12 sm:py-20 text-gray-400">
                         <CalendarDays className="w-12 h-12 mx-auto mb-3 opacity-30" />
                         <p className="text-lg font-medium">No events found</p>
                         <p className="text-sm mt-1">Try adjusting your search or filters.</p>
@@ -244,15 +244,15 @@ function EventCard({ event, isBookmarked, toggling, onBookmark }) {
             <JobFairBanner src={event.banner_url} title={event.title} />
 
             <div className="p-4 flex flex-col gap-3 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold text-gray-900 text-sm leading-snug line-clamp-2">
+                <div className="flex items-start justify-between gap-3">
+                    <h3 className="min-w-0 font-semibold text-gray-900 text-sm leading-snug line-clamp-2">
                         {event.title}
                     </h3>
                     <button
                         onClick={e => onBookmark(e, event.id)}
                         disabled={toggling}
                         aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark event'}
-                        className="shrink-0 text-gray-400 hover:text-primary-600 transition-colors"
+                        className="shrink-0 p-3 -m-3 sm:p-0 sm:m-0 text-gray-400 hover:text-primary-600 transition-colors"
                     >
                         {isBookmarked
                             ? <BookmarkCheck className="w-5 h-5 text-primary-600" />

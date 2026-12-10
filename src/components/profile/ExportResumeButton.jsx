@@ -106,10 +106,10 @@ export default function ExportResumeButton({ resumeData: resumeDataOverride }) {
       {showWarning && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50" onClick={() => setShowWarning(false)} />
-          <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+          <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
             <div className="flex items-start gap-3 mb-4">
               <AlertTriangle className="w-6 h-6 text-yellow-500 flex-shrink-0 mt-0.5" />
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-semibold text-lg text-gray-900">
                   Some sections are incomplete
                 </h3>
@@ -118,23 +118,23 @@ export default function ExportResumeButton({ resumeData: resumeDataOverride }) {
                 </p>
               </div>
             </div>
-            <ul className="list-disc list-inside text-sm text-gray-700 ml-9 mb-6">
+            <ul className="list-disc list-inside text-sm text-gray-700 ml-0 sm:ml-9 mb-6">
               {missingFields.map((field) => (
                 <li key={field}>{field}</li>
               ))}
             </ul>
-            <div className="flex gap-3 justify-end">
+            <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
               <button
                 type="button"
                 onClick={() => setShowWarning(false)}
-                className="btn-secondary px-4 py-2"
+                className="btn-secondary px-4 py-2.5 sm:py-2"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={generatePdf}
-                className="btn-primary px-4 py-2"
+                className="btn-primary px-4 py-2.5 sm:py-2"
               >
                 Export Anyway
               </button>

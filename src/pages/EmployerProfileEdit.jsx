@@ -244,10 +244,10 @@ const EmployerProfileEdit = () => {
     const completion = calculateCompletion({ ...userData, ...formData })
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 py-12 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl mx-auto">
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold gradient-text mb-2">Edit Company Profile</h1>
+                <div className="text-center mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text mb-2">Edit Company Profile</h1>
                     <p className="text-gray-600 mb-6">Keep your business information up to date</p>
                     <ProfilePhotoUpload
                         name={formData.company_name}
@@ -255,7 +255,7 @@ const EmployerProfileEdit = () => {
                         onPhotoChange={(dataUrl) => setFormData(prev => ({ ...prev, profile_photo: dataUrl }))}
                     />
                     {userData?.is_verified && userData?.verified_for_year && (
-                        <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-green-50 border border-green-200 rounded-full">
+                        <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 max-w-full px-4 py-2 bg-green-50 border border-green-200 rounded-2xl sm:rounded-full">
                             <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
                             <span className="text-sm font-medium text-green-700">
                                 Verified for {userData.verified_for_year}
@@ -298,11 +298,11 @@ const EmployerProfileEdit = () => {
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-8">
+                <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8">
 
                     {/* ── Section 1: Establishment Details ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Building2 className="w-5 h-5 text-primary-600" />
                             Establishment Details
                         </h2>
@@ -337,16 +337,16 @@ const EmployerProfileEdit = () => {
 
                             <div>
                                 <label className="label">Office Classification</label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-2 gap-2 sm:gap-3">
                                     {OFFICE_TYPES.map((opt) => (
                                         <label key={opt.value}
-                                            className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.office_type === opt.value
+                                            className={`flex items-center gap-2 sm:gap-3 p-3 sm:p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.office_type === opt.value
                                                 ? 'border-primary-500 bg-primary-50 shadow-md shadow-primary-100'
                                                 : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
                                             <input type="radio" name="office_type" value={opt.value}
                                                 checked={formData.office_type === opt.value}
                                                 onChange={handleChange} className="sr-only" />
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${formData.office_type === opt.value ? 'border-primary-500' : 'border-gray-300'}`}>
+                                            <div className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center ${formData.office_type === opt.value ? 'border-primary-500' : 'border-gray-300'}`}>
                                                 {formData.office_type === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-primary-500" />}
                                             </div>
                                             <span className="font-medium text-gray-900">{opt.label}</span>
@@ -357,16 +357,16 @@ const EmployerProfileEdit = () => {
 
                             <div>
                                 <label className="label">Employer Sector</label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-2 gap-2 sm:gap-3">
                                     {[{ value: 'private', label: 'Private' }, { value: 'public', label: 'Public' }].map((opt) => (
                                         <label key={opt.value}
-                                            className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.employer_sector === opt.value
+                                            className={`flex items-center gap-2 sm:gap-3 p-3 sm:p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.employer_sector === opt.value
                                                 ? 'border-primary-500 bg-primary-50 shadow-md shadow-primary-100'
                                                 : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
                                             <input type="radio" name="employer_sector" value={opt.value}
                                                 checked={formData.employer_sector === opt.value}
                                                 onChange={handleChange} className="sr-only" />
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${formData.employer_sector === opt.value ? 'border-primary-500' : 'border-gray-300'}`}>
+                                            <div className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center ${formData.employer_sector === opt.value ? 'border-primary-500' : 'border-gray-300'}`}>
                                                 {formData.employer_sector === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-primary-500" />}
                                             </div>
                                             <span className="font-medium text-gray-900">{opt.label}</span>
@@ -391,7 +391,7 @@ const EmployerProfileEdit = () => {
                                                 <input type="radio" name="employer_type_specific" value={opt.value}
                                                     checked={formData.employer_type_specific === opt.value}
                                                     onChange={handleChange} className="sr-only" />
-                                                <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${formData.employer_type_specific === opt.value ? 'border-primary-500' : 'border-gray-300'}`}>
+                                                <div className={`w-4 h-4 shrink-0 rounded-full border-2 flex items-center justify-center ${formData.employer_type_specific === opt.value ? 'border-primary-500' : 'border-gray-300'}`}>
                                                     {formData.employer_type_specific === opt.value && <div className="w-2 h-2 rounded-full bg-primary-500" />}
                                                 </div>
                                                 <span className="text-sm text-gray-800">{opt.label}</span>
@@ -447,7 +447,7 @@ const EmployerProfileEdit = () => {
 
                     {/* ── Section 2: Business Address ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <MapPin className="w-5 h-5 text-primary-600" />
                             Business Address
                         </h2>
@@ -490,7 +490,7 @@ const EmployerProfileEdit = () => {
 
                     {/* ── Section 3: Contact & Representative ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Users className="w-5 h-5 text-primary-600" />
                             Contact &amp; Representative
                         </h2>
@@ -505,10 +505,10 @@ const EmployerProfileEdit = () => {
                                 </div>
                             </div>
 
-                            <label className="flex items-center gap-3 cursor-pointer group">
+                            <label className="flex items-center gap-3 min-h-[44px] cursor-pointer group">
                                 <input type="checkbox" name="same_as_owner" checked={formData.same_as_owner}
                                     onChange={handleChange}
-                                    className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+                                    className="w-5 h-5 sm:w-4 sm:h-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
                                 <span className="text-sm text-gray-700 group-hover:text-gray-900">
                                     Contact person is the same as Owner / President
                                 </span>
@@ -541,11 +541,11 @@ const EmployerProfileEdit = () => {
 
                     {/* ── Section 4: Contact Information ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Phone className="w-5 h-5 text-primary-600" />
                             Contact Information
                         </h2>
-                        <div className="grid md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label className="label">Official Contact Email <span className="text-red-500">*</span></label>
                                 <div className="relative">
@@ -586,7 +586,7 @@ const EmployerProfileEdit = () => {
 
                     {/* ── Section 5: Company Profile ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Briefcase className="w-5 h-5 text-primary-600" />
                             Company Profile
                         </h2>
@@ -611,11 +611,11 @@ const EmployerProfileEdit = () => {
 
                     {/* ── Section 6: Web Presence ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
                             <Globe className="w-5 h-5 text-primary-600" />
                             Web Presence
                         </h2>
-                        <div className="grid md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="md:col-span-2">
                                 <label className="label">Company Website</label>
                                 <input type="url" name="company_website" value={formData.company_website}
@@ -637,7 +637,7 @@ const EmployerProfileEdit = () => {
                         </div>
                     </div>
 
-                    <div className="flex gap-3 pt-4">
+                    <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4">
                         <button type="button" onClick={() => navigate('/dashboard')} className="btn-secondary flex-1">
                             Cancel
                         </button>

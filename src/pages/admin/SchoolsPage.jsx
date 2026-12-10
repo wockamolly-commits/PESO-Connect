@@ -46,14 +46,14 @@ export default function SchoolsPage({
     return (
         <div className="animate-fade-in">
             <div className="mb-5">
-                <h2 className="text-2xl font-bold text-white mb-1">Schools</h2>
+                <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">Schools</h2>
                 <p className="text-slate-400 text-sm">
                     Where hired jobseekers studied, and the school list they choose from.
                 </p>
             </div>
 
             {views.length > 1 && (
-                <div role="tablist" aria-label="Schools sections" className="mb-6 flex items-center gap-2 border-b border-slate-800">
+                <div role="tablist" aria-label="Schools sections" className="-mx-4 px-4 sm:mx-0 sm:px-0 mb-6 flex items-center gap-2 border-b border-slate-800 overflow-x-auto">
                     {views.map(({ id, label, icon: Icon }) => {
                         const selected = active === id
                         return (
@@ -65,7 +65,7 @@ export default function SchoolsPage({
                                 aria-selected={selected}
                                 aria-controls={`schools-panel-${id}`}
                                 onClick={() => openView(id)}
-                                className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${selected
+                                className={`-mb-px flex flex-shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 sm:px-4 py-3 sm:py-2.5 text-sm font-medium transition-colors ${selected
                                     ? 'border-indigo-400 text-indigo-300'
                                     : 'border-transparent text-slate-400 hover:text-slate-200'
                                     }`}

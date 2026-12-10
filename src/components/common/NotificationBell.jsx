@@ -142,7 +142,7 @@ export default function NotificationBell() {
 
             {/* Dropdown */}
             {open && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-gray-200 z-50 overflow-hidden" role="menu" aria-label="Notifications">
+                <div className="fixed inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 mt-2 sm:w-80 bg-white rounded-xl shadow-lg border border-gray-200 z-50 overflow-hidden" role="menu" aria-label="Notifications">
                     {/* Header */}
                     <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
                         <h3 className="font-semibold text-gray-900">Notifications</h3>
@@ -157,7 +157,7 @@ export default function NotificationBell() {
                     </div>
 
                     {/* Notification List */}
-                    <div className="max-h-96 overflow-y-auto">
+                    <div className="max-h-[min(24rem,calc(100dvh-10rem))] overflow-y-auto overscroll-contain">
                         {loading ? (
                             <div className="p-4 space-y-3">
                                 {[1, 2, 3].map(i => (

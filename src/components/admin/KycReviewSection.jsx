@@ -128,10 +128,10 @@ const KycReviewSection = ({ highlightSubmissionId = null, onChanged }) => {
 
     return (
         <div className="animate-fade-in">
-            <div className="flex items-center justify-between mb-6">
-                <div>
-                    <h2 className="text-2xl font-bold text-white mb-1 flex items-center gap-2">
-                        <ScanFace className="w-6 h-6 text-indigo-400" /> Identity Verification
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                <div className="min-w-0">
+                    <h2 className="text-xl sm:text-2xl font-bold text-white mb-1 flex items-center gap-2">
+                        <ScanFace className="w-6 h-6 text-indigo-400 flex-shrink-0" /> Identity Verification
                     </h2>
                     <p className="text-slate-400 text-sm">
                         Review ID checks the automated system could not decide on its own.
@@ -140,7 +140,7 @@ const KycReviewSection = ({ highlightSubmissionId = null, onChanged }) => {
                 <button
                     type="button"
                     onClick={() => { load(activeTab); onChanged?.() }}
-                    className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-sm"
+                    className="self-start sm:self-auto flex-shrink-0 flex items-center justify-center gap-2 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 rounded-xl border border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-sm"
                 >
                     <RefreshCw className="w-4 h-4" /> Refresh
                 </button>
@@ -150,7 +150,7 @@ const KycReviewSection = ({ highlightSubmissionId = null, onChanged }) => {
 
             {error && (
                 <div className="mb-4 flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-300">
-                    <AlertTriangle className="w-4 h-4" /> {error}
+                    <AlertTriangle className="w-4 h-4 flex-shrink-0" /> {error}
                 </div>
             )}
 
@@ -185,7 +185,7 @@ const KycReviewSection = ({ highlightSubmissionId = null, onChanged }) => {
                         type="button"
                         onClick={() => load(activeTab, { append: true, offset: rows.length })}
                         disabled={loadingMore}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-900/80 text-slate-300 text-sm font-medium hover:bg-slate-800/60 disabled:opacity-60 transition-colors"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 rounded-xl border border-slate-800 bg-slate-900/80 text-slate-300 text-sm font-medium hover:bg-slate-800/60 disabled:opacity-60 transition-colors"
                     >
                         {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
                         {loadingMore ? 'Loading more...' : 'Load more'}

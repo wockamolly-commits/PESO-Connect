@@ -60,7 +60,7 @@ const RoleUserTable = ({
         <>
             <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full">
+                    <table className="w-full min-w-[640px]">
                         <thead>
                             <tr className="border-b border-slate-800">
                                 <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">
@@ -97,12 +97,12 @@ const RoleUserTable = ({
                                                             : <User className="w-4 h-4 text-blue-400" />
                                                         }
                                                     </div>
-                                                    <p className="text-sm font-medium text-slate-200 truncate max-w-[220px]">
+                                                    <p className="text-sm font-medium text-slate-200 truncate max-w-[180px] sm:max-w-[220px]">
                                                         {getName(user)}
                                                     </p>
                                                 </div>
                                             </td>
-                                            <td className="px-5 py-4 text-sm text-slate-400">{user.email}</td>
+                                            <td className="px-5 py-4 text-sm text-slate-400 break-all">{user.email}</td>
                                             <td className="px-5 py-4">
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span className={`flex items-center gap-1.5 text-xs font-medium ${colors.text}`}>
@@ -121,7 +121,7 @@ const RoleUserTable = ({
                                                 <td className="px-5 py-4">
                                                     <button
                                                         onClick={() => setPendingDelete(user)}
-                                                        className="p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                                        className="p-2.5 sm:p-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
                                                         title="Delete user"
                                                     >
                                                         <Trash2 className="w-4 h-4" />

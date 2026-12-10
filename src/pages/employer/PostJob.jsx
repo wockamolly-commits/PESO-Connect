@@ -754,13 +754,13 @@ const PostJobWizard = () => {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={tagKeyDown(field, input, setInput)}
-                    className="input-field flex-1"
+                    className="input-field flex-1 min-w-0"
                     placeholder={placeholder}
                 />
                 <button
                     type="button"
                     onClick={() => addTag(field, input, setInput)}
-                    className="px-4 py-2 rounded-xl bg-primary-600 text-white hover:bg-primary-700 transition-colors"
+                    className="shrink-0 min-w-[48px] px-4 py-2 rounded-xl bg-primary-600 text-white hover:bg-primary-700 transition-colors"
                 >
                     <Plus className="w-5 h-5" />
                 </button>
@@ -770,13 +770,13 @@ const PostJobWizard = () => {
                     {jobData[field].map(value => (
                         <span
                             key={value}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-full text-sm font-medium"
+                            className="inline-flex items-center gap-1 max-w-full pl-3 pr-1.5 py-1.5 bg-primary-100 text-primary-700 rounded-full text-sm font-medium break-words"
                         >
                             {value}
                             <button
                                 type="button"
                                 onClick={() => removeTag(field, value)}
-                                className="hover:text-primary-900 ml-1"
+                                className="shrink-0 p-1.5 -my-1.5 rounded-full hover:text-primary-900"
                             >
                                 <X className="w-4 h-4" />
                             </button>
@@ -798,7 +798,7 @@ const PostJobWizard = () => {
                                         updateJobData(field, [...jobData[field], s])
                                     }
                                 }}
-                                className="px-3 py-1 bg-white border border-gray-200 rounded-full text-sm text-gray-600 hover:border-primary-400 hover:text-primary-600 transition-colors"
+                                className="px-3 py-2 sm:py-1 bg-white border border-gray-200 rounded-full text-sm text-gray-600 hover:border-primary-400 hover:text-primary-600 transition-colors"
                             >
                                 + {s}
                             </button>
@@ -809,21 +809,21 @@ const PostJobWizard = () => {
     )
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-3xl mx-auto">
                 {/* Header */}
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">{isEditMode ? 'Edit Job Listing' : 'Post a New Job'}</h1>
+                <div className="mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">{isEditMode ? 'Edit Job Listing' : 'Post a New Job'}</h1>
                     <p className="text-gray-600">Complete all steps to publish your job listing.</p>
                 </div>
 
                 {/* Progress Bar */}
-                <div className="mb-8">
-                    <div className="flex items-center justify-between mb-4">
+                <div className="mb-6 sm:mb-8">
+                    <div className="flex items-center justify-between mb-3 sm:mb-4">
                         {steps.map((step, index) => (
-                            <div key={step.number} className="flex items-center">
+                            <div key={step.number} className={`flex items-center ${index < steps.length - 1 ? 'flex-1 md:flex-none' : ''}`}>
                                 <div className={`
-                                    flex items-center justify-center w-10 h-10 rounded-full font-semibold transition-all duration-300
+                                    flex items-center justify-center shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full font-semibold transition-all duration-300
                                     ${currentStep === step.number
                                         ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30'
                                         : currentStep > step.number
@@ -839,17 +839,17 @@ const PostJobWizard = () => {
                                 </div>
                                 {index < steps.length - 1 && (
                                     <div className={`
-                                        w-10 md:w-16 h-1 mx-2 rounded-full transition-all duration-300
+                                        flex-1 md:flex-none md:w-16 h-1 mx-1.5 sm:mx-2 rounded-full transition-all duration-300
                                         ${currentStep > step.number ? 'bg-green-500' : 'bg-gray-200'}
                                     `} />
                                 )}
                             </div>
                         ))}
                     </div>
-                    <div className="flex justify-between text-xs md:text-sm">
+                    <div className="flex justify-center sm:justify-between text-sm sm:text-xs md:text-sm">
                         {steps.map(step => (
                             <span key={step.number} className={`
-                                ${currentStep === step.number ? 'text-primary-600 font-semibold' : 'text-gray-500'}
+                                ${currentStep === step.number ? 'text-primary-600 font-semibold' : 'text-gray-500 sr-only sm:not-sr-only'}
                             `}>
                                 {step.title}
                             </span>
@@ -922,7 +922,7 @@ const PostJobWizard = () => {
                                             key={opt.value}
                                             type="button"
                                             onClick={() => updateJobData('type', opt.value)}
-                                            className={`px-4 py-2 rounded-full border-2 transition-all ${jobData.type === opt.value
+                                            className={`px-4 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.type === opt.value
                                                 ? 'border-primary-500 bg-primary-50 text-primary-700'
                                                 : 'border-gray-200 hover:border-gray-300 text-gray-600'
                                                 }`}
@@ -945,7 +945,7 @@ const PostJobWizard = () => {
                                             key={opt.value}
                                             type="button"
                                             onClick={() => updateJobData('workArrangement', opt.value)}
-                                            className={`px-4 py-2 rounded-full border-2 transition-all ${jobData.workArrangement === opt.value
+                                            className={`px-4 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.workArrangement === opt.value
                                                 ? 'border-primary-500 bg-primary-50 text-primary-700'
                                                 : 'border-gray-200 hover:border-gray-300 text-gray-600'
                                                 }`}
@@ -1025,8 +1025,8 @@ const PostJobWizard = () => {
                             {/* Salary Range */}
                             <div>
                                 <label className="label">Salary Range (PHP/month) *</label>
-                                <div className="flex gap-4">
-                                    <div className="flex-1">
+                                <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
+                                    <div className="flex-1 min-w-0">
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">₱</span>
                                             <input
@@ -1041,8 +1041,8 @@ const PostJobWizard = () => {
                                             <p className="text-red-500 text-sm mt-1">{stepErrors.salaryMin}</p>
                                         )}
                                     </div>
-                                    <span className="flex items-center text-gray-400">to</span>
-                                    <div className="flex-1">
+                                    <span className="flex items-center self-center sm:self-auto text-sm sm:text-base text-gray-400">to</span>
+                                    <div className="flex-1 min-w-0">
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">₱</span>
                                             <input
@@ -1161,7 +1161,7 @@ const PostJobWizard = () => {
                                             key={level.value}
                                             type="button"
                                             onClick={() => updateJobData('experienceLevel', level.value)}
-                                            className={`px-4 py-2 rounded-full border-2 transition-all ${jobData.experienceLevel === level.value
+                                            className={`px-4 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.experienceLevel === level.value
                                                 ? 'border-primary-500 bg-primary-50 text-primary-700'
                                                 : 'border-gray-200 hover:border-gray-300 text-gray-600'
                                                 }`}
@@ -1194,7 +1194,7 @@ const PostJobWizard = () => {
                                     {showSuggestions && (
                                         <div
                                             ref={suggestionsRef}
-                                            className="absolute z-50 w-full mt-2 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden"
+                                            className="absolute z-50 w-full mt-2 bg-white border border-gray-200 rounded-xl shadow-xl max-h-60 overflow-y-auto overscroll-contain"
                                         >
                                             {skillSuggestions.map((skill, index) => (
                                                 <button
@@ -1221,7 +1221,7 @@ const PostJobWizard = () => {
                                             return (
                                                 <span
                                                     key={skill}
-                                                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary-100 text-primary-700 rounded-full text-sm font-medium"
+                                                    className="inline-flex items-center gap-1 max-w-full pl-3 pr-1.5 py-1.5 bg-primary-100 text-primary-700 rounded-full text-sm font-medium break-words"
                                                 >
                                                     {skill}
                                                     {supplyCount > 0 && (
@@ -1235,7 +1235,7 @@ const PostJobWizard = () => {
                                                     <button
                                                         type="button"
                                                         onClick={() => removeSkill(skill)}
-                                                        className="hover:text-primary-900 ml-1"
+                                                        className="shrink-0 p-1.5 -my-1.5 rounded-full hover:text-primary-900"
                                                     >
                                                         <X className="w-4 h-4" />
                                                     </button>
@@ -1247,7 +1247,7 @@ const PostJobWizard = () => {
 
                                 {/* AI skill suggestions panel */}
                                 <div className="mt-4 p-4 bg-violet-50 border border-violet-200 rounded-xl">
-                                    <div className="flex items-start justify-between gap-3 mb-2">
+                                    <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
                                         <div className="flex items-center gap-2">
                                             <Brain className="w-4 h-4 text-violet-600" />
                                             <span className="text-sm font-semibold text-violet-800">AI Skill Suggestions</span>
@@ -1256,7 +1256,7 @@ const PostJobWizard = () => {
                                             type="button"
                                             onClick={handleGenerateAiSuggestions}
                                             disabled={aiSuggestionsLoading}
-                                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors disabled:opacity-60 text-xs font-semibold shrink-0"
+                                            className="flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors disabled:opacity-60 text-xs font-semibold shrink-0"
                                         >
                                             {aiSuggestionsLoading
                                                 ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1301,7 +1301,7 @@ const PostJobWizard = () => {
                                                                                 addSkill(skill)
                                                                                 setAiRequiredSkillSuggestions(prev => prev.filter(s => s !== skill))
                                                                             }}
-                                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                                            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
                                                                         >
                                                                             <span className="text-[11px] leading-none">+</span>
                                                                             <span>{skill}</span>
@@ -1336,7 +1336,7 @@ const PostJobWizard = () => {
                                                                         addSkill(skill)
                                                                         setAiRequiredSkillSuggestions(prev => prev.filter(s => s !== skill))
                                                                     }}
-                                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                                    className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
                                                                 >
                                                                     <span className="text-[11px] leading-none">+</span>
                                                                     <span>{skill}</span>
@@ -1377,7 +1377,7 @@ const PostJobWizard = () => {
                                                             key={d.requirement}
                                                             type="button"
                                                             onClick={() => addSkill(d.requirement)}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-emerald-300 rounded-full text-xs font-medium text-emerald-700 hover:bg-emerald-100 hover:border-emerald-500 transition-colors"
+                                                            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 bg-white border border-emerald-300 rounded-full text-xs font-medium text-emerald-700 hover:bg-emerald-100 hover:border-emerald-500 transition-colors"
                                                             title={`Requested in ${d.demand_count} open job${d.demand_count !== 1 ? 's' : ''}`}
                                                         >
                                                             + {d.requirement}
@@ -1421,7 +1421,7 @@ const PostJobWizard = () => {
                                                             updateJobData('preferredSkills', [...jobData.preferredSkills, skill])
                                                             setAiPreferredSkillSuggestions(prev => prev.filter(s => s !== skill))
                                                         }}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                        className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
                                                     >
                                                         <span className="text-[11px] leading-none">+</span>
                                                         <span>{skill}</span>
@@ -1453,7 +1453,7 @@ const PostJobWizard = () => {
                                                             updateJobData('preferredSkills', [...jobData.preferredSkills, skill])
                                                             setAiSoftSkillSuggestions(prev => prev.filter(s => s !== skill))
                                                         }}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-sky-700 border-sky-300 hover:bg-sky-100 transition-all"
+                                                        className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-sky-700 border-sky-300 hover:bg-sky-100 transition-all"
                                                     >
                                                         <span className="text-[11px] leading-none">+</span>
                                                         <span>{skill}</span>
@@ -1507,7 +1507,7 @@ const PostJobWizard = () => {
                                             key={String(opt.v)}
                                             type="button"
                                             onClick={() => updateJobData('acceptsPwd', opt.v)}
-                                            className={`px-6 py-2 rounded-full border-2 transition-all ${jobData.acceptsPwd === opt.v
+                                            className={`px-6 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.acceptsPwd === opt.v
                                                 ? 'border-primary-500 bg-primary-50 text-primary-700'
                                                 : 'border-gray-200 hover:border-gray-300 text-gray-600'
                                                 }`}
@@ -1520,11 +1520,11 @@ const PostJobWizard = () => {
                                 {jobData.acceptsPwd && (
                                     <div className="mt-4 p-4 bg-primary-50/40 border border-primary-100 rounded-xl">
                                         <p className="text-sm font-medium text-gray-700 mb-3">Accommodated disabilities: *</p>
-                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                                             {DISABILITY_OPTIONS.map(opt => (
                                                 <label
                                                     key={opt.value}
-                                                    className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-all ${jobData.pwdDisabilities.includes(opt.value)
+                                                    className={`flex items-center gap-2 min-h-[44px] p-2 rounded-lg border cursor-pointer transition-all ${jobData.pwdDisabilities.includes(opt.value)
                                                         ? 'border-primary-500 bg-white'
                                                         : 'border-gray-200 bg-white hover:border-gray-300'
                                                         }`}
@@ -1533,9 +1533,9 @@ const PostJobWizard = () => {
                                                         type="checkbox"
                                                         checked={jobData.pwdDisabilities.includes(opt.value)}
                                                         onChange={() => toggleDisability(opt.value)}
-                                                        className="w-4 h-4 accent-primary-600"
+                                                        className="w-5 h-5 sm:w-4 sm:h-4 shrink-0 accent-primary-600"
                                                     />
-                                                    <span className="text-sm text-gray-700">{opt.label}</span>
+                                                    <span className="min-w-0 break-words text-sm text-gray-700">{opt.label}</span>
                                                 </label>
                                             ))}
                                         </div>
@@ -1558,7 +1558,7 @@ const PostJobWizard = () => {
                                             key={String(opt.v)}
                                             type="button"
                                             onClick={() => updateJobData('acceptsOfw', opt.v)}
-                                            className={`px-6 py-2 rounded-full border-2 transition-all ${jobData.acceptsOfw === opt.v
+                                            className={`px-6 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.acceptsOfw === opt.v
                                                 ? 'border-primary-500 bg-primary-50 text-primary-700'
                                                 : 'border-gray-200 hover:border-gray-300 text-gray-600'
                                                 }`}
@@ -1663,12 +1663,12 @@ const PostJobWizard = () => {
 
                             {/* AI Matching */}
                             <div className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-xl">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 bg-green-500 rounded-xl flex items-center justify-center">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="w-10 h-10 shrink-0 bg-green-500 rounded-xl flex items-center justify-center">
                                             <Sparkles className="w-5 h-5 text-white" />
                                         </div>
-                                        <div>
+                                        <div className="min-w-0">
                                             <p className="font-semibold text-gray-900">Enable AI Matching</p>
                                             <p className="text-sm text-gray-600">Automatically notify qualified candidates</p>
                                         </div>
@@ -1677,7 +1677,7 @@ const PostJobWizard = () => {
                                     <button
                                         type="button"
                                         onClick={() => updateJobData('aiMatchingEnabled', !jobData.aiMatchingEnabled)}
-                                        className={`relative w-14 h-8 rounded-full transition-all duration-300 ${jobData.aiMatchingEnabled
+                                        className={`relative shrink-0 w-14 h-8 rounded-full transition-all duration-300 ${jobData.aiMatchingEnabled
                                             ? 'bg-green-500 shadow-lg shadow-green-500/30'
                                             : 'bg-gray-300'
                                             }`}
@@ -1690,7 +1690,7 @@ const PostJobWizard = () => {
                                 </div>
                                 {jobData.aiMatchingEnabled && (
                                     <div className="mt-3 flex items-start gap-2 text-sm text-green-700">
-                                        <Zap className="w-4 h-4 mt-0.5" />
+                                        <Zap className="w-4 h-4 mt-0.5 shrink-0" />
                                         <span>Job seekers with matching skills will be notified and prioritized.</span>
                                     </div>
                                 )}
@@ -1713,10 +1713,10 @@ const PostJobWizard = () => {
                                         </div>
                                     </div>
 
-                                    <div className="grid md:grid-cols-2 gap-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                                         <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                                            <MapPin className="w-5 h-5 text-gray-400" />
-                                            <span className="text-gray-700">
+                                            <MapPin className="w-5 h-5 shrink-0 text-gray-400" />
+                                            <span className="min-w-0 break-words text-gray-700">
                                                 {jobData.workArrangement === 'remote'
                                                     ? 'Remote'
                                                     : jobData.workCity && jobData.workProvince
@@ -1781,7 +1781,7 @@ const PostJobWizard = () => {
                                         </div>
                                     )}
 
-                                    <div className="grid md:grid-cols-2 gap-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                                         <div className="p-3 bg-gray-50 rounded-lg">
                                             <p className="text-xs text-gray-500 uppercase tracking-wide">Accepts PWD</p>
                                             <p className="text-gray-700 font-medium">
@@ -1801,12 +1801,12 @@ const PostJobWizard = () => {
                     )}
 
                     {/* Navigation Buttons */}
-                    <div className="flex justify-between mt-8 pt-6 border-t border-gray-100">
+                    <div className="flex justify-between gap-3 mt-6 sm:mt-8 pt-6 border-t border-gray-100">
                         {currentStep > 1 ? (
                             <button
                                 type="button"
                                 onClick={handlePrevStep}
-                                className="flex items-center gap-2 px-6 py-3 text-gray-600 hover:text-gray-900 transition-colors"
+                                className="flex items-center gap-2 shrink-0 px-3 sm:px-6 py-3 text-gray-600 hover:text-gray-900 transition-colors"
                             >
                                 <ChevronLeft className="w-5 h-5" />
                                 Back
@@ -1819,7 +1819,7 @@ const PostJobWizard = () => {
                             <button
                                 type="button"
                                 onClick={handleNextStep}
-                                className="btn-primary flex items-center gap-2"
+                                className="btn-primary flex items-center justify-center gap-2 min-w-0"
                             >
                                 Continue
                                 <ChevronRight className="w-5 h-5" />
@@ -1829,7 +1829,7 @@ const PostJobWizard = () => {
                                 type="button"
                                 onClick={publishJob}
                                 disabled={loading}
-                                className="btn-primary flex items-center gap-2"
+                                className="btn-primary flex items-center justify-center gap-2 min-w-0"
                             >
                                 {loading ? (
                                     <>

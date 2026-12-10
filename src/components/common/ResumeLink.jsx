@@ -41,9 +41,9 @@ export default function ResumeLink({
                 if (!url) event.preventDefault()
             }}
         >
-            <FileText className="w-4 h-4" />
+            <FileText className="w-4 h-4 shrink-0" />
             {children}
-            <ExternalLink className="w-3 h-3" />
+            <ExternalLink className="w-3 h-3 shrink-0" />
         </a>
     )
 }

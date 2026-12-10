@@ -302,11 +302,11 @@ const JobApplicants = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white py-8 px-4">
+            <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
                 <div className="max-w-6xl mx-auto">
                     <div className="mb-8">
                         <div className="h-4 w-24 bg-gray-200 rounded animate-pulse mb-4" />
-                        <div className="h-8 w-64 bg-gray-200 rounded animate-pulse mb-2" />
+                        <div className="h-8 w-64 max-w-full bg-gray-200 rounded animate-pulse mb-2" />
                         <div className="h-4 w-48 bg-gray-200 rounded animate-pulse" />
                     </div>
                     <ApplicationsSkeleton count={3} />
@@ -316,21 +316,21 @@ const JobApplicants = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-6xl mx-auto">
                 {/* Header */}
-                <div className="mb-8">
-                    <Link to="/my-listings" className="inline-flex items-center text-gray-500 hover:text-primary-600 mb-4 transition-colors">
+                <div className="mb-6 sm:mb-8">
+                    <Link to="/my-listings" className="inline-flex items-center py-2 text-gray-500 hover:text-primary-600 mb-2 sm:mb-4 transition-colors">
                         <ChevronLeft className="w-4 h-4 mr-1" />
                         Back to My Listings
                     </Link>
 
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div>
-                            <h1 className="text-3xl font-bold text-gray-900 mb-1">
+                        <div className="min-w-0">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1 break-words">
                                 Applicants for {job?.title}
                             </h1>
-                            <div className="flex items-center gap-3 text-sm text-gray-500">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500">
                                 <span className={`px-2 py-0.5 rounded-full border ${job?.filter_mode === 'strict'
                                     ? 'bg-purple-50 text-purple-700 border-purple-200'
                                     : 'bg-orange-50 text-orange-700 border-orange-200'
@@ -343,12 +343,12 @@ const JobApplicants = () => {
                         </div>
 
                         {/* Filter Tabs */}
-                        <div className="flex bg-gray-100 p-1 rounded-lg">
+                        <div className="flex max-w-full overflow-x-auto bg-gray-100 p-1 rounded-lg md:shrink-0">
                             {['all', 'pending', 'shortlisted', 'hired', 'rejected'].map(status => (
                                 <button
                                     key={status}
                                     onClick={() => setFilterStatus(status)}
-                                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all capitalize ${filterStatus === status
+                                    className={`shrink-0 px-3 sm:px-4 py-2 min-h-[40px] rounded-md text-sm font-medium transition-all capitalize ${filterStatus === status
                                         ? 'bg-white text-primary-700 shadow-sm'
                                         : 'text-gray-500 hover:text-gray-900'
                                         }`}
@@ -362,10 +362,10 @@ const JobApplicants = () => {
 
                 {/* Bulk Action Bar */}
                 {filteredApplicants.length > 0 && (
-                    <div className="flex items-center gap-3 mb-4 p-3 bg-white rounded-xl border border-gray-200">
+                    <div className="flex flex-wrap items-center gap-3 mb-4 p-3 bg-white rounded-xl border border-gray-200">
                         <button
                             onClick={toggleSelectAll}
-                            className="flex items-center gap-2 text-sm text-gray-600 hover:text-primary-600 transition-colors"
+                            className="flex items-center gap-2 py-2 sm:py-0 text-sm text-gray-600 hover:text-primary-600 transition-colors"
                         >
                             {selectedIds.size === filteredApplicants.length && filteredApplicants.length > 0
                                 ? <CheckSquare className="w-4 h-4 text-primary-600" />
@@ -379,21 +379,21 @@ const JobApplicants = () => {
                                 <button
                                     onClick={() => bulkUpdateStatus('shortlisted')}
                                     disabled={bulkLoading}
-                                    className="px-3 py-1 text-xs font-medium bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 transition-colors"
+                                    className="px-3 py-2.5 sm:py-1 text-xs font-medium bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 transition-colors"
                                 >
                                     Shortlist
                                 </button>
                                 <button
                                     onClick={() => bulkUpdateStatus('rejected')}
                                     disabled={bulkLoading}
-                                    className="px-3 py-1 text-xs font-medium bg-red-50 text-red-700 rounded-lg hover:bg-red-100 transition-colors"
+                                    className="px-3 py-2.5 sm:py-1 text-xs font-medium bg-red-50 text-red-700 rounded-lg hover:bg-red-100 transition-colors"
                                 >
                                     Reject
                                 </button>
                                 <button
                                     onClick={() => bulkUpdateStatus('hired')}
                                     disabled={bulkLoading}
-                                    className="px-3 py-1 text-xs font-medium bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition-colors"
+                                    className="px-3 py-2.5 sm:py-1 text-xs font-medium bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition-colors"
                                 >
                                     Hire
                                 </button>
@@ -421,34 +421,34 @@ const JobApplicants = () => {
                     <div className="grid gap-6">
                         {filteredApplicants.map((app) => (
                             <div key={app.id} className="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
-                                <div className="p-6">
-                                    <div className="flex flex-col md:flex-row gap-6">
+                                <div className="p-4 sm:p-6">
+                                    <div className="flex flex-col md:flex-row gap-4 sm:gap-6">
                                         {/* Checkbox + Avatar */}
                                         <div className="flex-shrink-0 flex items-start gap-3">
                                             <button
                                                 onClick={() => toggleSelect(app.id)}
-                                                className="mt-4 text-gray-400 hover:text-primary-600 transition-colors"
+                                                className="mt-1 sm:mt-1.5 p-2.5 -ml-2.5 text-gray-400 hover:text-primary-600 transition-colors"
                                             >
                                                 {selectedIds.has(app.id)
                                                     ? <CheckSquare className="w-5 h-5 text-primary-600" />
                                                     : <Square className="w-5 h-5" />
                                                 }
                                             </button>
-                                            <div className="w-16 h-16 bg-gradient-to-br from-primary-100 to-primary-200 rounded-2xl flex items-center justify-center text-primary-700 text-2xl font-bold">
+                                            <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-primary-100 to-primary-200 rounded-2xl flex items-center justify-center text-primary-700 text-xl sm:text-2xl font-bold">
                                                 {app.applicant_name?.charAt(0).toUpperCase()}
                                             </div>
                                         </div>
 
                                         {/* Details */}
-                                        <div className="flex-1">
-                                            <div className="flex flex-col md:flex-row md:items-center justify-between mb-4">
-                                                <div>
-                                                    <Link to={`/profile/${app.user_id}`} className="text-xl font-bold text-gray-900 hover:text-primary-600 transition-colors">
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-x-4 mb-4">
+                                                <div className="min-w-0">
+                                                    <Link to={`/profile/${app.user_id}`} className="text-lg sm:text-xl font-bold break-words text-gray-900 hover:text-primary-600 transition-colors">
                                                         {app.applicant_name}
                                                     </Link>
-                                                    <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 mt-1">
-                                                        <span className="flex items-center gap-1">
-                                                            <Mail className="w-4 h-4" />
+                                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 mt-1">
+                                                        <span className="flex items-center gap-1 min-w-0 break-all">
+                                                            <Mail className="w-4 h-4 shrink-0" />
                                                             {app.applicant_email}
                                                         </span>
                                                         <span className="flex items-center gap-1">
@@ -459,11 +459,11 @@ const JobApplicants = () => {
                                                 </div>
 
                                                 {/* Action Buttons */}
-                                                <div className="flex items-center gap-2 mt-4 md:mt-0">
+                                                <div className="flex items-center gap-2 mt-4 md:mt-0 shrink-0">
                                                     <button
                                                         onClick={() => updateStatus(app.id, 'shortlisted')}
                                                         disabled={actionLoading === app.id || app.status === 'shortlisted'}
-                                                        className={`p-2 rounded-lg border transition-colors ${app.status === 'shortlisted' ? 'bg-blue-50 border-blue-200 text-blue-600' : 'border-gray-200 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 text-gray-500'}`}
+                                                        className={`p-3 sm:p-2 rounded-lg border transition-colors ${app.status === 'shortlisted' ? 'bg-blue-50 border-blue-200 text-blue-600' : 'border-gray-200 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 text-gray-500'}`}
                                                         title="Shortlist"
                                                     >
                                                         <CheckCircle className="w-5 h-5" />
@@ -471,7 +471,7 @@ const JobApplicants = () => {
                                                     <button
                                                         onClick={() => updateStatus(app.id, 'rejected')}
                                                         disabled={actionLoading === app.id || app.status === 'rejected'}
-                                                        className={`p-2 rounded-lg border transition-colors ${app.status === 'rejected' ? 'bg-red-50 border-red-200 text-red-600' : 'border-gray-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-gray-500'}`}
+                                                        className={`p-3 sm:p-2 rounded-lg border transition-colors ${app.status === 'rejected' ? 'bg-red-50 border-red-200 text-red-600' : 'border-gray-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-gray-500'}`}
                                                         title="Reject"
                                                     >
                                                         <XCircle className="w-5 h-5" />
@@ -479,7 +479,7 @@ const JobApplicants = () => {
                                                     <button
                                                         onClick={() => updateStatus(app.id, 'hired')}
                                                         disabled={actionLoading === app.id || app.status === 'hired'}
-                                                        className={`p-2 rounded-lg border transition-colors ${app.status === 'hired' ? 'bg-green-50 border-green-200 text-green-600' : 'border-gray-200 hover:bg-green-50 hover:text-green-600 hover:border-green-200 text-gray-500'}`}
+                                                        className={`p-3 sm:p-2 rounded-lg border transition-colors ${app.status === 'hired' ? 'bg-green-50 border-green-200 text-green-600' : 'border-gray-200 hover:bg-green-50 hover:text-green-600 hover:border-green-200 text-gray-500'}`}
                                                         title="Hire"
                                                     >
                                                         <Briefcase className="w-5 h-5" />
@@ -522,14 +522,14 @@ const JobApplicants = () => {
                                                         onBlur={() => { if (editingNotes[app.id] !== undefined) saveNotes(app.id) }}
                                                         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveNotes(app.id) } }}
                                                         placeholder="Add private notes about this applicant..."
-                                                        className="input-field text-sm min-h-[60px] flex-1 resize-none"
+                                                        className="input-field text-base sm:text-sm min-h-[60px] flex-1 min-w-0 resize-none"
                                                         rows={2}
                                                     />
                                                     {editingNotes[app.id] !== undefined && (
                                                         <button
                                                             onClick={() => saveNotes(app.id)}
                                                             disabled={savingNotes === app.id}
-                                                            className="p-2 bg-primary-50 text-primary-600 rounded-lg hover:bg-primary-100 transition-colors self-end"
+                                                            className="p-3 sm:p-2 shrink-0 bg-primary-50 text-primary-600 rounded-lg hover:bg-primary-100 transition-colors self-end"
                                                             title="Save notes"
                                                         >
                                                             {savingNotes === app.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
@@ -539,7 +539,7 @@ const JobApplicants = () => {
                                             </div>
 
                                             {/* Resume Link */}
-                                            <div className="flex items-center gap-4 pt-4 border-t border-gray-100">
+                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-4 border-t border-gray-100">
                                                 {app.resume_url ? (
                                                     <ResumeLink resumePath={app.resume_url} />
                                                 ) : (
@@ -551,7 +551,7 @@ const JobApplicants = () => {
 
                                                 <Link
                                                     to={`/messages?startWith=${app.user_id}&jobId=${jobId}&jobTitle=${encodeURIComponent(job?.title)}`}
-                                                    className="flex items-center gap-2 text-gray-500 hover:text-primary-600 font-medium text-sm ml-auto"
+                                                    className="flex items-center gap-2 py-2 text-gray-500 hover:text-primary-600 font-medium text-sm ml-auto"
                                                 >
                                                     <MessageSquare className="w-4 h-4" />
                                                     Message Applicant

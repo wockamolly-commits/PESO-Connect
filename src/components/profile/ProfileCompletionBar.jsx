@@ -16,7 +16,7 @@ const ProfileCompletionBar = ({ percentage, missing, editPath }) => {
 
     return (
         <div className={`rounded-xl border p-4 ${bgColorClass}`}>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between gap-3 mb-2">
                 <span className="text-sm font-semibold text-gray-700">Profile Completion</span>
                 <span className="text-sm font-bold text-gray-900">{percentage}%</span>
             </div>
@@ -28,12 +28,12 @@ const ProfileCompletionBar = ({ percentage, missing, editPath }) => {
                 />
             </div>
             {missing.length > 0 ? (
-                <div className="mt-3 space-y-1.5">
+                <div className="mt-3 space-y-0.5 sm:space-y-1.5">
                     {missing.map((item) => (
                         <Link
                             key={item.key}
                             to={editPath}
-                            className="flex items-center gap-2 text-xs text-gray-600 hover:text-primary-600 transition-colors"
+                            className="flex items-center gap-2 py-1.5 sm:py-0 text-sm sm:text-xs text-gray-600 hover:text-primary-600 transition-colors"
                         >
                             <AlertCircle className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                             {item.label}

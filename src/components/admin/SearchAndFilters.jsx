@@ -166,14 +166,14 @@ const SearchAndFilters = ({
                         placeholder={searchPlaceholder}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm"
+                        className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-base sm:text-sm"
                     />
                 </div>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap sm:flex-nowrap gap-3">
                     {setSortOrder && (
                         <button
                             onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                            className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-800 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/50 transition-all whitespace-nowrap"
+                            className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-800 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/50 transition-all whitespace-nowrap"
                         >
                             {sortOrder === 'asc'
                                 ? <ArrowDownAZ className="w-4 h-4" />
@@ -184,7 +184,7 @@ const SearchAndFilters = ({
                     )}
                     <button
                         onClick={() => setShowFilters(!showFilters)}
-                        className={`flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-medium transition-all ${
+                        className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 py-3 rounded-xl border text-sm font-medium whitespace-nowrap transition-all ${
                             showFilters || activeFilterCount > 0
                                 ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30'
                                 : 'border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
@@ -203,8 +203,8 @@ const SearchAndFilters = ({
 
             {/* Advanced Filters Panel */}
             {showFilters && (
-                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 animate-fade-in">
-                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 sm:p-4 animate-fade-in">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         {showVerificationFilter && (
                             <AdminFilterSelect
                                 label="Verification Status"
@@ -261,7 +261,7 @@ const SearchAndFilters = ({
                                         value={filters.skill}
                                         onChange={(e) => setFilters(prev => ({ ...prev, skill: e.target.value }))}
                                         placeholder="e.g. Microsoft Excel"
-                                        className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-500 text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+                                        className="w-full px-3 py-2.5 sm:py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-500 text-base sm:text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
                                     />
                                 </div>
                             </>
@@ -274,7 +274,7 @@ const SearchAndFilters = ({
                                 value={filters.location}
                                 onChange={(e) => setFilters(prev => ({ ...prev, location: e.target.value }))}
                                 placeholder={filterType === 'employer' ? 'City, Province, or Address' : 'City or Province'}
-                                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-500 text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+                                className="w-full px-3 py-2.5 sm:py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-500 text-base sm:text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
                             />
                         </div>
 
@@ -287,7 +287,7 @@ const SearchAndFilters = ({
                                 type="date"
                                 value={filters.dateFrom}
                                 onChange={(e) => setFilters(prev => ({ ...prev, dateFrom: e.target.value }))}
-                                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+                                className="w-full px-3 py-2.5 sm:py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 text-base sm:text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
                             />
                         </div>
 
@@ -300,14 +300,14 @@ const SearchAndFilters = ({
                                 type="date"
                                 value={filters.dateTo}
                                 onChange={(e) => setFilters(prev => ({ ...prev, dateTo: e.target.value }))}
-                                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+                                className="w-full px-3 py-2.5 sm:py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 text-base sm:text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
                             />
                         </div>
 
                         <div className="flex items-end">
                             <button
                                 onClick={() => setFilters(EMPTY_FILTERS)}
-                                className="w-full px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-slate-300 text-sm font-medium transition-colors"
+                                className="w-full px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-slate-300 text-sm font-medium transition-colors"
                             >
                                 Clear Filters
                             </button>

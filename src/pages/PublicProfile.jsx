@@ -42,7 +42,7 @@ const PublicProfile = () => {
     if (!profile) {
         return (
             <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white flex items-center justify-center p-4">
-                <div className="card max-w-md text-center">
+                <div className="card w-full max-w-md text-center">
                     <h2 className="text-xl font-semibold text-gray-900 mb-2">Profile Not Found</h2>
                     <p className="text-gray-600 mb-4">This user profile does not exist or has been removed.</p>
                     <button onClick={() => navigate(-1)} className="btn-primary">Go Back</button>
@@ -57,7 +57,7 @@ const PublicProfile = () => {
     if (profile.is_restricted && !isOwn) {
         return (
             <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white flex items-center justify-center p-4">
-                <div className="card max-w-md text-center">
+                <div className="card w-full max-w-md text-center">
                     <h2 className="text-xl font-semibold text-gray-900 mb-2">Restricted Profile</h2>
                     <p className="text-gray-600 mb-4">This profile is only visible to verified users.</p>
                     <button onClick={() => navigate(-1)} className="btn-primary">Go Back</button>
@@ -67,22 +67,22 @@ const PublicProfile = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-3xl mx-auto">
-                <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6 transition-colors">
+                <button onClick={() => navigate(-1)} className="flex items-center gap-2 py-2 text-gray-600 hover:text-gray-900 mb-4 sm:mb-6 transition-colors">
                     <ArrowLeft className="w-5 h-5" /> Back
                 </button>
 
-                <div className="card mb-6">
+                <div className="card mb-4 sm:mb-6">
                     <div className="flex flex-col items-center text-center">
                         {profile.profile_photo ? (
-                            <img src={profile.profile_photo} alt="Profile" className="w-24 h-24 rounded-full object-cover shadow-lg mb-4" />
+                            <img src={profile.profile_photo} alt="Profile" className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover shadow-lg mb-4" />
                         ) : (
-                            <div className="w-24 h-24 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-lg mb-4">
+                            <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-lg mb-4">
                                 {initial}
                             </div>
                         )}
-                        <h1 className="text-2xl font-bold text-gray-900">
+                        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 break-words">
                             {profile.role === 'employer' ? profile.company_name : profile.display_name}
                         </h1>
                         {profile.role === 'employer' && profile.nature_of_business && (
@@ -115,7 +115,7 @@ const PublicProfile = () => {
                 {profile.subtype === 'homeowner' && <HomeownerProfile profile={profile} />}
 
                 {currentUser && !isOwn && (
-                    <div className="card mt-6">
+                    <div className="card mt-4 sm:mt-6">
                         <Link
                             to={`/messages?startWith=${userId}`}
                             className="btn-primary w-full flex items-center justify-center gap-2"
@@ -125,7 +125,7 @@ const PublicProfile = () => {
                     </div>
                 )}
                 {isOwn && (
-                    <div className="card mt-6">
+                    <div className="card mt-4 sm:mt-6">
                         <Link to="/profile" className="btn-secondary w-full flex items-center justify-center gap-2">
                             Edit Profile
                         </Link>
@@ -137,7 +137,7 @@ const PublicProfile = () => {
 }
 
 const JobseekerProfile = ({ profile }) => (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
         {profile.skills?.length > 0 && (
             <div className="card">
                 <h2 className="text-lg font-semibold text-gray-900 mb-3">Skills</h2>
@@ -202,8 +202,8 @@ const JobseekerProfile = ({ profile }) => (
         {profile.portfolio_url && (
             <div className="card">
                 <h2 className="text-lg font-semibold text-gray-900 mb-3">Portfolio</h2>
-                <a href={profile.portfolio_url} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline flex items-center gap-1">
-                    {profile.portfolio_url} <ExternalLink className="w-4 h-4" />
+                <a href={profile.portfolio_url} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline flex items-center gap-1 py-1 min-w-0">
+                    <span className="min-w-0 break-all">{profile.portfolio_url}</span> <ExternalLink className="w-4 h-4 shrink-0" />
                 </a>
             </div>
         )}
@@ -211,7 +211,7 @@ const JobseekerProfile = ({ profile }) => (
 )
 
 const EmployerProfile = ({ profile }) => (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
         {profile.company_description && (
             <div className="card">
                 <h2 className="text-lg font-semibold text-gray-900 mb-3">About the Company</h2>
@@ -222,7 +222,7 @@ const EmployerProfile = ({ profile }) => (
             <h2 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
                 <Building className="w-5 h-5 text-primary-600" /> Company Details
             </h2>
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 text-sm">
                 {profile.company_size && (
                     <div>
                         <p className="text-gray-500">Company Size</p>
@@ -248,19 +248,19 @@ const EmployerProfile = ({ profile }) => (
                 <h2 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
                     <Globe className="w-5 h-5 text-primary-600" /> Links
                 </h2>
-                <div className="space-y-2">
+                <div className="space-y-0 sm:space-y-2">
                     {profile.company_website && (
-                        <a href={profile.company_website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary-600 hover:underline text-sm">
+                        <a href={profile.company_website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 py-2 text-primary-600 hover:underline text-sm">
                             <Globe className="w-4 h-4" /> Website <ExternalLink className="w-3 h-3" />
                         </a>
                     )}
                     {profile.facebook_url && (
-                        <a href={profile.facebook_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary-600 hover:underline text-sm">
+                        <a href={profile.facebook_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 py-2 text-primary-600 hover:underline text-sm">
                             Facebook <ExternalLink className="w-3 h-3" />
                         </a>
                     )}
                     {profile.linkedin_url && (
-                        <a href={profile.linkedin_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary-600 hover:underline text-sm">
+                        <a href={profile.linkedin_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 py-2 text-primary-600 hover:underline text-sm">
                             LinkedIn <ExternalLink className="w-3 h-3" />
                         </a>
                     )}
@@ -276,7 +276,7 @@ const EmployerProfile = ({ profile }) => (
 )
 
 const HomeownerProfile = ({ profile }) => (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
         {profile.bio && (
             <div className="card">
                 <h2 className="text-lg font-semibold text-gray-900 mb-3">About</h2>

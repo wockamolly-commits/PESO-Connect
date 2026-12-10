@@ -289,7 +289,7 @@ const VerifyIdentity = () => {
                                 type="checkbox"
                                 checked={consent}
                                 onChange={e => setConsent(e.target.checked)}
-                                className="mt-1 h-4 w-4 rounded border-gray-300"
+                                className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-gray-300 sm:mt-1 sm:h-4 sm:w-4"
                             />
                             <span className="text-sm text-gray-700">
                                 I agree that my ID and selfie photos{isEmployer ? ' and my business document' : ''} will be used for identity
@@ -353,11 +353,11 @@ const VerifyIdentity = () => {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4 py-12">
+        <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 px-4 py-6 sm:py-12">
             <div className="w-full max-w-xl">
                 <div className="mb-6 text-center">
                     <ShieldCheck className="mx-auto mb-2 h-10 w-10 text-primary-600" />
-                    <h1 className="text-2xl font-bold text-gray-900">Verify your identity</h1>
+                    <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">Verify your identity</h1>
                     {userData?.kyc_status === 'required' && (
                         <p className="mt-2 text-sm text-amber-700">
                             Your account needs to be verified again before you can continue. Please complete the steps below.
@@ -387,9 +387,9 @@ const VerifyIdentity = () => {
                                 </div>
                             )}
                             {renderStep()}
-                            <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-4">
+                            <div className="mt-6 flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
                                 {stepIndex > 0 ? (
-                                    <button type="button" onClick={goBack} className="flex items-center gap-1 text-gray-600">
+                                    <button type="button" onClick={goBack} className="-ml-2 flex min-h-[44px] items-center gap-1 px-2 text-gray-600">
                                         <ChevronLeft className="h-5 w-5" /> Back
                                     </button>
                                 ) : <span />}
@@ -398,7 +398,7 @@ const VerifyIdentity = () => {
                                         type="button"
                                         onClick={handleContinue}
                                         disabled={!canContinue() || starting}
-                                        className="btn-primary flex items-center gap-2"
+                                        className="btn-primary flex min-h-[44px] items-center justify-center gap-2"
                                     >
                                         {starting && <Loader2 className="h-5 w-5 animate-spin" />} Continue
                                     </button>

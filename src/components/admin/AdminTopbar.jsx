@@ -1,4 +1,4 @@
-import { Shield } from 'lucide-react'
+import { Menu, Shield } from 'lucide-react'
 import { isSuperAdmin } from '../../utils/adminPermissions'
 import { AdminNotificationBell } from './AdminNotificationBell'
 
@@ -11,14 +11,33 @@ const AdminTopbar = ({
     onMarkAsRead,
     onMarkAllAsRead,
     onNotificationNavigate,
+    onOpenMobileNav,
+    mobileNavOpen = false,
 }) => {
     const isSuper = isSuperAdmin(adminAccess)
 
     return (
-        <header className="sticky top-0 z-30 flex items-center justify-between px-6 py-3 bg-slate-950/80 backdrop-blur border-b border-slate-800">
-            <div />
+        <header className="sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 py-3 bg-slate-950/80 backdrop-blur border-b border-slate-800">
+            <div className="flex items-center gap-3 min-w-0">
+                {onOpenMobileNav && (
+                    <button
+                        type="button"
+                        onClick={onOpenMobileNav}
+                        className="lg:hidden -ml-2 p-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                        aria-label="Open menu"
+                        aria-controls="admin-sidebar"
+                        aria-expanded={mobileNavOpen}
+                    >
+                        <Menu className="w-5 h-5" />
+                    </button>
+                )}
+                <div className="flex items-center gap-2 lg:hidden min-w-0">
+                    <img src="/peso-logo.png" alt="" className="w-8 h-8 object-contain flex-shrink-0" />
+                    <span className="font-bold text-white text-sm tracking-wide truncate">Admin Panel</span>
+                </div>
+            </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
                 <AdminNotificationBell
                     notifications={notifications}
                     unreadCount={unreadCount}

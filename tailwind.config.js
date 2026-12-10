@@ -1,5 +1,10 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+    // hover: variants only apply on devices that can hover, so cards and
+    // buttons don't stay "lifted" after a tap on phones.
+    future: {
+        hoverOnlyWhenSupported: true,
+    },
     content: [
         "./index.html",
         "./src/**/*.{js,ts,jsx,tsx}",

@@ -158,8 +158,8 @@ const KycSubmissionCard = ({
                 : 'border-slate-800 hover:border-slate-700'}`}
         >
             {/* Summary */}
-            <div className="flex items-center justify-between p-5 gap-4">
-                <div className="flex items-center gap-4 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 gap-3 sm:gap-4">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                     <div className="w-11 h-11 bg-slate-800 rounded-xl flex items-center justify-center flex-shrink-0 border border-slate-700">
                         {isEmployer
                             ? <Building2 className="w-5 h-5 text-indigo-400" />
@@ -174,7 +174,7 @@ const KycSubmissionCard = ({
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:flex-shrink-0">
                     {sub.reason_code && (
                         <span title={sub.reason_code} className="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-300">
                             {reasonLabel || humanize(sub.reason_code)}
@@ -186,12 +186,13 @@ const KycSubmissionCard = ({
                 </div>
             </div>
 
-            <div className="px-5 pb-5 border-t border-slate-800 pt-5 space-y-6">
-                <div className="grid lg:grid-cols-2 gap-6">
+            <div className="px-4 sm:px-5 pb-5 border-t border-slate-800 pt-5 space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {/* Extracted vs profile */}
                     <div>
                         <h4 className="font-semibold text-slate-200 mb-3 text-sm">Document vs profile</h4>
-                        <table className="w-full text-sm">
+                        <div className="overflow-x-auto">
+                        <table className="w-full min-w-[300px] text-sm">
                             <thead>
                                 <tr className="text-left text-xs text-slate-500">
                                     <th className="py-1.5 pr-3 font-medium">Field</th>
@@ -209,6 +210,7 @@ const KycSubmissionCard = ({
                                 ))}
                             </tbody>
                         </table>
+                        </div>
                     </div>
 
                     {/* Checks */}
@@ -219,7 +221,8 @@ const KycSubmissionCard = ({
                         {checks.length === 0 ? (
                             <p className="text-sm text-slate-500">No checks were recorded.</p>
                         ) : (
-                            <table className="w-full text-sm">
+                            <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                            <table className="w-full min-w-[440px] text-sm">
                                 <thead>
                                     <tr className="text-left text-xs text-slate-500">
                                         <th className="py-1.5 pr-3 font-medium">Check</th>
@@ -243,6 +246,7 @@ const KycSubmissionCard = ({
                                     ))}
                                 </tbody>
                             </table>
+                            </div>
                         )}
                     </div>
                 </div>
@@ -266,7 +270,7 @@ const KycSubmissionCard = ({
                                         key={file.kind}
                                         type="button"
                                         onClick={() => onViewDocument?.(file.url, `${FILE_LABELS[file.kind] || humanize(file.kind)} — ${displayName}`)}
-                                        className="flex items-center gap-2 px-3 py-2 bg-slate-800/60 border border-slate-700/50 rounded-xl text-sm text-slate-300 hover:border-indigo-500/30 hover:bg-slate-800 transition-all"
+                                        className="flex items-center gap-2 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 bg-slate-800/60 border border-slate-700/50 rounded-xl text-sm text-slate-300 hover:border-indigo-500/30 hover:bg-slate-800 transition-all"
                                     >
                                         <FileText className="w-4 h-4 text-indigo-400" />
                                         {FILE_LABELS[file.kind] || humanize(file.kind)}
@@ -275,12 +279,12 @@ const KycSubmissionCard = ({
                             </div>
                         )
                     ) : (
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
                             <button
                                 type="button"
                                 onClick={loadFiles}
                                 disabled={filesLoading}
-                                className="flex items-center gap-2 px-4 py-2 bg-slate-800 text-slate-200 rounded-xl hover:bg-slate-700 transition-colors text-sm font-medium disabled:opacity-50"
+                                className="flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 self-start bg-slate-800 text-slate-200 rounded-xl hover:bg-slate-700 transition-colors text-sm font-medium disabled:opacity-50"
                             >
                                 {filesLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
                                 View documents
@@ -304,9 +308,9 @@ const KycSubmissionCard = ({
                         {decidedLabel && ` • ${decidedLabel}`}
                     </span>
                     {canDecide && (
-                        <div className="ml-auto flex items-center gap-3 flex-wrap">
+                        <div className="w-full sm:w-auto sm:ml-auto flex items-center gap-3 flex-wrap">
                             {needsExpiryInput && (
-                                <div className="flex items-center gap-2">
+                                <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
                                     <label htmlFor={expiryInputId} className="text-xs text-slate-400">
                                         ID expiry date <span className="text-red-400">*</span>
                                     </label>
@@ -317,7 +321,7 @@ const KycSubmissionCard = ({
                                         min={today}
                                         value={idExpiresOn}
                                         onChange={(e) => setIdExpiresOn(e.target.value)}
-                                        className="px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-slate-200"
+                                        className="flex-1 sm:flex-none min-w-0 px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-base sm:text-sm text-slate-200"
                                     />
                                 </div>
                             )}
@@ -326,7 +330,7 @@ const KycSubmissionCard = ({
                                 onClick={() => onApprove?.(sub, needsExpiryInput ? { idExpiresOn } : undefined)}
                                 disabled={busy || !expiryValid}
                                 title={expiryValid ? undefined : 'Enter the expiry date printed on the ID (today or later) to approve'}
-                                className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-500 transition-colors font-medium text-sm disabled:opacity-50"
+                                className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] bg-emerald-600 text-white rounded-xl hover:bg-emerald-500 transition-colors font-medium text-sm disabled:opacity-50"
                             >
                                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
                                 Approve
@@ -335,7 +339,7 @@ const KycSubmissionCard = ({
                                 type="button"
                                 onClick={() => onReject?.(sub)}
                                 disabled={busy}
-                                className="flex items-center gap-2 px-5 py-2.5 bg-red-600/80 text-white rounded-xl hover:bg-red-500 transition-colors font-medium text-sm disabled:opacity-50"
+                                className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] bg-red-600/80 text-white rounded-xl hover:bg-red-500 transition-colors font-medium text-sm disabled:opacity-50"
                             >
                                 <XCircle className="w-4 h-4" />
                                 Reject

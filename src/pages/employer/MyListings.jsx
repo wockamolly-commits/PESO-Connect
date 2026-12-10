@@ -74,10 +74,12 @@ const JobStatusDropdown = ({ jobId, value, disabled, onChange, getStatusColor, z
                 ? Math.max(12, triggerRect.top - dropdownHeight - 8)
                 : Math.min(window.innerHeight - dropdownHeight - 12, triggerRect.bottom + 8)
 
+            // Keep the panel inside the viewport on narrow screens.
+            const width = Math.min(Math.max(triggerRect.width + 92, 220), window.innerWidth - 24)
             setDropdownStyle({
                 top,
-                left: triggerRect.left,
-                width: Math.max(triggerRect.width + 92, 220),
+                left: Math.max(12, Math.min(triggerRect.left, window.innerWidth - width - 12)),
+                width,
             })
         }
 
@@ -303,15 +305,15 @@ const MyListings = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-6xl mx-auto">
                 {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 sm:mb-8">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900 mb-2">My Job Listings</h1>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">My Job Listings</h1>
                         <p className="text-gray-600">Manage your job postings, track applications, and hire candidates.</p>
                     </div>
-                    <Link to="/post-job" className="btn-primary flex items-center gap-2 mt-4 md:mt-0 shadow-lg shadow-primary-500/30">
+                    <Link to="/post-job" className="btn-primary flex items-center justify-center gap-2 mt-4 md:mt-0 sm:self-start md:self-auto shrink-0 shadow-lg shadow-primary-500/30">
                         <Plus className="w-5 h-5" />
                         Post New Job
                     </Link>
@@ -339,19 +341,19 @@ const MyListings = () => {
 
                                     return (
                                 <>
-                                <div className="flex flex-col lg:flex-row gap-6">
+                                <div className="flex flex-col lg:flex-row gap-4 sm:gap-6">
                                     {/* Left: Job Info */}
-                                    <div className="flex-1">
-                                        <div className="flex items-start gap-4">
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-start gap-3 sm:gap-4">
                                             <EmployerAvatar
                                                 job={job}
-                                                className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-primary-500/20"
+                                                className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-primary-500/20"
                                                 fallbackClassName="bg-gradient-to-br from-primary-500 to-primary-700 text-white"
                                                 textClassName="text-xl font-bold"
                                             />
-                                            <div className="flex-1">
-                                                <div className="flex flex-wrap items-center gap-3 mb-2">
-                                                    <h3 className="text-xl font-bold text-gray-900">{job.title}</h3>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-2">
+                                                    <h3 className="text-lg sm:text-xl font-bold text-gray-900 break-words min-w-0">{job.title}</h3>
 
                                                     {/* Status Dropdown */}
                                                     <JobStatusDropdown
@@ -389,23 +391,23 @@ const MyListings = () => {
                                                     <div className="flex items-center gap-2">
                                                         <Calendar className="w-4 h-4" />
                                                         {editingDeadline === job.id ? (
-                                                            <div className="flex items-center gap-2 animate-fade-in">
+                                                            <div className="flex flex-wrap items-center gap-2 animate-fade-in">
                                                                 <input
                                                                     type="date"
                                                                     value={newDeadline}
                                                                     onChange={(e) => setNewDeadline(e.target.value)}
-                                                                    className="px-2 py-1 text-sm border border-gray-300 rounded focus:border-primary-500 focus:outline-none"
+                                                                    className="px-2 py-1 text-base sm:text-sm border border-gray-300 rounded focus:border-primary-500 focus:outline-none"
                                                                 />
                                                                 <button
                                                                     onClick={() => saveDeadline(job.id)}
                                                                     disabled={actionLoading === job.id}
-                                                                    className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200"
+                                                                    className="p-2.5 sm:p-1 bg-green-100 text-green-700 rounded hover:bg-green-200"
                                                                 >
                                                                     <Save className="w-4 h-4" />
                                                                 </button>
                                                                 <button
                                                                     onClick={() => setEditingDeadline(null)}
-                                                                    className="p-1 bg-gray-100 text-gray-600 rounded hover:bg-gray-200"
+                                                                    className="p-2.5 sm:p-1 bg-gray-100 text-gray-600 rounded hover:bg-gray-200"
                                                                 >
                                                                     <X className="w-4 h-4" />
                                                                 </button>
@@ -417,7 +419,7 @@ const MyListings = () => {
                                                                 </span>
                                                                 <button
                                                                     onClick={() => startEditingDeadline(job)}
-                                                                    className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-primary-600 transition-opacity"
+                                                                    className="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 p-2 -m-1 sm:p-1 sm:m-0 text-gray-400 hover:text-primary-600 transition-opacity"
                                                                     title="Edit deadline"
                                                                 >
                                                                     <Edit className="w-3 h-3" />
@@ -431,7 +433,7 @@ const MyListings = () => {
                                     </div>
 
                                     {/* Right: Actions & Stats */}
-                                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 border-t lg:border-t-0 lg:border-l border-gray-100 pt-4 lg:pt-0 lg:pl-6">
+                                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 border-t lg:border-t-0 lg:border-l border-gray-100 pt-4 lg:pt-0 lg:pl-6">
 
                                         {/* Application Stats */}
                                         <div className="flex items-center gap-4 text-center">
@@ -453,7 +455,7 @@ const MyListings = () => {
                                             {applicantCount > 0 ? (
                                                 <Link
                                                     to={`/employer/jobs/${job.id}/applicants`}
-                                                    className="btn-secondary text-sm py-2"
+                                                    className="btn-secondary text-sm py-2 inline-flex items-center min-h-[44px] sm:min-h-0"
                                                 >
                                                     <Users className="w-4 h-4 mr-2" />
                                                     View Applicants
@@ -462,7 +464,7 @@ const MyListings = () => {
                                                 <button
                                                     type="button"
                                                     disabled
-                                                    className="inline-flex items-center rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-400 cursor-not-allowed"
+                                                    className="inline-flex items-center min-h-[44px] sm:min-h-0 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-400 cursor-not-allowed"
                                                     title="No applicants yet"
                                                 >
                                                     <Users className="w-4 h-4 mr-2" />
@@ -471,14 +473,14 @@ const MyListings = () => {
                                             )}
                                             <Link
                                                 to={`/edit-job/${job.id}`}
-                                                className="p-2 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors"
+                                                className="p-3 sm:p-2 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors"
                                                 title="Edit Posting"
                                             >
                                                 <Edit className="w-5 h-5" />
                                             </Link>
                                             <Link
                                                 to={`/jobs/${job.id}`}
-                                                className="p-2 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors"
+                                                className="p-3 sm:p-2 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors"
                                                 title="View Public Posting"
                                             >
                                                 <Eye className="w-5 h-5" />
@@ -486,7 +488,7 @@ const MyListings = () => {
                                             <button
                                                 onClick={() => deleteJob(job.id)}
                                                 disabled={actionLoading === job.id}
-                                                className="p-2 border border-red-200 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
+                                                className="p-3 sm:p-2 border border-red-200 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
                                                 title="Delete Posting"
                                             >
                                                 <Trash2 className="w-5 h-5" />
@@ -497,22 +499,22 @@ const MyListings = () => {
 
                                 {/* Quick Applicant Preview */}
                                 {applicantCount > 0 && (
-                                    <div className="mt-6 pt-4 border-t border-gray-100 bg-gray-50/50 -mx-6 -mb-6 px-6 py-4 rounded-b-xl">
-                                        <div className="flex items-center justify-between mb-3">
+                                    <div className="mt-6 pt-4 border-t border-gray-100 bg-gray-50/50 -mx-4 -mb-4 px-4 sm:-mx-6 sm:-mb-6 sm:px-6 py-4 rounded-b-xl">
+                                        <div className="flex items-center justify-between gap-3 mb-3">
                                             <p className="text-sm font-semibold text-gray-700">Recent Applications</p>
-                                            <Link to={`/employer/jobs/${job.id}/applicants`} className="text-sm text-primary-600 hover:underline">
+                                            <Link to={`/employer/jobs/${job.id}/applicants`} className="shrink-0 py-2 text-sm text-primary-600 hover:underline">
                                                 View All →
                                             </Link>
                                         </div>
-                                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                             {applications[job.id].slice(0, 3).map((app) => (
-                                                <div key={app.id} className="flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="w-8 h-8 bg-gradient-to-br from-primary-100 to-primary-200 rounded-full flex items-center justify-center text-primary-700 font-bold text-xs">
+                                                <div key={app.id} className="flex items-center justify-between gap-3 p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
+                                                    <div className="flex items-center gap-3 min-w-0">
+                                                        <div className="w-8 h-8 shrink-0 bg-gradient-to-br from-primary-100 to-primary-200 rounded-full flex items-center justify-center text-primary-700 font-bold text-xs">
                                                             {app.applicant_name?.charAt(0).toUpperCase() || 'A'}
                                                         </div>
-                                                        <div className="overflow-hidden">
-                                                            <p className="text-sm font-medium text-gray-900 truncate w-32">{app.applicant_name}</p>
+                                                        <div className="overflow-hidden min-w-0">
+                                                            <p className="text-sm font-medium text-gray-900 truncate max-w-full md:w-32">{app.applicant_name}</p>
                                                             <p className="text-xs text-gray-500 truncate">{app.applicant_email}</p>
                                                         </div>
                                                     </div>

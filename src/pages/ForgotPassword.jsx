@@ -98,16 +98,16 @@ const ForgotPassword = () => {
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
             <div className="w-full max-w-md">
                 {/* Logo and Header */}
-                <div className="text-center mb-8 animate-fade-in">
+                <div className="text-center mb-6 sm:mb-8 animate-fade-in">
                     <img
                         src="/peso-logo.png"
                         alt="PESO Connect"
-                        className="w-20 h-20 mx-auto mb-4"
+                        className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4"
                     />
-                    <h1 className="text-3xl font-bold gradient-text">
+                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text">
                         Reset Password
                     </h1>
-                    <p className="text-gray-600 mt-2">
+                    <p className="text-gray-600 mt-2 break-words">
                         {step === 1
                             ? 'Enter your email to receive a 6-digit code'
                             : `Enter the code we sent to ${email}`
@@ -129,13 +129,13 @@ const ForgotPassword = () => {
                     {error && (
                         <div className="flex items-center gap-3 p-4 mb-6 bg-red-50 border border-red-200 rounded-xl text-red-700">
                             <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                            <p className="text-sm">{error}</p>
+                            <p className="text-sm min-w-0 break-words">{error}</p>
                         </div>
                     )}
 
                     {step === 1 ? (
                         /* ─── Step 1: Email Input ─── */
-                        <form onSubmit={handleSendCode} className="space-y-6">
+                        <form onSubmit={handleSendCode} className="space-y-5 sm:space-y-6">
                             <div>
                                 <label className="label">Email Address</label>
                                 <div className="relative">
@@ -171,7 +171,7 @@ const ForgotPassword = () => {
                         </form>
                     ) : (
                         /* ─── Step 2: Code + New Password ─── */
-                        <form onSubmit={handleVerifyCode} className="space-y-6">
+                        <form onSubmit={handleVerifyCode} className="space-y-5 sm:space-y-6">
                             <div>
                                 <label className="label">6-Digit Code</label>
                                 <div className="relative">
@@ -233,7 +233,7 @@ const ForgotPassword = () => {
                                     type="button"
                                     onClick={handleResend}
                                     disabled={cooldown > 0}
-                                    className="text-primary-600 hover:text-primary-700 font-semibold text-sm disabled:text-gray-400 disabled:cursor-not-allowed"
+                                    className="inline-block py-2 text-primary-600 hover:text-primary-700 font-semibold text-sm disabled:text-gray-400 disabled:cursor-not-allowed"
                                 >
                                     {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend Code'}
                                 </button>
@@ -244,7 +244,7 @@ const ForgotPassword = () => {
                     <div className="mt-6 text-center">
                         <Link
                             to="/login"
-                            className="text-primary-600 hover:text-primary-700 font-semibold text-sm inline-flex items-center gap-1"
+                            className="text-primary-600 hover:text-primary-700 font-semibold text-sm inline-flex items-center gap-1 py-2"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             Back to Sign In
@@ -253,7 +253,7 @@ const ForgotPassword = () => {
                 </div>
 
                 {/* Footer */}
-                <p className="text-center text-gray-500 text-sm mt-8">
+                <p className="text-center text-gray-500 text-sm mt-6 sm:mt-8">
                     PESO Connect | San Carlos City, Negros Occidental
                 </p>
             </div>

@@ -8,7 +8,8 @@ import {
     Clock,
     Sparkles,
     AlertCircle,
-    Bookmark
+    Bookmark,
+    SlidersHorizontal
 } from 'lucide-react'
 import { JobListingSkeleton } from '../components/LoadingSkeletons'
 import EmployerAvatar from '../components/EmployerAvatar'
@@ -33,6 +34,10 @@ const JobListings = () => {
     const [locationFilter, setLocationFilter] = useState('')
     const [salaryMin, setSalaryMin] = useState('')
     const [salaryMax, setSalaryMax] = useState('')
+    // Phones only: the five filters fold away behind a toggle so results
+    // are visible without scrolling. From sm up they are always shown.
+    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+    const activeFilterCount = [categoryFilter, typeFilter, locationFilter, salaryMin, salaryMax].filter(Boolean).length
     const [savedJobIds, setSavedJobIds] = useState(new Set())
     const PAGE_SIZE = 20
 
@@ -227,19 +232,19 @@ const JobListings = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-6xl mx-auto">
                 {/* Header */}
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-2">Job Listings</h1>
+                <div className="text-center mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 mb-2">Job Listings</h1>
                     <p className="text-gray-600">Find your perfect job opportunity in San Carlos City</p>
                 </div>
 
                 {/* Search & Filters */}
-                <div className="card mb-8 relative z-10">
-                    <div className="grid md:grid-cols-4 gap-4">
+                <div className="card mb-6 sm:mb-8 relative z-10">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                         {/* Search */}
-                        <div className="md:col-span-2 relative">
+                        <div className="sm:col-span-2 relative">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                             <input
                                 type="text"
@@ -251,8 +256,25 @@ const JobListings = () => {
                             />
                         </div>
 
+                        <button
+                            type="button"
+                            onClick={() => setMobileFiltersOpen(open => !open)}
+                            aria-expanded={mobileFiltersOpen}
+                            aria-controls="job-filters"
+                            className="sm:hidden flex items-center justify-center gap-2 min-h-[44px] rounded-xl border-2 border-gray-200 bg-white/50 px-4 text-sm font-medium text-gray-700 active:bg-gray-50"
+                        >
+                            <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+                            {mobileFiltersOpen ? 'Hide filters' : 'Filters'}
+                            {activeFilterCount > 0 && (
+                                <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white">
+                                    {activeFilterCount}
+                                </span>
+                            )}
+                        </button>
+
                         {/* Category Filter */}
                         <Select
+                            className={mobileFiltersOpen ? '' : 'hidden sm:block'}
                             options={[{ value: '', label: 'All Categories' }, ...categories.map(cat => ({ value: cat, label: cat }))]}
                             value={categoryFilter}
                             onChange={setCategoryFilter}
@@ -262,6 +284,7 @@ const JobListings = () => {
 
                         {/* Type Filter */}
                         <Select
+                            className={mobileFiltersOpen ? '' : 'hidden sm:block'}
                             options={[{ value: '', label: 'All Types' }, ...jobTypes.map(type => ({ value: type, label: type.replace('-', ' ') }))]}
                             value={typeFilter}
                             onChange={setTypeFilter}
@@ -271,13 +294,14 @@ const JobListings = () => {
                     </div>
 
                     {/* Second row: Location + Salary */}
-                    <div className="grid md:grid-cols-3 gap-4 mt-4">
+                    <div id="job-filters" className={`${mobileFiltersOpen ? 'grid' : 'hidden sm:grid'} grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 mt-3 sm:mt-4`}>
                         <Select
                             options={[{ value: '', label: 'All Locations' }, ...locations.map(loc => ({ value: loc, label: loc }))]}
                             value={locationFilter}
                             onChange={setLocationFilter}
                             placeholder="All Locations"
                             aria-label="Filter by location"
+                            className="sm:col-span-2 md:col-span-1"
                         />
                         <div className="relative">
                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-medium">₱ Min</span>
@@ -307,7 +331,7 @@ const JobListings = () => {
                 </div>
 
                 {/* Results Count & Sort */}
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <p className="text-gray-600">
                         Showing <span className="font-semibold text-gray-900">{displayedJobs.length}</span>{hasMore ? '+' : ''} jobs
                     </p>
@@ -315,7 +339,7 @@ const JobListings = () => {
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={() => setSortByMatch(!sortByMatch)}
-                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                className={`flex items-center gap-1.5 px-3 py-2.5 sm:py-1.5 rounded-lg text-sm sm:text-xs font-medium transition-all ${
                                     sortByMatch
                                         ? 'bg-indigo-100 text-indigo-700 border border-indigo-200'
                                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200 border border-transparent'
@@ -337,7 +361,7 @@ const JobListings = () => {
                         className="flex items-center gap-3 p-4 mb-4 bg-amber-50 border border-amber-200 rounded-xl hover:bg-amber-100 transition-colors"
                     >
                         <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
-                        <div className="flex-1">
+                        <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-amber-800">
                                 Your profile is {profileCompleteness}% complete
                             </p>
@@ -372,7 +396,7 @@ const JobListings = () => {
                                     <Link
                                         key={`rec-${job.id}`}
                                         to={`/jobs/${job.id}`}
-                                        className="flex items-center gap-4 p-4 bg-gradient-to-r from-primary-50 to-white border border-primary-100 rounded-xl hover:shadow-md transition-shadow"
+                                        className="flex items-center gap-3 sm:gap-4 p-3 sm:p-4 bg-gradient-to-r from-primary-50 to-white border border-primary-100 rounded-xl hover:shadow-md transition-shadow"
                                     >
                                         <EmployerAvatar
                                             job={job}
@@ -404,7 +428,7 @@ const JobListings = () => {
                 {loading ? (
                     <JobListingSkeleton count={4} />
                 ) : fetchError ? (
-                    <div className="card text-center py-12" role="alert">
+                    <div className="card text-center py-10 sm:py-12" role="alert">
                         <AlertCircle className="w-12 h-12 text-red-300 mx-auto mb-4" />
                         <p className="text-gray-700 font-medium">{fetchError}</p>
                         <button
@@ -413,13 +437,13 @@ const JobListings = () => {
                                 setLoading(true)
                                 fetchJobs(false)
                             }}
-                            className="btn-secondary mt-4 px-6 py-2"
+                            className="btn-secondary mt-4 px-6 py-2 min-h-[44px]"
                         >
                             Try Again
                         </button>
                     </div>
                 ) : displayedJobs.length === 0 ? (
-                    <div className="card text-center py-12">
+                    <div className="card text-center py-10 sm:py-12">
                         <Briefcase className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                         {searchTerm || categoryFilter || typeFilter || locationFilter || salaryMin || salaryMax ? (
                             <p className="text-gray-600">No jobs found matching your criteria</p>
@@ -440,17 +464,17 @@ const JobListings = () => {
                                 to={`/jobs/${job.id}`}
                                 className="card card-hover block"
                             >
-                                <div className="flex flex-col md:flex-row md:items-center gap-4">
+                                <div className="flex flex-col md:flex-row md:items-center gap-3 sm:gap-4">
                                     <EmployerAvatar
                                         job={job}
-                                        className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-primary-500/20"
+                                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-primary-500/20"
                                         fallbackClassName="bg-gradient-to-br from-primary-500 to-primary-700 text-white"
                                         textClassName="text-xl font-bold"
                                     />
 
-                                    <div className="flex-1">
+                                    <div className="flex-1 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                                            <h3 className="text-lg font-semibold text-gray-900">{job.title}</h3>
+                                            <h3 className="text-base sm:text-lg font-semibold text-gray-900 break-words min-w-0">{job.title}</h3>
                                             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${job.filter_mode === 'strict'
                                                 ? 'bg-purple-100 text-purple-700'
                                                 : 'bg-orange-100 text-orange-700'
@@ -481,7 +505,7 @@ const JobListings = () => {
                                             )}
                                         </div>
 
-                                        <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-gray-500">
                                             <span className="font-medium text-gray-700">
                                                 {getEmployerDisplayName(job)}
                                             </span>
@@ -504,12 +528,12 @@ const JobListings = () => {
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-2 flex-shrink-0">
+                                    <div className="flex items-center justify-between md:justify-start gap-2 flex-shrink-0">
                                         <span className="badge badge-info capitalize">{job.category}</span>
                                         {currentUser && isJobseeker() && (
                                             <button
                                                 onClick={(e) => toggleSaveJob(e, job.id)}
-                                                className={`p-1.5 rounded-lg transition-colors ${
+                                                className={`flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-1.5 rounded-lg transition-colors ${
                                                     savedJobIds.has(job.id)
                                                         ? 'text-primary-600 bg-primary-50'
                                                         : 'text-gray-400 hover:text-primary-600 hover:bg-primary-50'
@@ -532,7 +556,7 @@ const JobListings = () => {
                         <button
                             onClick={loadMore}
                             disabled={loadingMore}
-                            className="btn-secondary px-8 py-2.5"
+                            className="btn-secondary w-full sm:w-auto px-8 py-2.5"
                         >
                             {loadingMore ? 'Loading...' : 'Load More Jobs'}
                         </button>

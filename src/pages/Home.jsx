@@ -51,40 +51,40 @@ const Home = () => {
             <section className="relative overflow-hidden bg-gradient-to-br from-primary-600 via-primary-700 to-primary-800 text-white">
                 <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0zNiAxOGMzLjMxNCAwIDYtMi42ODYgNi02cy0yLjY4Ni02LTYtNi02IDIuNjg2LTYgNiAyLjY4NiA2IDYgNnoiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjEpIiBzdHJva2Utd2lkdGg9IjIiLz48L2c+PC9zdmc+')] opacity-20"></div>
 
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 relative">
-                    <div className="grid lg:grid-cols-2 gap-12 items-center">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-20 sm:pt-16 sm:pb-24 lg:py-24 relative">
+                    <div className="grid lg:grid-cols-2 gap-10 lg:gap-12 items-center">
                         <div className="animate-fade-in">
-                            <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-sm rounded-full text-sm mb-6">
-                                <Building2 className="w-4 h-4" />
+                            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 bg-white/10 backdrop-blur-sm rounded-full text-xs sm:text-sm mb-5 sm:mb-6">
+                                <Building2 className="w-4 h-4 shrink-0" />
                                 <span>San Carlos City, Negros Occidental</span>
                             </div>
 
-                            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mb-6">
+                            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mb-5 sm:mb-6">
                                 Find Your Perfect
                                 <span className="block text-accent-400">Job Match</span>
                             </h1>
 
-                            <p className="text-lg text-primary-100 mb-8 max-w-lg">
+                            <p className="text-base sm:text-lg text-primary-100 mb-6 sm:mb-8 max-w-lg">
                                 Connect with verified employers and skilled workers through the official
                                 Public Employment Service Office platform.
                             </p>
 
-                            <div className="flex flex-wrap gap-4">
+                            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4">
                                 {currentUser ? (
                                     <>
-                                        <Link to="/jobs" className="btn-accent flex items-center gap-2">
+                                        <Link to="/jobs" className="btn-accent flex items-center justify-center gap-2 w-full sm:w-auto">
                                             Browse Jobs <ArrowRight className="w-5 h-5" />
                                         </Link>
-                                        <Link to="/dashboard" className="bg-white/10 backdrop-blur-sm text-white px-6 py-3 rounded-xl font-semibold hover:bg-white/20 transition-all">
+                                        <Link to="/dashboard" className="bg-white/10 backdrop-blur-sm text-white text-center w-full sm:w-auto px-6 py-3 rounded-xl font-semibold hover:bg-white/20 transition-all">
                                             Go to Dashboard
                                         </Link>
                                     </>
                                 ) : (
                                     <>
-                                        <Link to="/register" className="btn-accent flex items-center gap-2">
+                                        <Link to="/register" className="btn-accent flex items-center justify-center gap-2 w-full sm:w-auto">
                                             Get Started <ArrowRight className="w-5 h-5" />
                                         </Link>
-                                        <Link to="/jobs" className="bg-white/10 backdrop-blur-sm text-white px-6 py-3 rounded-xl font-semibold hover:bg-white/20 transition-all">
+                                        <Link to="/jobs" className="bg-white/10 backdrop-blur-sm text-white text-center w-full sm:w-auto px-6 py-3 rounded-xl font-semibold hover:bg-white/20 transition-all">
                                             Browse Jobs
                                         </Link>
                                     </>
@@ -101,16 +101,16 @@ const Home = () => {
                                     <img
                                         src="/peso-logo.png"
                                         alt="PESO Connect"
-                                        className="relative w-28 h-28 md:w-36 md:h-36 drop-shadow-2xl transform hover:scale-105 transition-transform duration-300"
+                                        className="relative w-24 h-24 sm:w-28 sm:h-28 md:w-36 md:h-36 drop-shadow-2xl transform hover:scale-105 transition-transform duration-300"
                                     />
                                 </div>
                             </div>
 
-                            <div className="bg-white/10 backdrop-blur-md rounded-3xl p-8 border border-white/20">
-                                <div className="grid grid-cols-2 gap-6">
+                            <div className="bg-white/10 backdrop-blur-md rounded-3xl p-5 sm:p-8 border border-white/20">
+                                <div className="grid grid-cols-2 gap-4 sm:gap-6">
                                     {stats.map((stat, index) => (
                                         <div key={index} className="text-center">
-                                            <p className="text-3xl md:text-4xl font-bold text-white mb-1">{stat.value}</p>
+                                            <p className="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-1">{stat.value}</p>
                                             <p className="text-primary-200 text-sm">{stat.label}</p>
                                         </div>
                                     ))}
@@ -129,9 +129,9 @@ const Home = () => {
             </section>
 
             {/* Features Section */}
-            <section className="py-20 bg-gradient-to-b from-primary-50 to-white">
+            <section className="py-12 sm:py-20 bg-gradient-to-b from-primary-50 to-white">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="text-center mb-16">
+                    <div className="text-center mb-10 sm:mb-16">
                         <h2 className="section-title">Why Choose PESO Connect?</h2>
                         <p className="text-gray-600 max-w-2xl mx-auto">
                             Our platform provides a secure and efficient way to connect job seekers
@@ -139,7 +139,7 @@ const Home = () => {
                         </p>
                     </div>
 
-                    <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
                         {features.map((feature, index) => (
                             <div
                                 key={index}
@@ -158,19 +158,19 @@ const Home = () => {
             </section>
 
             {/* CTA Section */}
-            <section className="py-20 bg-white">
+            <section className="py-12 sm:py-20 bg-white">
                 <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-                    <div className="card bg-gradient-to-br from-primary-600 to-primary-800 text-white p-12">
-                        <h2 className="text-3xl md:text-4xl font-bold mb-4">Ready to Get Started?</h2>
-                        <p className="text-primary-100 mb-8 max-w-lg mx-auto">
+                    <div className="card bg-gradient-to-br from-primary-600 to-primary-800 text-white p-6 sm:p-10 lg:p-12">
+                        <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">Ready to Get Started?</h2>
+                        <p className="text-primary-100 mb-6 sm:mb-8 max-w-lg mx-auto">
                             Join thousands of verified workers and employers on PESO Connect.
                             Your next opportunity awaits.
                         </p>
-                        <div className="flex flex-wrap justify-center gap-4">
-                            <Link to="/register" className="bg-white text-primary-700 px-8 py-4 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all">
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap justify-center gap-3 sm:gap-4">
+                            <Link to="/register" className="bg-white text-primary-700 px-6 sm:px-8 py-3.5 sm:py-4 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all">
                                 Create Account
                             </Link>
-                            <Link to="/diagnostic" className="bg-white/10 backdrop-blur-sm text-white px-8 py-4 rounded-xl font-semibold hover:bg-white/20 transition-all">
+                            <Link to="/diagnostic" className="bg-white/10 backdrop-blur-sm text-white px-6 sm:px-8 py-3.5 sm:py-4 rounded-xl font-semibold hover:bg-white/20 transition-all">
                                 Find a Worker
                             </Link>
                         </div>

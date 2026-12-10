@@ -103,24 +103,24 @@ const AdminManagementSection = ({ adminAccess }) => {
     return (
         <div className="animate-fade-in">
             <div className="mb-6">
-                <h2 className="text-2xl font-bold text-white mb-1">Admin Management</h2>
+                <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">Admin Management</h2>
                 <p className="text-slate-400 text-sm">Manage admin access levels and permissions</p>
             </div>
 
             {/* Invite sub-admin (super-admin only) */}
             {canManage && (
-                <div className="mb-6 flex items-center justify-between">
-                    <div>
+                <div className="mb-6 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
                         {inviteSuccess && (
-                            <div className="flex items-center gap-2 text-sm text-emerald-400">
-                                <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                            <div className="flex items-start sm:items-center gap-2 text-sm text-emerald-400 break-words">
+                                <CheckCircle className="w-4 h-4 flex-shrink-0 mt-0.5 sm:mt-0" />
                                 {inviteSuccess}
                             </div>
                         )}
                     </div>
                     <button
                         onClick={() => setShowInviteModal(true)}
-                        className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors font-medium text-sm"
+                        className="flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] w-full sm:w-auto flex-shrink-0 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors font-medium text-sm"
                     >
                         <Plus className="w-4 h-4" />
                         Invite Sub-Admin
@@ -158,34 +158,34 @@ const AdminManagementSection = ({ adminAccess }) => {
                                 isPinned ? 'border-emerald-500/30 ring-1 ring-emerald-500/20 shadow-lg shadow-emerald-500/5' : 'border-slate-800'
                             }`}>
                                 <div
-                                    className="flex items-center justify-between p-5 cursor-pointer"
+                                    className="flex items-center justify-between gap-3 p-4 sm:p-5 cursor-pointer"
                                     onClick={() => {
                                         if (isExpanded) setFeedback(prev => ({ ...prev, [user.id]: null }))
                                         setExpandedId(isExpanded ? null : user.id)
                                     }}
                                 >
-                                    <div className="flex items-center gap-4">
+                                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
                                             isPinned ? 'bg-emerald-500/15' : 'bg-indigo-500/15'
                                         }`}>
                                             <Shield className={`w-5 h-5 ${isPinned ? 'text-emerald-400' : 'text-indigo-400'}`} />
                                         </div>
-                                        <div>
-                                            <p className="text-sm font-medium text-slate-200">{user.name || user.email}</p>
-                                            <p className="text-xs text-slate-500">{user.email}</p>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-medium text-slate-200 truncate">{user.name || user.email}</p>
+                                            <p className="text-xs text-slate-500 truncate">{user.email}</p>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-3">
+                                    <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
                                         {canManage && user.id !== currentUser?.id && level === 'sub-admin' && (
                                             <button
                                                 onClick={(e) => { e.stopPropagation(); setPendingDelete(user) }}
-                                                className="p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                                className="p-2.5 sm:p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
                                                 title="Delete sub-admin"
                                             >
                                                 <Trash2 className="w-4 h-4" />
                                             </button>
                                         )}
-                                        <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                                        <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${
                                             level === 'admin'
                                                 ? 'bg-emerald-500/15 text-emerald-400'
                                                 : level === 'sub-admin'
@@ -253,7 +253,7 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
     const isReadOnly = !canManage
 
     return (
-        <div className="px-5 pb-5 border-t border-slate-800 pt-5 animate-fade-in">
+        <div className="px-4 sm:px-5 pb-5 border-t border-slate-800 pt-5 animate-fade-in">
             {isSelf && (
                 <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/25 rounded-lg">
                     <p className="text-xs text-amber-400">You cannot modify your own access record.</p>
@@ -265,12 +265,12 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
                 {isReadOnly ? (
                     <span className="text-sm text-slate-300 capitalize">{adminLevel}</span>
                 ) : (
-                    <div className="flex gap-3">
+                    <div className="flex flex-wrap gap-3">
                         {['admin', 'sub-admin'].map(lvl => (
                             <button
                                 key={lvl}
                                 onClick={() => setAdminLevel(lvl)}
-                                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                                className={`px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 rounded-lg text-sm font-medium transition-colors ${
                                     adminLevel === lvl
                                         ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
                                         : 'bg-slate-800 text-slate-400 border border-slate-700 hover:text-slate-200'
@@ -295,7 +295,7 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
                         {DELEGATABLE_PERMISSIONS.map(perm => (
                             <label
                                 key={perm}
-                                className={`flex items-center gap-3 p-2.5 rounded-lg border transition-colors ${
+                                className={`flex items-center gap-3 p-3 sm:p-2.5 min-h-[44px] rounded-lg border transition-colors ${
                                     isReadOnly
                                         ? 'border-slate-800 cursor-default'
                                         : 'border-slate-700/50 hover:border-slate-600 cursor-pointer'
@@ -341,11 +341,11 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
 
             {/* Save */}
             {!isReadOnly && (
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                     <button
                         onClick={() => onSave(user.id, adminLevel, selectedPerms)}
                         disabled={saving}
-                        className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors font-medium text-sm disabled:opacity-50"
+                        className="flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] w-full min-[400px]:w-auto bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors font-medium text-sm disabled:opacity-50"
                     >
                         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                         Save Changes

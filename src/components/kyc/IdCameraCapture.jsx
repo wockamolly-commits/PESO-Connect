@@ -36,7 +36,7 @@ const IdCameraCapture = ({ label, shape = 'card', onUse, onUnavailable }) => {
         : 'w-[85%] aspect-[1.586/1]'
     return (
         <div className="space-y-3">
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-gray-900">
+            <div className="relative mx-auto aspect-[4/3] w-full max-h-[60dvh] max-w-[80dvh] overflow-hidden rounded-xl bg-gray-900">
                 {!shot && status === 'starting' && (
                     <div className="absolute inset-0 flex items-center justify-center text-white">
                         <Loader2 className="h-8 w-8 animate-spin" aria-label="Starting camera" />
@@ -64,20 +64,20 @@ const IdCameraCapture = ({ label, shape = 'card', onUse, onUnavailable }) => {
                 )}
             </div>
             {!shot && status === 'live' && (
-                <p className="text-xs text-gray-500">Fit the {shape === 'document' ? 'page' : 'card'} inside the frame, in good light, with no glare.</p>
+                <p className="text-sm text-gray-500">Fit the {shape === 'document' ? 'page' : 'card'} inside the frame, in good light, with no glare.</p>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 {!shot && status === 'live' && (
-                    <button type="button" onClick={capture} className="btn-primary flex items-center gap-2">
+                    <button type="button" onClick={capture} className="btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 sm:w-auto">
                         <Camera className="h-5 w-5" /> Take photo
                     </button>
                 )}
                 {shot && (
                     <>
-                        <button type="button" onClick={retake} className="btn-secondary flex items-center gap-2">
+                        <button type="button" onClick={retake} className="btn-secondary flex min-h-[44px] w-full items-center justify-center gap-2 sm:w-auto">
                             <RotateCcw className="h-5 w-5" /> Retake
                         </button>
-                        <button type="button" onClick={() => onUse(shot.blob)} className="btn-primary flex items-center gap-2">
+                        <button type="button" onClick={() => onUse(shot.blob)} className="btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 sm:w-auto">
                             <Check className="h-5 w-5" /> Use photo
                         </button>
                     </>

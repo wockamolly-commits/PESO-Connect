@@ -21,7 +21,7 @@ export default function JobFairBanner({ src, title, variant = 'card' }) {
     const imageUnavailable = !src || failed || isTemporaryFacebookCdnUrl(src)
     const isDetail = variant === 'detail'
     const wrapperClasses = isDetail
-        ? 'w-full h-56 sm:h-72'
+        ? 'w-full h-48 sm:h-72'
         : 'w-full h-36'
     const iconClasses = isDetail
         ? 'w-16 h-16 text-white/25'

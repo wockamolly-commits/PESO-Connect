@@ -95,25 +95,25 @@ const Profile = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mx-auto">
                 {/* Header */}
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">My Profile</h1>
+                <div className="text-center mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">My Profile</h1>
                     <p className="text-gray-600">Manage your account information</p>
                 </div>
 
                 {/* Profile Card */}
                 <div className="card">
                     {/* Avatar Section */}
-                    <div className="flex flex-col items-center mb-8 pb-8 border-b border-gray-100">
+                    <div className="flex flex-col items-center mb-6 pb-6 sm:mb-8 sm:pb-8 border-b border-gray-100">
                         <div className="relative mb-4">
                             <div className="w-24 h-24 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-lg">
                                 {formData.full_name?.charAt(0).toUpperCase() || currentUser?.email?.charAt(0).toUpperCase()}
                             </div>
                         </div>
-                        <h2 className="text-xl font-semibold text-gray-900">{formData.full_name || 'User'}</h2>
-                        <p className="text-gray-500">{currentUser?.email}</p>
+                        <h2 className="text-xl font-semibold text-gray-900 text-center">{formData.full_name || 'User'}</h2>
+                        <p className="text-gray-500 text-center break-all">{currentUser?.email}</p>
                         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                             <span className={`px-3 py-1 rounded-full text-sm font-medium ${userData?.is_verified
                                     ? 'bg-green-100 text-green-700'

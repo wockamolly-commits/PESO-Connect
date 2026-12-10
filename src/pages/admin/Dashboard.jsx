@@ -87,12 +87,12 @@ const SetupPasswordModal = ({ onClose }) => {
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" />
-            <div className="relative w-full max-w-md bg-slate-900 rounded-3xl shadow-2xl p-8 border border-slate-800 animate-fade-in">
+            <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto bg-slate-900 rounded-3xl shadow-2xl p-5 sm:p-8 border border-slate-800 animate-fade-in">
                 <div className="text-center mb-6">
                     <div className="inline-flex items-center justify-center w-14 h-14 bg-indigo-500/20 rounded-2xl mb-4">
                         <Lock className="w-7 h-7 text-indigo-400" />
                     </div>
-                    <h3 className="text-2xl font-bold text-white">Welcome, Admin!</h3>
+                    <h3 className="text-xl sm:text-2xl font-bold text-white">Welcome, Admin!</h3>
                     <p className="text-slate-400 mt-2 text-sm leading-relaxed">
                         Please set a secure password for your new sub-admin account so you can log in later.
                     </p>
@@ -139,7 +139,7 @@ const SetupPasswordModal = ({ onClose }) => {
                         type="button"
                         onClick={onClose}
                         disabled={loading}
-                        className="w-full mt-3 text-slate-500 hover:text-slate-300 text-sm font-medium transition-colors"
+                        className="w-full mt-3 min-h-[44px] text-slate-500 hover:text-slate-300 text-sm font-medium transition-colors"
                     >
                         I&apos;ll do this later
                     </button>
@@ -197,6 +197,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
 
     const [documentViewer, setDocumentViewer] = useState(null)
     const [sidebarOpen, setSidebarOpen] = useState(true)
+    const [mobileNavOpen, setMobileNavOpen] = useState(false)
     const [reverificationQueue, setReverificationQueue] = useState([])
     const [pendingSchoolCount, setPendingSchoolCount] = useState(0)
     const [kycNeedsReviewCount, setKycNeedsReviewCount] = useState(0)
@@ -645,11 +646,16 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                 userData={userData}
                 adminAccess={adminAccess}
                 onLogout={handleLogout}
-                onSectionChange={handleSectionChange}
+                onSectionChange={(sectionId) => {
+                    setMobileNavOpen(false)
+                    handleSectionChange(sectionId)
+                }}
                 sectionBadges={sectionBadges}
+                mobileOpen={mobileNavOpen}
+                onCloseMobile={() => setMobileNavOpen(false)}
             />
 
-            <main className={`flex-1 min-h-screen transition-all duration-300 ${sidebarOpen ? 'ml-72' : 'ml-20'}`}>
+            <main className={`flex-1 min-w-0 min-h-screen transition-all duration-300 ${sidebarOpen ? 'lg:ml-72' : 'lg:ml-20'}`}>
                 <AdminTopbar
                     userData={userData}
                     adminAccess={adminAccess}
@@ -659,8 +665,10 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                     onMarkAsRead={markNotificationAsRead}
                     onMarkAllAsRead={markAllNotificationsAsRead}
                     onNotificationNavigate={handleNotificationNavigate}
+                    onOpenMobileNav={() => setMobileNavOpen(true)}
+                    mobileNavOpen={mobileNavOpen}
                 />
-                <div className="p-6 lg:p-8 max-w-7xl">
+                <div className="p-4 sm:p-6 lg:p-8 max-w-7xl">
                     {activeSection === 'overview' && (
                         hasAdminPermission(adminAccess, 'view_overview')
                             ? <OverviewSection

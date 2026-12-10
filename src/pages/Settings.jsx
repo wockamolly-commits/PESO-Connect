@@ -46,10 +46,10 @@ const DeleteAccountModal = ({ onClose, onConfirm }) => {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-            <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 animate-fade-in">
+            <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white rounded-3xl shadow-2xl p-5 sm:p-8 animate-fade-in">
                 <button
                     onClick={onClose}
-                    className="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center"
+                    className="absolute top-3 right-3 sm:top-4 sm:right-4 w-11 h-11 sm:w-8 sm:h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center"
                 >
                     <X className="w-4 h-4 text-gray-500" />
                 </button>
@@ -122,7 +122,7 @@ const Toggle = ({ enabled, onChange, disabled = false }) => (
     <button
         type="button"
         onClick={() => !disabled && onChange(!enabled)}
-        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+        className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-2.5 before:content-[''] ${
             disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
         } ${enabled ? 'bg-primary-600' : 'bg-gray-300'}`}
     >
@@ -264,10 +264,10 @@ const Settings = () => {
     ]
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl mx-auto">
                 {/* Header */}
-                <div className="mb-8">
+                <div className="mb-6 sm:mb-8">
                     <div className="flex items-center gap-3 mb-2">
                         <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center shadow-lg shadow-primary-500/25">
                             <SettingsIcon className="w-5 h-5 text-white" />
@@ -277,15 +277,15 @@ const Settings = () => {
                     <p className="text-gray-600">Manage your account, notifications, and privacy</p>
                 </div>
 
-                <div className="flex flex-col md:flex-row gap-6">
+                <div className="flex flex-col md:flex-row gap-4 sm:gap-6">
                     {/* Sidebar / Tabs */}
                     <div className="md:w-56 flex-shrink-0">
-                        <div className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible">
+                        <div className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 md:pb-0">
                             {tabs.map(tab => (
                                 <button
                                     key={tab.id}
                                     onClick={() => setActiveTab(tab.id)}
-                                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all whitespace-nowrap ${
+                                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all whitespace-nowrap flex-shrink-0 ${
                                         activeTab === tab.id
                                             ? 'bg-primary-100 text-primary-700'
                                             : 'text-gray-600 hover:bg-gray-100'
@@ -319,13 +319,13 @@ const Settings = () => {
 
                         {/* ─── Account Tab ─── */}
                         {activeTab === 'account' && (
-                            <div className="space-y-6">
+                            <div className="space-y-4 sm:space-y-6">
                                 {/* Email */}
                                 <div className="card">
                                     <h2 className="text-lg font-semibold text-gray-900 mb-4">Email Address</h2>
-                                    <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-xl">
-                                        <Mail className="w-5 h-5 text-gray-400" />
-                                        <span className="text-gray-700">{currentUser?.email}</span>
+                                    <div className="flex items-center gap-3 p-3 sm:p-4 bg-gray-50 rounded-xl">
+                                        <Mail className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                                        <span className="text-gray-700 min-w-0 break-all">{currentUser?.email}</span>
                                     </div>
                                 </div>
 
@@ -338,7 +338,7 @@ const Settings = () => {
                                     {resetSent ? (
                                         <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl">
                                             <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="font-medium text-green-800">Reset code sent!</p>
                                                 <p className="text-sm text-green-600">Check your inbox for the 6-digit code, then use the <a href="/forgot-password" className="underline font-semibold">Reset Password</a> page to enter it.</p>
                                             </div>
@@ -347,7 +347,7 @@ const Settings = () => {
                                         <button
                                             onClick={handleResetPassword}
                                             disabled={resetLoading}
-                                            className="btn-secondary flex items-center gap-2"
+                                            className="btn-secondary flex items-center justify-center gap-2 w-full sm:w-auto"
                                         >
                                             {resetLoading ? (
                                                 <>
@@ -375,7 +375,7 @@ const Settings = () => {
                                     </p>
                                     <button
                                         onClick={() => setDeleteModal(true)}
-                                        className="flex items-center gap-2 px-4 py-2.5 bg-red-50 text-red-700 font-medium rounded-xl hover:bg-red-100 border border-red-200 transition-colors"
+                                        className="flex items-center justify-center gap-2 w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-red-50 text-red-700 font-medium rounded-xl hover:bg-red-100 border border-red-200 transition-colors"
                                     >
                                         <Trash2 className="w-4 h-4" />
                                         Delete Account
@@ -390,7 +390,7 @@ const Settings = () => {
                                 <h2 className="text-lg font-semibold text-gray-900 mb-6">Notification Preferences</h2>
                                 <div className="space-y-6">
                                     {/* Master toggle */}
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex items-center justify-between gap-4">
                                         <div>
                                             <p className="font-medium text-gray-900">Email Notifications</p>
                                             <p className="text-sm text-gray-500">Receive notifications via email</p>
@@ -404,7 +404,7 @@ const Settings = () => {
                                     <hr className="border-gray-100" />
 
                                     {/* Message notifications - all roles */}
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex items-center justify-between gap-4">
                                         <div>
                                             <p className="font-medium text-gray-900">Message Notifications</p>
                                             <p className="text-sm text-gray-500">Get notified when you receive new messages</p>
@@ -419,7 +419,7 @@ const Settings = () => {
                                     {/* Jobseeker toggles */}
                                     {isJobseeker() && (
                                         <>
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex items-center justify-between gap-4">
                                                 <div>
                                                     <p className="font-medium text-gray-900">Job Match Alerts</p>
                                                     <p className="text-sm text-gray-500">Get notified about new jobs matching your skills</p>
@@ -430,7 +430,7 @@ const Settings = () => {
                                                     disabled={!notifications.email_notifications}
                                                 />
                                             </div>
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex items-center justify-between gap-4">
                                                 <div>
                                                     <p className="font-medium text-gray-900">Application Updates</p>
                                                     <p className="text-sm text-gray-500">Get notified when your application status changes</p>
@@ -446,7 +446,7 @@ const Settings = () => {
 
                                     {/* Employer toggles */}
                                     {isEmployer() && (
-                                        <div className="flex items-center justify-between">
+                                        <div className="flex items-center justify-between gap-4">
                                             <div>
                                                 <p className="font-medium text-gray-900">New Applicant Alerts</p>
                                                 <p className="text-sm text-gray-500">Get notified when someone applies to your jobs</p>
@@ -477,7 +477,7 @@ const Settings = () => {
                                                     name="visibility"
                                                     checked={privacy.profile_visibility === 'public'}
                                                     onChange={() => updatePrivacy('profile_visibility', 'public')}
-                                                    className="w-4 h-4 text-primary-600"
+                                                    className="w-4 h-4 text-primary-600 flex-shrink-0"
                                                 />
                                                 <div>
                                                     <p className="text-sm font-medium text-gray-900">Public</p>
@@ -490,7 +490,7 @@ const Settings = () => {
                                                     name="visibility"
                                                     checked={privacy.profile_visibility === 'verified_only'}
                                                     onChange={() => updatePrivacy('profile_visibility', 'verified_only')}
-                                                    className="w-4 h-4 text-primary-600"
+                                                    className="w-4 h-4 text-primary-600 flex-shrink-0"
                                                 />
                                                 <div>
                                                     <p className="text-sm font-medium text-gray-900">Verified Users Only</p>
@@ -504,7 +504,7 @@ const Settings = () => {
 
                                     {/* Show skills — jobseekers only */}
                                     {isJobseeker() && (
-                                        <div className="flex items-center justify-between">
+                                        <div className="flex items-center justify-between gap-4">
                                             <div>
                                                 <p className="font-medium text-gray-900">Show Skills</p>
                                                 <p className="text-sm text-gray-500">Display your skills on your public profile</p>
@@ -517,7 +517,7 @@ const Settings = () => {
                                     )}
 
                                     {/* Show contact info */}
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex items-center justify-between gap-4">
                                         <div>
                                             <p className="font-medium text-gray-900">Show Contact Info</p>
                                             <p className="text-sm text-gray-500">Display your contact details on your public profile</p>

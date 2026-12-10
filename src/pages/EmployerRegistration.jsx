@@ -413,10 +413,10 @@ const EmployerRegistration = () => {
 
     // --- Progress bar ---
     const ProgressBar = () => (
-        <div className="mb-8">
-            <div className="flex items-center justify-between relative">
+        <div className="mb-6 sm:mb-8">
+            <div className="flex items-start justify-between relative">
                 {/* Progress line */}
-                <div className="absolute top-5 left-0 right-0 h-0.5 bg-gray-200">
+                <div className="absolute top-[18px] sm:top-5 left-0 right-0 h-0.5 bg-gray-200">
                     <div
                         className="h-full bg-primary-500 transition-all duration-500"
                         style={{ width: `${((currentStep - 1) / (STEPS.length - 1)) * 100}%` }}
@@ -425,7 +425,7 @@ const EmployerRegistration = () => {
                 {STEPS.map((step) => (
                     <div key={step.id} className="relative flex flex-col items-center z-10">
                         <div
-                            className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${currentStep > step.id
+                            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${currentStep > step.id
                                 ? 'bg-primary-500 border-primary-500 text-white'
                                 : currentStep === step.id
                                     ? 'bg-white border-primary-500 text-primary-600 shadow-lg shadow-primary-100'
@@ -433,12 +433,12 @@ const EmployerRegistration = () => {
                                 }`}
                         >
                             {currentStep > step.id ? (
-                                <Check className="w-5 h-5" />
+                                <Check className="w-4 h-4 sm:w-5 sm:h-5" />
                             ) : (
-                                <step.icon className="w-5 h-5" />
+                                <step.icon className="w-4 h-4 sm:w-5 sm:h-5" />
                             )}
                         </div>
-                        <span className={`text-xs mt-2 font-medium whitespace-nowrap ${currentStep >= step.id ? 'text-primary-700' : 'text-gray-400'
+                        <span className={`text-[11px] sm:text-xs mt-2 font-medium whitespace-nowrap ${currentStep >= step.id ? 'text-primary-700' : 'text-gray-400'
                             }`}>
                             {step.title}
                         </span>
@@ -483,7 +483,7 @@ const EmployerRegistration = () => {
                                 <input type={showPassword ? 'text' : 'password'} name="password" value={formData.password} onChange={handleChange} onBlur={handleBlur}
                                     className={`input-field pl-12 pr-12 ${touchedFields.password && fieldErrors.password ? 'border-red-400 focus:border-red-400 focus:ring-red-100' : ''}`} placeholder="Create a password (min 8 characters, letters and numbers)" required />
                                 <button type="button" onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2.5 text-gray-400 hover:text-gray-600 transition-colors">
                                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                                 </button>
                             </div>
@@ -577,17 +577,17 @@ const EmployerRegistration = () => {
                         {/* Office Classification */}
                         <div>
                             <label className="label">Office Classification <span className="text-red-500">*</span></label>
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3">
                                 {OFFICE_TYPES.map((opt) => (
                                     <label key={opt.value}
-                                        className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.office_type === opt.value
+                                        className={`flex items-center gap-2 sm:gap-3 p-3 sm:p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.office_type === opt.value
                                             ? 'border-primary-500 bg-primary-50 shadow-md shadow-primary-100'
                                             : 'border-gray-200 hover:border-gray-300 bg-white'
                                             }`}
                                     >
                                         <input type="radio" name="office_type" value={opt.value}
                                             checked={formData.office_type === opt.value} onChange={handleChange} className="sr-only" />
-                                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${formData.office_type === opt.value ? 'border-primary-500' : 'border-gray-300'
+                                        <div className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center ${formData.office_type === opt.value ? 'border-primary-500' : 'border-gray-300'
                                             }`}>
                                             {formData.office_type === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-primary-500" />}
                                         </div>
@@ -600,17 +600,17 @@ const EmployerRegistration = () => {
                         {/* Employer Sector */}
                         <div>
                             <label className="label">Employer Sector <span className="text-red-500">*</span></label>
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3">
                                 {[{ value: 'private', label: 'Private' }, { value: 'public', label: 'Public' }].map((opt) => (
                                     <label key={opt.value}
-                                        className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.employer_sector === opt.value
+                                        className={`flex items-center gap-2 sm:gap-3 p-3 sm:p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.employer_sector === opt.value
                                             ? 'border-primary-500 bg-primary-50 shadow-md shadow-primary-100'
                                             : 'border-gray-200 hover:border-gray-300 bg-white'
                                             }`}
                                     >
                                         <input type="radio" name="employer_sector" value={opt.value}
                                             checked={formData.employer_sector === opt.value} onChange={handleChange} className="sr-only" />
-                                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${formData.employer_sector === opt.value ? 'border-primary-500' : 'border-gray-300'
+                                        <div className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center ${formData.employer_sector === opt.value ? 'border-primary-500' : 'border-gray-300'
                                             }`}>
                                             {formData.employer_sector === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-primary-500" />}
                                         </div>
@@ -637,7 +637,7 @@ const EmployerRegistration = () => {
                                         >
                                             <input type="radio" name="employer_type_specific" value={opt.value}
                                                 checked={formData.employer_type_specific === opt.value} onChange={handleChange} className="sr-only" />
-                                            <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${formData.employer_type_specific === opt.value ? 'border-primary-500' : 'border-gray-300'
+                                            <div className={`w-4 h-4 shrink-0 rounded-full border-2 flex items-center justify-center ${formData.employer_type_specific === opt.value ? 'border-primary-500' : 'border-gray-300'
                                                 }`}>
                                                 {formData.employer_type_specific === opt.value && <div className="w-2 h-2 rounded-full bg-primary-500" />}
                                             </div>
@@ -768,9 +768,9 @@ const EmployerRegistration = () => {
                         </div>
 
                         {/* Same as owner checkbox */}
-                        <label className="flex items-center gap-3 cursor-pointer group">
+                        <label className="flex items-center gap-3 min-h-[44px] cursor-pointer group">
                             <input type="checkbox" name="same_as_owner" checked={formData.same_as_owner} onChange={handleChange}
-                                className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+                                className="w-5 h-5 sm:w-4 sm:h-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
                             <span className="text-sm text-gray-700 group-hover:text-gray-900">
                                 Contact person is the same as Owner / President
                             </span>
@@ -837,25 +837,25 @@ const EmployerRegistration = () => {
                                 Agreements & Compliance
                             </h4>
 
-                            <label className="flex items-start gap-3 cursor-pointer group">
+                            <label className="flex items-start gap-3 py-1 cursor-pointer group">
                                 <input type="checkbox" name="terms_accepted" checked={formData.terms_accepted} onChange={handleChange}
-                                    className="mt-1 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+                                    className="mt-0.5 sm:mt-1 w-5 h-5 sm:w-4 sm:h-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
                                 <span className="text-sm text-gray-700 group-hover:text-gray-900">
                                     I accept the <a href="#" className="text-primary-600 underline hover:text-primary-700">Terms and Conditions</a> of PESO Connect. <span className="text-red-500">*</span>
                                 </span>
                             </label>
 
-                            <label className="flex items-start gap-3 cursor-pointer group">
+                            <label className="flex items-start gap-3 py-1 cursor-pointer group">
                                 <input type="checkbox" name="peso_consent" checked={formData.peso_consent} onChange={handleChange}
-                                    className="mt-1 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+                                    className="mt-0.5 sm:mt-1 w-5 h-5 sm:w-4 sm:h-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
                                 <span className="text-sm text-gray-700 group-hover:text-gray-900">
                                     I consent to PESO verification and data processing in accordance with the Data Privacy Act of 2012. <span className="text-red-500">*</span>
                                 </span>
                             </label>
 
-                            <label className="flex items-start gap-3 cursor-pointer group">
+                            <label className="flex items-start gap-3 py-1 cursor-pointer group">
                                 <input type="checkbox" name="labor_compliance" checked={formData.labor_compliance} onChange={handleChange}
-                                    className="mt-1 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+                                    className="mt-0.5 sm:mt-1 w-5 h-5 sm:w-4 sm:h-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
                                 <span className="text-sm text-gray-700 group-hover:text-gray-900">
                                     I confirm compliance with all applicable labor and employment laws and regulations. <span className="text-red-500">*</span>
                                 </span>
@@ -870,12 +870,12 @@ const EmployerRegistration = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4 py-12">
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4 py-8 sm:py-12">
             <div className="w-full max-w-2xl">
                 {/* Header */}
-                <div className="text-center mb-8 animate-fade-in">
-                    <img src="/peso-logo.png" alt="PESO Connect" className="w-20 h-20 mx-auto mb-4" />
-                    <h1 className="text-3xl font-bold gradient-text">Employer Registration</h1>
+                <div className="text-center mb-6 sm:mb-8 animate-fade-in">
+                    <img src="/peso-logo.png" alt="PESO Connect" className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-3 sm:mb-4" />
+                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text">Employer Registration</h1>
                     <p className="text-gray-600 mt-2">Register your business with PESO Connect</p>
                 </div>
 
@@ -897,27 +897,27 @@ const EmployerRegistration = () => {
                         {renderStep()}
 
                         {/* Navigation */}
-                        <div className="flex items-center justify-between mt-8 pt-6 border-t border-gray-100">
+                        <div className="flex items-center justify-between gap-3 mt-6 sm:mt-8 pt-6 border-t border-gray-100">
                             {currentStep === 1 ? (
                                 <Link to="/register"
-                                    className="flex items-center gap-2 px-5 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all font-medium">
+                                    className="flex items-center gap-1.5 sm:gap-2 shrink-0 px-3 sm:px-5 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all font-medium">
                                     <ChevronLeft className="w-5 h-5" /> Back to Register
                                 </Link>
                             ) : currentStep === 2 && accountCreated ? (
                                 <Link to="/register"
-                                    className="flex items-center gap-2 px-5 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all font-medium">
+                                    className="flex items-center gap-1.5 sm:gap-2 shrink-0 px-3 sm:px-5 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all font-medium">
                                     <ChevronLeft className="w-5 h-5" /> Back to Register
                                 </Link>
                             ) : (
                                 <button type="button" onClick={prevStep}
-                                    className="flex items-center gap-2 px-5 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all font-medium">
+                                    className="flex items-center gap-1.5 sm:gap-2 shrink-0 px-3 sm:px-5 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all font-medium">
                                     <ChevronLeft className="w-5 h-5" /> Back
                                 </button>
                             )}
 
                             {currentStep < LAST_STEP ? (
                                 <button type="button" onClick={nextStep} disabled={loading || saving}
-                                    className="btn-primary flex items-center gap-2">
+                                    className="btn-primary flex items-center justify-center gap-2 min-w-0 !px-4 sm:!px-6">
                                     {loading || saving ? (
                                         <>
                                             <Loader2 className="w-5 h-5 animate-spin" />
@@ -931,7 +931,7 @@ const EmployerRegistration = () => {
                                 </button>
                             ) : (
                                 <button type="submit" disabled={loading || saving}
-                                    className="btn-primary flex items-center gap-2">
+                                    className="btn-primary flex items-center justify-center gap-2 min-w-0 !px-4 sm:!px-6">
                                     {loading ? (
                                         <>
                                             <Loader2 className="w-5 h-5 animate-spin" />

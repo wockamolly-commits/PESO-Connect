@@ -15,8 +15,8 @@ function SummarySection({ title, children, defaultOpen = false }) {
     <div className="border border-gray-200 rounded-lg overflow-hidden">
       <button type="button" onClick={() => setIsOpen(!isOpen)}
         className="w-full flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-        <span className="font-medium text-sm text-gray-700">{title}</span>
-        {isOpen ? <ChevronUp className="w-4 h-4 text-gray-500" /> : <ChevronDown className="w-4 h-4 text-gray-500" />}
+        <span className="font-medium text-sm text-gray-700 min-w-0">{title}</span>
+        {isOpen ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />}
       </button>
       {isOpen && <div className="p-3 text-sm text-gray-600 space-y-1">{children}</div>}
     </div>
@@ -30,19 +30,19 @@ function Step7Consent({ formData, handleChange, errors = {} }) {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4 bg-gray-50 p-6 rounded-xl">
+      <div className="space-y-4 bg-gray-50 p-4 sm:p-6 rounded-xl">
         <h3 className="text-lg font-semibold text-gray-800 mb-2">Consent & Authorization</h3>
         {CONSENT_ITEMS.map(item => (
-          <label key={item.key} className="flex items-start gap-3 cursor-pointer">
+          <label key={item.key} className="flex items-start gap-3 py-1 cursor-pointer">
             <input type="checkbox" name={item.key} checked={formData[item.key] || false} onChange={handleChange}
-              className="mt-1 w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+              className="mt-1 w-5 h-5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
             <span className="text-sm text-gray-700 leading-relaxed">{item.label}</span>
           </label>
         ))}
         {errors.consent && <p className="text-sm text-red-500">{errors.consent}</p>}
       </div>
 
-      <div className="bg-primary-50 border border-primary-200 rounded-xl p-6">
+      <div className="bg-primary-50 border border-primary-200 rounded-xl p-4 sm:p-6">
         <h3 className="font-semibold text-primary-900 mb-3 flex items-center gap-2">
           <CheckCircle className="w-5 h-5 text-primary-600" /> Registration Summary
         </h3>

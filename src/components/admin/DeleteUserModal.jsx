@@ -47,10 +47,10 @@ const DeleteUserModal = ({ user, onClose, onSuccess }) => {
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
             onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
         >
-            <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden animate-fade-in">
-                <div className="flex items-center justify-between px-6 py-5 border-b border-slate-800">
-                    <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-red-500/15 flex items-center justify-center">
+            <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl animate-fade-in">
+                <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 sm:py-5 border-b border-slate-800">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 flex-shrink-0 rounded-xl bg-red-500/15 flex items-center justify-center">
                             <Trash2 className="w-5 h-5 text-red-400" />
                         </div>
                         <div>
@@ -60,16 +60,16 @@ const DeleteUserModal = ({ user, onClose, onSuccess }) => {
                     </div>
                     <button
                         onClick={onClose}
-                        className="p-1.5 text-slate-500 hover:text-slate-300 transition-colors rounded-lg hover:bg-slate-800"
+                        className="p-2.5 sm:p-1.5 flex-shrink-0 text-slate-500 hover:text-slate-300 transition-colors rounded-lg hover:bg-slate-800"
                     >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
-                <div className="p-6 space-y-5">
+                <div className="p-5 sm:p-6 space-y-5">
                     <div className="p-4 bg-slate-800/60 border border-slate-700 rounded-xl">
-                        <p className="text-sm font-medium text-slate-200">{user.name || '—'}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">{user.email}</p>
+                        <p className="text-sm font-medium text-slate-200 break-words">{user.name || '—'}</p>
+                        <p className="text-xs text-slate-500 mt-0.5 break-all">{user.email}</p>
                         <span className={`mt-2 inline-block px-2 py-0.5 rounded text-xs font-semibold capitalize ${
                             user.role === 'employer'
                                 ? 'bg-violet-500/15 text-violet-400'
@@ -94,12 +94,12 @@ const DeleteUserModal = ({ user, onClose, onSuccess }) => {
                         </div>
                     )}
 
-                    <div className="flex gap-3">
+                    <div className="flex flex-col-reverse min-[400px]:flex-row gap-3">
                         <button
                             type="button"
                             onClick={onClose}
                             disabled={loading}
-                            className="flex-1 px-4 py-2.5 bg-slate-800 text-slate-300 rounded-xl hover:bg-slate-700 transition-colors text-sm font-medium disabled:opacity-50"
+                            className="flex-1 px-4 py-2.5 min-h-[44px] bg-slate-800 text-slate-300 rounded-xl hover:bg-slate-700 transition-colors text-sm font-medium disabled:opacity-50"
                         >
                             Cancel
                         </button>
@@ -107,7 +107,7 @@ const DeleteUserModal = ({ user, onClose, onSuccess }) => {
                             type="button"
                             onClick={handleDelete}
                             disabled={loading}
-                            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-500 transition-colors text-sm font-medium disabled:opacity-50"
+                            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] bg-red-600 text-white rounded-xl hover:bg-red-500 transition-colors text-sm font-medium disabled:opacity-50"
                         >
                             {loading
                                 ? <Loader2 className="w-4 h-4 animate-spin" />

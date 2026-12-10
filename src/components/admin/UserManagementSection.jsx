@@ -49,7 +49,7 @@ export const getUserDisplayName = (user) => {
 }
 
 const selectClassName =
-    'px-3 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all'
+    'flex-1 sm:flex-none min-w-[140px] px-3 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 text-base sm:text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all'
 
 const UserManagementSection = ({
     allUsers = [],
@@ -103,7 +103,7 @@ const UserManagementSection = ({
     return (
         <div className="animate-fade-in">
             <div className="mb-6">
-                <h2 className="text-2xl font-bold text-white mb-1">User Management</h2>
+                <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">User Management</h2>
                 <p className="text-slate-400 text-sm">All registered users on the platform</p>
             </div>
 
@@ -119,7 +119,7 @@ const UserManagementSection = ({
                         placeholder="Search users by name, company or email..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery?.(e.target.value)}
-                        className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm"
+                        className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-base sm:text-sm"
                     />
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -147,7 +147,7 @@ const UserManagementSection = ({
                         <button
                             type="button"
                             onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                            className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-800 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/50 transition-all whitespace-nowrap"
+                            className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-800 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/50 transition-all whitespace-nowrap"
                         >
                             {sortOrder === 'asc' ? <ArrowDownAZ className="w-4 h-4" /> : <ArrowUpZA className="w-4 h-4" />}
                             {sortOrder === 'asc' ? 'Oldest first' : 'Newest first'}
@@ -157,7 +157,7 @@ const UserManagementSection = ({
             </div>
 
             {/* Result count */}
-            <div className="flex items-center justify-between mb-3 min-h-[1.25rem]">
+            <div className="flex items-center justify-between gap-3 mb-3 min-h-[1.25rem]">
                 <p className="text-sm text-slate-400" aria-live="polite">
                     {loadError
                         ? ''
@@ -179,7 +179,7 @@ const UserManagementSection = ({
             {/* Users table */}
             <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full">
+                    <table className={`w-full ${!loadError && allUsers.length > 0 ? 'min-w-[640px]' : ''}`}>
                         <thead>
                             <tr className="border-b border-slate-800">
                                 <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">User</th>
@@ -261,14 +261,14 @@ const UserManagementSection = ({
                                                             : <User className="w-4 h-4 text-blue-400" />
                                                     }
                                                 </div>
-                                                <div>
-                                                    <p className="text-sm font-medium text-slate-200">{getUserDisplayName(user)}</p>
-                                                    <p className="text-xs text-slate-500">{user.email}</p>
+                                                <div className="min-w-0 max-w-[260px]">
+                                                    <p className="text-sm font-medium text-slate-200 break-words">{getUserDisplayName(user)}</p>
+                                                    <p className="text-xs text-slate-500 break-all">{user.email}</p>
                                                 </div>
                                             </div>
                                         </td>
                                         <td className="px-5 py-4">
-                                            <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize ${
+                                            <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize whitespace-nowrap ${
                                                 user.role === 'admin' ? 'bg-indigo-500/15 text-indigo-400'
                                                 : user.role === 'employer' ? 'bg-violet-500/15 text-violet-400'
                                                 : 'bg-blue-500/15 text-blue-400'
@@ -287,7 +287,7 @@ const UserManagementSection = ({
                                                 )}
                                             </div>
                                         </td>
-                                        <td className="px-5 py-4 text-xs text-slate-500">
+                                        <td className="px-5 py-4 text-xs text-slate-500 whitespace-nowrap">
                                             {user.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}
                                         </td>
                                         {canDeleteUsers && (
@@ -295,7 +295,7 @@ const UserManagementSection = ({
                                                 {showDeleteButton(user) && (
                                                     <button
                                                         onClick={() => setPendingDelete(user)}
-                                                        className="p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                                        className="p-2.5 sm:p-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
                                                         title="Delete user"
                                                     >
                                                         <Trash2 className="w-4 h-4" />
@@ -317,7 +317,7 @@ const UserManagementSection = ({
                         type="button"
                         onClick={onLoadMore}
                         disabled={isLoadingMore}
-                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition-colors disabled:opacity-60"
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition-colors disabled:opacity-60"
                     >
                         {isLoadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
                         {isLoadingMore ? 'Loading…' : `Load more (${Math.max(0, totalCount - allUsers.length)} remaining)`}

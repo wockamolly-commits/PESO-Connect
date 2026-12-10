@@ -41,11 +41,11 @@ const SOURCE_BADGES = {
     admin: { label: 'Added by admin', className: 'bg-indigo-500/15 text-indigo-300' },
 }
 
-const inputClass = 'w-full px-3 py-2 bg-slate-900/80 border border-slate-800 rounded-lg text-sm text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none disabled:opacity-50'
+const inputClass = 'w-full px-3 py-2.5 sm:py-2 bg-slate-900/80 border border-slate-800 rounded-lg text-base sm:text-sm text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none disabled:opacity-50'
 const labelClass = 'block text-xs font-medium text-slate-400 mb-1'
-const primaryButton = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-500 text-white hover:bg-indigo-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
-const quietButton = 'px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
-const dangerButton = 'px-3 py-1.5 rounded-lg text-sm font-medium border border-red-500/40 text-red-300 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+const primaryButton = 'inline-flex items-center justify-center min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 rounded-lg text-sm font-medium bg-indigo-500 text-white hover:bg-indigo-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+const quietButton = 'inline-flex items-center justify-center min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 rounded-lg text-sm font-medium border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+const dangerButton = 'inline-flex items-center justify-center min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 rounded-lg text-sm font-medium border border-red-500/40 text-red-300 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
 
 const provinceNames = psgcData.provinces.map((p) => p.name).sort((a, b) => a.localeCompare(b))
 
@@ -223,10 +223,10 @@ function LocationFields({ idPrefix, draft, onChange, disabled }) {
 function ConfirmDialog({ title, children, confirmLabel, danger, busy, onConfirm, onCancel }) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div role="dialog" aria-modal="true" aria-labelledby="school-confirm-title" className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <div role="dialog" aria-modal="true" aria-labelledby="school-confirm-title" className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
                 <h3 id="school-confirm-title" className="text-lg font-semibold text-white mb-2">{title}</h3>
                 <div className="text-sm text-slate-300 mb-5">{children}</div>
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-col-reverse min-[400px]:flex-row min-[400px]:justify-end gap-2">
                     <button type="button" className={quietButton} disabled={busy} onClick={onCancel}>Cancel</button>
                     <button type="button" className={danger ? dangerButton : primaryButton} disabled={busy} onClick={onConfirm}>
                         {confirmLabel}
@@ -272,7 +272,7 @@ function ApprovedSchoolPicker({ pickerKey, excludeId = null, initialSearch = '',
     const searchId = `merge-search-${pickerKey}`
 
     return (
-        <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+        <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/50 p-3 sm:p-4">
             <label htmlFor={searchId} className={labelClass}>Search approved schools</label>
             <input
                 id={searchId}
@@ -295,7 +295,7 @@ function ApprovedSchoolPicker({ pickerKey, excludeId = null, initialSearch = '',
                     <ul className="space-y-1" role="radiogroup" aria-label="Approved schools">
                         {results.map((r) => (
                             <li key={r.id}>
-                                <label className="flex items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-800/60 cursor-pointer">
+                                <label className="flex items-start gap-2 rounded-lg px-2 py-2.5 sm:py-1.5 hover:bg-slate-800/60 cursor-pointer">
                                     <input
                                         type="radio"
                                         name={`merge-target-${pickerKey}`}
@@ -303,7 +303,7 @@ function ApprovedSchoolPicker({ pickerKey, excludeId = null, initialSearch = '',
                                         onChange={() => setSelectedId(r.id)}
                                         className="mt-1"
                                     />
-                                    <span className="text-sm text-slate-200">
+                                    <span className="min-w-0 break-words text-sm text-slate-200">
                                         {r.name}
                                         <span className="block text-xs text-slate-500">{r.city}, {r.province}</span>
                                     </span>
@@ -313,7 +313,7 @@ function ApprovedSchoolPicker({ pickerKey, excludeId = null, initialSearch = '',
                     </ul>
                 )}
             </div>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" className={primaryButton} disabled={disabled || !selected} onClick={() => onContinue(selected)}>
                     {actionLabel}
                 </button>
@@ -358,11 +358,11 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
     }
 
     return (
-        <li className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <li className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                     <h3 className="text-base font-semibold text-white break-words">{school.name}</h3>
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-slate-400 break-words">
                         {school.city}, {school.province}{levelLabel ? ` · ${levelLabel}` : ''}
                     </p>
                 </div>
@@ -373,7 +373,7 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
             </div>
 
             {(evidence.reason || evidence.officialName || evidence.urls.length > 0 || evidence.submittedName || evidence.history.length > 0) && (
-                <div className="mt-3 rounded-lg bg-slate-950/50 p-3 text-sm text-slate-300 space-y-1">
+                <div className="mt-3 rounded-lg bg-slate-950/50 p-3 text-sm text-slate-300 space-y-1 break-words">
                     {evidence.submittedName && evidence.submittedName !== school.name && (
                         <p>
                             <span className="text-slate-500">Originally submitted as: </span>{evidence.submittedName}
@@ -433,7 +433,7 @@ function SchoolRow({ school, tab, busy, error, onAction }) {
             )}
 
             {draft && (
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <LocationFields idPrefix={idPrefix} draft={draft} onChange={patch} disabled={busy} />
                 </div>
             )}
@@ -506,7 +506,7 @@ const typedKey = (typedName) => `typed:${typedName}`
 function UnlinkedNamesTable({ rows, busy, errors, linkingName, onToggleLink, onChoose }) {
     return (
         <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/60">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[480px] text-sm">
                 <thead>
                     <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-800">
                         <th scope="col" className="px-4 py-3 font-medium">Typed name</th>
@@ -588,14 +588,14 @@ function AddSchoolForm({ onAdded, onClose }) {
     }
 
     return (
-        <form aria-label="Add school" onSubmit={submit} className="mb-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <form aria-label="Add school" onSubmit={submit} className="mb-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5">
             <h3 className="text-base font-semibold text-white mb-1">Add school</h3>
             <p className="text-sm text-slate-400 mb-4">The school is approved immediately and appears for jobseekers right away.</p>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <LocationFields idPrefix="add-school" draft={draft} onChange={(c) => setDraft((p) => ({ ...p, ...c }))} disabled={busy} />
             </div>
             {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
                 <button type="submit" className={primaryButton} disabled={!ready || busy}>Add to directory</button>
                 <button type="button" className={quietButton} disabled={busy} onClick={onClose}>Cancel</button>
             </div>
@@ -725,7 +725,7 @@ const SchoolDirectorySection = ({ onChanged, initialTab = 'pending' }) => {
     return (
         <div className="animate-fade-in">
             <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                     <h2 className="text-xl font-bold text-white mb-1">School Directory</h2>
                     <p className="text-slate-400 text-sm">Review schools jobseekers submitted and keep the directory accurate.</p>
                 </div>
@@ -741,7 +741,8 @@ const SchoolDirectorySection = ({ onChanged, initialTab = 'pending' }) => {
                 />
             )}
 
-            <div role="tablist" aria-label="School status" className="flex items-center gap-2 mb-4 flex-wrap">
+            <div className="-mx-4 px-4 sm:mx-0 sm:px-0 mb-4 overflow-x-auto">
+            <div role="tablist" aria-label="School status" className="flex items-center gap-2 flex-nowrap sm:flex-wrap w-max sm:w-auto">
                 {TABS.map((t) => (
                     <button
                         key={t.id}
@@ -749,13 +750,14 @@ const SchoolDirectorySection = ({ onChanged, initialTab = 'pending' }) => {
                         type="button"
                         aria-selected={tab === t.id}
                         onClick={() => switchTab(t.id)}
-                        className={`px-4 py-2 rounded-xl text-sm font-medium border transition-all ${tab === t.id
+                        className={`px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 whitespace-nowrap flex-shrink-0 rounded-xl text-sm font-medium border transition-all ${tab === t.id
                             ? 'border-indigo-500/40 bg-indigo-500/10 text-indigo-300'
                             : 'border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'}`}
                     >
                         {t.label}
                     </button>
                 ))}
+            </div>
             </div>
 
             <div className="relative mb-6">
@@ -766,7 +768,7 @@ const SchoolDirectorySection = ({ onChanged, initialTab = 'pending' }) => {
                     placeholder={tab === UNLINKED ? 'Search typed school names...' : 'Search by school name, city or province...'}
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm"
+                    className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-base sm:text-sm"
                 />
             </div>
 
@@ -788,7 +790,7 @@ const SchoolDirectorySection = ({ onChanged, initialTab = 'pending' }) => {
                     </div>
                 )}
                 {loadError && (
-                    <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300 flex items-center justify-between gap-3">
+                    <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <span>{loadError}</span>
                         <button type="button" className={quietButton} onClick={load}>Try again</button>
                     </div>
@@ -825,9 +827,9 @@ const SchoolDirectorySection = ({ onChanged, initialTab = 'pending' }) => {
             )}
 
             {total > PAGE_SIZE && (
-                <div className="mt-6 flex items-center justify-between text-sm text-slate-400">
+                <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-slate-400">
                     <span>Page {page + 1} of {pageCount} ({total} {tab === UNLINKED ? 'names' : 'schools'})</span>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
                         <button type="button" className={quietButton} disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)}>Previous</button>
                         <button type="button" className={quietButton} disabled={page + 1 >= pageCount || loading} onClick={() => setPage((p) => p + 1)}>Next</button>
                     </div>

@@ -148,7 +148,7 @@ const Select = ({
         }}
         onKeyDown={handleKeyDown}
         className={`
-          w-full flex items-center justify-between gap-3 px-4 py-3
+          w-full min-h-[48px] flex items-center justify-between gap-3 px-4 py-3
           bg-white/50 backdrop-blur-sm border-2 rounded-xl font-medium
           transition-all duration-300 text-left outline-none
           ${disabled
@@ -181,7 +181,7 @@ const Select = ({
           id={listboxId}
           role="listbox"
           aria-label={placeholder}
-          className="absolute z-50 w-full mt-2 bg-white/95 backdrop-blur-md shadow-xl rounded-xl border border-white/50 max-h-60 overflow-auto animate-scale-in"
+          className="absolute z-50 w-full mt-2 bg-white/95 backdrop-blur-md shadow-xl rounded-xl border border-white/50 max-h-60 overflow-y-auto overflow-x-hidden overscroll-contain animate-scale-in"
         >
           {options.map((option, index) => {
             const isSelected = value === option.value

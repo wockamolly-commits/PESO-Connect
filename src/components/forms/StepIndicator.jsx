@@ -12,29 +12,29 @@ const STEP_LABELS = [
 
 function StepIndicator({ currentStep, totalSteps = 7 }) {
   return (
-    <div className="mb-8">
+    <div className="mb-6 sm:mb-8">
       {/* Step circles with labels */}
-      <div className="flex justify-between items-start mb-4">
+      <div className="flex justify-between items-start gap-1 mb-4">
         {Array.from({ length: totalSteps }, (_, i) => {
           const step = i + 1
           const isCompleted = step < currentStep
           const isCurrent = step === currentStep
 
           return (
-            <div key={step} className="flex flex-col items-center flex-1">
+            <div key={step} className="flex flex-col items-center flex-1 min-w-0">
               <div
                 className={`
-                  w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm
+                  w-8 h-8 sm:w-10 sm:h-10 shrink-0 rounded-full flex items-center justify-center font-semibold text-xs sm:text-sm
                   transition-all duration-300
                   ${isCompleted ? 'bg-primary-600 text-white' : ''}
-                  ${isCurrent ? 'bg-primary-500 text-white ring-4 ring-primary-100' : ''}
+                  ${isCurrent ? 'bg-primary-500 text-white ring-2 sm:ring-4 ring-primary-100' : ''}
                   ${!isCompleted && !isCurrent ? 'bg-gray-200 text-gray-500' : ''}
                 `}
               >
-                {isCompleted ? <CheckCircle className="w-5 h-5" /> : step}
+                {isCompleted ? <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" /> : step}
               </div>
               <span className={`
-                mt-1 text-xs text-center hidden sm:block
+                mt-1 text-xs text-center sr-only sm:not-sr-only sm:block
                 ${isCurrent ? 'text-primary-700 font-semibold' : 'text-gray-500'}
               `}>
                 {STEP_LABELS[i]}

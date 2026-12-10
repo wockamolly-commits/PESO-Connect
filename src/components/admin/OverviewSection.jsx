@@ -5,7 +5,7 @@ import {
 import { hasAdminPermission, isSuperAdmin } from '../../utils/adminPermissions'
 
 const StatCard = ({ label, value, color, dotColor, icon: Icon }) => (
-    <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-5 relative overflow-hidden group hover:border-slate-700 transition-colors">
+    <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-4 sm:p-5 relative overflow-hidden group hover:border-slate-700 transition-colors">
         <div className={`absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r ${color}`} />
         <div className="flex items-start justify-between mb-3">
             <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center shadow-lg opacity-90`}>
@@ -13,15 +13,15 @@ const StatCard = ({ label, value, color, dotColor, icon: Icon }) => (
             </div>
             <div className={`w-2 h-2 rounded-full ${dotColor} animate-pulse`} />
         </div>
-        <p className="text-3xl font-bold text-white mb-1">{value}</p>
+        <p className="text-2xl sm:text-3xl font-bold text-white mb-1">{value}</p>
         <p className="text-xs text-slate-400 font-medium uppercase tracking-wide">{label}</p>
     </div>
 )
 
 const ProgressBar = ({ label, count, color, total }) => (
     <div>
-        <div className="flex items-center justify-between text-sm mb-1.5">
-            <span className="text-slate-300">{label}</span>
+        <div className="flex items-center justify-between gap-3 text-sm mb-1.5">
+            <span className="text-slate-300 min-w-0 truncate">{label}</span>
             <span className="text-white font-semibold">{count}</span>
         </div>
         <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
@@ -104,13 +104,13 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
     return (
         <div className="animate-fade-in">
             {/* Section header */}
-            <div className="mb-8">
-                <h2 className="text-2xl font-bold text-white mb-1">Dashboard Overview</h2>
+            <div className="mb-6 sm:mb-8">
+                <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">Dashboard Overview</h2>
                 <p className="text-slate-400 text-sm">{scopeLabel}</p>
             </div>
 
             {/* Stat cards */}
-            <div className={`grid grid-cols-2 ${stats.length > 4 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4 mb-8`}>
+            <div className={`grid grid-cols-1 min-[400px]:grid-cols-2 ${stats.length > 4 ? 'md:grid-cols-3 lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3 sm:gap-4 mb-6 sm:mb-8`}>
                 {stats.map((stat, i) => (
                     <StatCard key={i} {...stat} />
                 ))}
@@ -118,8 +118,8 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
 
             {/* Role breakdown — only for view_overall_overview */}
             {canViewOverall && (
-                <div className="grid md:grid-cols-2 gap-4 mb-8">
-                    <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 sm:mb-8">
+                    <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-5 sm:p-6">
                         <h3 className="text-sm font-semibold text-slate-300 mb-4 flex items-center gap-2 uppercase tracking-wide">
                             <Activity className="w-4 h-4 text-indigo-400" />
                             Users by Role
@@ -136,7 +136,7 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
                         </div>
                     </div>
 
-                    <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-6">
+                    <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-5 sm:p-6">
                         <h3 className="text-sm font-semibold text-slate-300 mb-4 flex items-center gap-2 uppercase tracking-wide">
                             <Building2 className="w-4 h-4 text-violet-400" />
                             Employer Status
@@ -153,7 +153,7 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
                         </div>
                     </div>
 
-                    <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-6">
+                    <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-5 sm:p-6">
                         <h3 className="text-sm font-semibold text-slate-300 mb-4 flex items-center gap-2 uppercase tracking-wide">
                             <Users className="w-4 h-4 text-blue-400" />
                             Jobseeker Status
@@ -174,9 +174,9 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
 
             {/* Scoped breakdown — sub-admins without view_overall_overview */}
             {!canViewOverall && (
-                <div className="grid md:grid-cols-1 gap-4 mb-8 max-w-lg">
+                <div className="grid grid-cols-1 gap-4 mb-6 sm:mb-8 max-w-lg">
                     {canViewEmployerOverview && (
-                        <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-6">
+                        <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-5 sm:p-6">
                             <h3 className="text-sm font-semibold text-slate-300 mb-4 flex items-center gap-2 uppercase tracking-wide">
                                 <Building2 className="w-4 h-4 text-violet-400" />
                                 Employer Status Breakdown
@@ -194,7 +194,7 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
                         </div>
                     )}
                     {canViewJobseekerOverview && (
-                        <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-6">
+                        <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl p-5 sm:p-6">
                             <h3 className="text-sm font-semibold text-slate-300 mb-4 flex items-center gap-2 uppercase tracking-wide">
                                 <Users className="w-4 h-4 text-blue-400" />
                                 Jobseeker Status Breakdown
@@ -217,9 +217,9 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
             {/* Quick actions — only show sections the admin has access to */}
             <div className="space-y-4">
                 {(canViewOverall || canViewEmployerOverview) && employerCounts.pending > 0 && (
-                    <div className="bg-gradient-to-r from-violet-500/10 to-purple-500/10 border border-violet-500/20 rounded-2xl p-5 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-violet-500/20 rounded-xl flex items-center justify-center">
+                    <div className="bg-gradient-to-r from-violet-500/10 to-purple-500/10 border border-violet-500/20 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 flex-shrink-0 bg-violet-500/20 rounded-xl flex items-center justify-center">
                                 <Building2 className="w-5 h-5 text-violet-400" />
                             </div>
                             <div>
@@ -229,7 +229,7 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
                         </div>
                         <button
                             onClick={() => { setActiveSection('employers'); setActiveTab('pending') }}
-                            className="px-4 py-2 bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5"
+                            className="px-4 py-2 bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 w-full sm:w-auto flex-shrink-0"
                         >
                             Review Now <ChevronRight className="w-4 h-4" />
                         </button>
@@ -237,9 +237,9 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
                 )}
 
                 {(canViewOverall || canViewJobseekerOverview) && jobseekerCounts.pending > 0 && (
-                    <div className="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/20 rounded-2xl p-5 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
+                    <div className="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/20 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 flex-shrink-0 bg-blue-500/20 rounded-xl flex items-center justify-center">
                                 <Users className="w-5 h-5 text-blue-400" />
                             </div>
                             <div>
@@ -249,7 +249,7 @@ const OverviewSection = ({ allUsers: rawAllUsers, employers: rawEmployers, dashb
                         </div>
                         <button
                             onClick={() => { setActiveSection('jobseekers'); setActiveTab('pending') }}
-                            className="px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5"
+                            className="px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 w-full sm:w-auto flex-shrink-0"
                         >
                             Review Now <ChevronRight className="w-4 h-4" />
                         </button>

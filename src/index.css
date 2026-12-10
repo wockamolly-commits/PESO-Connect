@@ -8,27 +8,67 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   font-family: 'Inter', system-ui, sans-serif;
   background: linear-gradient(135deg, #f8fafc 0%, #e8eef7 50%, #fff9e6 100%);
   min-height: 100vh;
+  min-height: 100dvh;
+  /* Safety net only: pages must not rely on this to hide overflow.
+     `clip` (unlike `hidden`) does not create a scroll container, so
+     position: sticky keeps working. */
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Remove the 300ms tap delay and double-tap zoom on controls. */
+a, button, [role="button"], input, select, textarea, label {
+  touch-action: manipulation;
+}
+
+/* Long unbroken strings (emails, URLs, IDs) must wrap instead of
+   pushing the layout wider than the screen. */
+p, li, dd, h1, h2, h3, h4 {
+  overflow-wrap: anywhere;
+}
+
+img, video, canvas, svg {
+  max-width: 100%;
+}
+
+::selection {
+  background: #c5d4eb; /* primary-100 */
+  color: #0c2a4d;      /* primary-900 */
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid #3a6bb9; /* primary-500 */
+  outline-offset: 2px;
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-gradient-to-r from-primary-600 to-primary-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-primary-500/25 hover:shadow-xl hover:shadow-primary-500/30 transform hover:-translate-y-0.5 transition-all duration-300;
+    @apply bg-gradient-to-r from-primary-600 to-primary-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-primary-500/25 hover:shadow-xl hover:shadow-primary-500/30 transform hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-300;
   }
 
   .btn-secondary {
-    @apply bg-white text-primary-700 px-6 py-3 rounded-xl font-semibold border-2 border-primary-200 hover:bg-primary-50 hover:border-primary-300 transition-all duration-300;
+    @apply bg-white text-primary-700 px-6 py-3 rounded-xl font-semibold border-2 border-primary-200 hover:bg-primary-50 hover:border-primary-300 active:bg-primary-100 active:scale-[0.98] transition-all duration-300;
   }
 
   .btn-accent {
-    @apply bg-gradient-to-r from-accent-500 to-accent-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-accent-500/25 hover:shadow-xl hover:shadow-accent-500/30 transform hover:-translate-y-0.5 transition-all duration-300;
+    @apply bg-gradient-to-r from-accent-500 to-accent-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-accent-500/25 hover:shadow-xl hover:shadow-accent-500/30 transform hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-300;
   }
 
   .card {
-    @apply bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl shadow-gray-200/50 border border-white/50 p-6 transition-all duration-300 hover:shadow-2xl overflow-visible;
+    @apply bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl shadow-gray-200/50 border border-white/50 p-4 sm:p-6 transition-all duration-300 hover:shadow-2xl overflow-visible;
   }
 
   .card-hover {
@@ -52,7 +92,7 @@ body {
 
   .input-select-dark {
     @apply w-full px-3 py-2 pr-10 bg-slate-800 border border-slate-700 rounded-lg
-      text-slate-200 text-sm
+      text-slate-200 text-base sm:text-sm
       focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20
       outline-none transition-all duration-300
       appearance-none cursor-pointer;
@@ -91,7 +131,7 @@ body {
   }
 
   .section-title {
-    @apply text-3xl font-bold gradient-text mb-6;
+    @apply text-2xl sm:text-3xl font-bold gradient-text mb-4 sm:mb-6;
   }
 
   .glass {
@@ -221,4 +261,33 @@ body {
 
 #skills-section {
   scroll-margin-top: 100px;
+}
+
+/* Reduced motion: keep state changes legible (opacity fades, spinners,
+   colour transitions) but drop travel, bounce and looping shimmer. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-slide-up,
+  .animate-slide-down,
+  .animate-slide-left,
+  .animate-slide-right,
+  .animate-scale-in,
+  .animate-bounce-in {
+    animation: fadeIn 0.2s ease-out forwards;
+  }
+
+  .animate-shimmer,
+  .animate-pulse-slow,
+  .animate-bounce {
+    animation: none;
+  }
+
+  .card-hover:hover,
+  .btn-primary:hover,
+  .btn-accent:hover {
+    transform: none;
+  }
 }

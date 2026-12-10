@@ -8,13 +8,13 @@ const MessageBubble = ({ message, isOwn }) => {
     return (
         <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-3`}>
             <div
-                className={`max-w-[75%] px-4 py-2.5 rounded-2xl ${
+                className={`max-w-[85%] sm:max-w-[75%] min-w-0 px-3.5 sm:px-4 py-2.5 rounded-2xl ${
                     isOwn
                         ? 'bg-gradient-to-br from-primary-500 to-primary-600 text-white rounded-br-md'
                         : 'bg-white border border-gray-200 text-gray-800 rounded-bl-md'
                 }`}
             >
-                <p className="text-sm whitespace-pre-wrap break-words">{message.text}</p>
+                <p className="text-sm whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.text}</p>
                 <p
                     className={`text-xs mt-1 ${
                         isOwn ? 'text-primary-100' : 'text-gray-400'

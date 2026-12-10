@@ -176,7 +176,7 @@ export default function CertificateUpload({
                 </div>
             )}
 
-            <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-primary-400 transition-colors">
+            <div className="border-2 border-dashed border-gray-300 rounded-xl p-4 sm:p-6 text-center hover:border-primary-400 transition-colors">
                 <input
                     ref={inputRef}
                     type="file"
@@ -187,7 +187,7 @@ export default function CertificateUpload({
                     id={inputId}
                     disabled={uploading || !userId}
                 />
-                <label htmlFor={inputId} className={`cursor-pointer ${uploading || !userId ? 'pointer-events-none opacity-70' : ''}`}>
+                <label htmlFor={inputId} className={`block cursor-pointer ${uploading || !userId ? 'pointer-events-none opacity-70' : ''}`}>
                     {uploading ? (
                         <Loader2 className="w-10 h-10 text-primary-500 mx-auto mb-2 animate-spin" />
                     ) : (
@@ -224,7 +224,7 @@ export default function CertificateUpload({
                                 type="button"
                                 onClick={() => handleRemove(index)}
                                 disabled={uploading}
-                                className="text-gray-400 hover:text-red-500 disabled:opacity-50"
+                                className="shrink-0 p-2 -m-1 text-gray-400 hover:text-red-500 disabled:opacity-50"
                             >
                                 <X className="w-4 h-4" />
                             </button>
