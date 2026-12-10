@@ -411,3 +411,19 @@ dashboard notice. The return type changes, so the function is dropped and recrea
 now drops `kyc_my_latest` before recreating its older version: **if you re-run 0002, re-run
 0007 after it** (as with 0003). Deploy it before (or with) the client build of this change;
 an older client ignores the extra columns. Test: `supabase/tests/kyc_rpcs.test.sql`.
+
+## Scheduled jobs (202612100008)
+
+`202612100008_cron_jobs.sql` enables `pg_cron` and schedules `annual-verification-reset`
+(`5 16 * * *`) and `kyc-purge-images` (`15 16 * * *`) through
+`public.peso_call_cron_function(text)`, which reads the bearer from Vault at run time, so no
+key is stored in `cron.job`. Applied to production on 2026-12-10. It needs two Vault secrets:
+`project_url` (created for 0005) and **`cron_service_key`**, which you create once in the SQL
+editor with the project's `sb_secret_...` key:
+
+```sql
+select vault.create_secret('<sb_secret_...>', 'cron_service_key');
+```
+
+Until it exists, each run only logs a warning and calls nothing. After rotating the key, update
+it with `vault.update_secret`.
