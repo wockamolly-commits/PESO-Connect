@@ -13,10 +13,10 @@ const PAGE_SIZE = 25
 const AUTO_DECISION_FETCH = 50
 
 const TABS = [
-    { id: 'needs_review', label: 'Needs review', icon: Clock, activeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-    { id: 'jobseekers', label: 'Jobseekers', icon: Users, activeClass: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
-    { id: 'employers', label: 'Employers', icon: Building2, activeClass: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30' },
-    { id: 'auto', label: 'Recent auto-decisions', icon: Zap, activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
+    { id: 'needs_review', label: 'Needs review', icon: Clock },
+    { id: 'jobseekers', label: 'Jobseekers', icon: Users },
+    { id: 'employers', label: 'Employers', icon: Building2 },
+    { id: 'auto', label: 'Recent auto-decisions', icon: Zap },
 ]
 
 const TAB_QUERY = {
@@ -130,37 +130,37 @@ const KycReviewSection = ({ highlightSubmissionId = null, onChanged }) => {
         <div className="animate-fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
                 <div className="min-w-0">
-                    <h2 className="text-xl sm:text-2xl font-bold text-white mb-1 flex items-center gap-2">
-                        <ScanFace className="w-6 h-6 text-indigo-400 flex-shrink-0" /> Identity Verification
+                    <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1 flex items-center gap-2">
+                        <ScanFace className="w-6 h-6 text-primary-700 flex-shrink-0" aria-hidden="true" /> Identity Verification
                     </h2>
-                    <p className="text-slate-400 text-sm">
+                    <p className="text-gray-600 text-sm">
                         Review ID checks the automated system could not decide on its own.
                     </p>
                 </div>
                 <button
                     type="button"
                     onClick={() => { load(activeTab); onChanged?.() }}
-                    className="self-start sm:self-auto flex-shrink-0 flex items-center justify-center gap-2 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 rounded-xl border border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-sm"
+                    className="btn-secondary btn-sm self-start sm:self-auto flex-shrink-0"
                 >
-                    <RefreshCw className="w-4 h-4" /> Refresh
+                    <RefreshCw className="w-4 h-4" aria-hidden="true" /> Refresh
                 </button>
             </div>
 
             <StatusTabs tabs={tabs} activeTab={activeTab} setActiveTab={setActiveTab} />
 
             {error && (
-                <div className="mb-4 flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-300">
-                    <AlertTriangle className="w-4 h-4 flex-shrink-0" /> {error}
+                <div className="mb-4 alert-error" role="alert">
+                    <AlertTriangle className="w-5 h-5 flex-shrink-0" aria-hidden="true" /> {error}
                 </div>
             )}
 
             <div className="space-y-3">
                 {loading && rows.length === 0 ? (
-                    <div className="text-center py-16 text-slate-500">Loading submissions...</div>
-                ) : rows.length === 0 ? (
+                    <div className="text-center py-16 text-gray-600" role="status">Loading submissions...</div>
+                ) : rows.length === 0 && !error ? (
                     <div className="text-center py-16">
-                        <ScanFace className="w-12 h-12 text-slate-700 mx-auto mb-3" />
-                        <p className="text-slate-500 font-medium">
+                        <ScanFace className="w-12 h-12 text-gray-400 mx-auto mb-3" aria-hidden="true" />
+                        <p className="text-gray-600 font-medium">
                             {activeTab === 'needs_review' ? 'Nothing waiting for review.' : 'No submissions found.'}
                         </p>
                     </div>
@@ -185,7 +185,8 @@ const KycReviewSection = ({ highlightSubmissionId = null, onChanged }) => {
                         type="button"
                         onClick={() => load(activeTab, { append: true, offset: rows.length })}
                         disabled={loadingMore}
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 rounded-xl border border-slate-800 bg-slate-900/80 text-slate-300 text-sm font-medium hover:bg-slate-800/60 disabled:opacity-60 transition-colors"
+                        aria-busy={loadingMore}
+                        className="btn-secondary w-full sm:w-auto"
                     >
                         {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
                         {loadingMore ? 'Loading more...' : 'Load more'}

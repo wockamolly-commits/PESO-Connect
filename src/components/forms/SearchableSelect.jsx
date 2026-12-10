@@ -1,15 +1,24 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useId } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, Search, X } from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, Search, X } from 'lucide-react'
 
-function SearchableSelect({ label, name, value, onChange, options, grouped = false, required, error, icon: Icon, placeholder = 'Select...' }) {
+function SearchableSelect({ label, name, value, onChange, options, grouped = false, required, error, icon: Icon, placeholder: _placeholder = 'Select...' }) {
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [dropdownStyle, setDropdownStyle] = useState(null)
   const containerRef = useRef(null)
   const inputRef = useRef(null)
   const triggerRef = useRef(null)
   const dropdownRef = useRef(null)
+  const listRef = useRef(null)
+
+  const uid = useId()
+  const labelId = `${uid}-label`
+  const listId = `${uid}-list`
+  const errorId = `${uid}-error`
+  const searchId = `${uid}-search`
+  const getOptionId = (index) => `${uid}-option-${index}`
 
   const filteredOptions = grouped
     ? options.map(group => ({
@@ -20,6 +29,11 @@ function SearchableSelect({ label, name, value, onChange, options, grouped = fal
         const label = typeof opt === 'string' ? opt : opt.label
         return label.toLowerCase().includes(search.toLowerCase())
       })
+
+  // One flat list in display order, for keyboard navigation.
+  const flatOptions = grouped
+    ? filteredOptions.flatMap(group => group.courses.map(course => ({ label: course, value: course })))
+    : filteredOptions.map(opt => (typeof opt === 'string' ? { label: opt, value: opt } : { label: opt.label, value: opt.value }))
 
   useEffect(() => {
     function handleClickOutside(e) {
@@ -49,8 +63,8 @@ function SearchableSelect({ label, name, value, onChange, options, grouped = fal
       const spaceAbove = triggerRect.top
       const shouldOpenUpward = spaceBelow < dropdownHeight && spaceAbove > spaceBelow
       const top = shouldOpenUpward
-        ? Math.max(8, triggerRect.top - dropdownHeight - 4)
-        : Math.min(window.innerHeight - dropdownHeight - 8, triggerRect.bottom + 4)
+        ? Math.max(8, triggerRect.top - dropdownHeight - 6)
+        : Math.min(window.innerHeight - dropdownHeight - 8, triggerRect.bottom + 6)
 
       setDropdownStyle({
         top,
@@ -69,63 +83,176 @@ function SearchableSelect({ label, name, value, onChange, options, grouped = fal
     }
   }, [isOpen, filteredOptions?.length])
 
+  // Keep the highlighted option visible while moving with the keyboard.
+  useEffect(() => {
+    if (!isOpen || highlightedIndex < 0 || !listRef.current) return
+    const option = listRef.current.querySelector(`[data-index="${highlightedIndex}"]`)
+    if (option && typeof option.scrollIntoView === 'function') {
+      option.scrollIntoView({ block: 'nearest' })
+    }
+  }, [isOpen, highlightedIndex, dropdownStyle])
+
+  const openDropdown = () => {
+    const selectedIndex = flatOptions.findIndex(opt => opt.value === value)
+    setIsOpen(true)
+    setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : 0)
+    setTimeout(() => inputRef.current?.focus(), 50)
+  }
+
+  const closeDropdown = (refocusTrigger = false) => {
+    setIsOpen(false)
+    setSearch('')
+    setHighlightedIndex(-1)
+    if (refocusTrigger) triggerRef.current?.focus()
+  }
+
   const handleSelect = (val) => {
     onChange({ target: { name, value: val } })
     setIsOpen(false)
     setSearch('')
+    setHighlightedIndex(-1)
+  }
+
+  const handleTriggerKeyDown = (e) => {
+    if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+      e.preventDefault()
+      if (!isOpen) openDropdown()
+    } else if (e.key === 'Escape' && isOpen) {
+      e.preventDefault()
+      closeDropdown(true)
+    }
+  }
+
+  const handleSearchKeyDown = (e) => {
+    const last = flatOptions.length - 1
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault()
+        if (last >= 0) setHighlightedIndex(prev => Math.min(prev + 1, last))
+        break
+      case 'ArrowUp':
+        e.preventDefault()
+        if (last >= 0) setHighlightedIndex(prev => Math.max(prev - 1, 0))
+        break
+      case 'Enter':
+        e.preventDefault()
+        if (highlightedIndex >= 0 && highlightedIndex <= last) {
+          handleSelect(flatOptions[highlightedIndex].value)
+          triggerRef.current?.focus()
+        }
+        break
+      case 'Escape':
+        // Handled here so an enclosing dialog does not close too.
+        e.preventDefault()
+        e.stopPropagation()
+        closeDropdown(true)
+        break
+      case 'Tab':
+        closeDropdown()
+        break
+      default:
+    }
   }
 
   const displayValue = value || ''
   const hasValue = displayValue.length > 0
   const isActive = isOpen || hasValue
 
+  const triggerState = error
+    ? `border-danger-500 ${isOpen ? 'ring-[3px] ring-danger-500/20' : 'focus-visible:ring-[3px] focus-visible:ring-danger-500/20'}`
+    : isOpen
+      ? 'border-primary-500 ring-[3px] ring-primary-500/20'
+      : 'border-gray-300 hover:border-gray-400 focus-visible:border-primary-500 focus-visible:ring-[3px] focus-visible:ring-primary-500/20'
+
+  const labelColor = error ? 'text-danger-700' : isOpen ? 'text-primary-700' : 'text-gray-600'
+
+  const renderOption = (optLabel, optValue, index) => {
+    const isSelected = value === optValue
+    const isHighlighted = highlightedIndex === index
+    return (
+      <li
+        key={`${index}-${optValue}`}
+        id={getOptionId(index)}
+        role="option"
+        aria-selected={isSelected}
+        data-index={index}
+        onMouseDown={(e) => e.preventDefault()}
+        onMouseEnter={() => setHighlightedIndex(index)}
+        onClick={() => handleSelect(optValue)}
+        className={`flex items-center justify-between gap-3 min-h-[2.5rem] px-3 py-2 rounded-lg cursor-pointer select-none text-[0.9375rem] transition-colors duration-100 ${
+          isHighlighted ? 'bg-gray-100' : ''
+        } ${isSelected ? 'text-primary-800 font-medium' : 'text-gray-800'}`}
+      >
+        <span className="min-w-0 break-words">{optLabel}</span>
+        {isSelected && <Check className="w-4 h-4 text-primary-700 shrink-0" strokeWidth={2.5} aria-hidden="true" />}
+      </li>
+    )
+  }
+
+  let optionIndex = -1
+
   return (
-    <div ref={containerRef} className="relative">
-      {Icon && (
-        <Icon className="absolute left-4 top-[14px] w-5 h-5 text-gray-400 z-10" />
-      )}
-      <div
-        ref={triggerRef}
-        onClick={() => { setIsOpen(!isOpen); setTimeout(() => inputRef.current?.focus(), 50) }}
-        className={`
-          w-full ${Icon ? 'pl-12' : 'pl-4'} pr-10 py-3 rounded-xl border-2 bg-white/50
-          cursor-pointer transition-all duration-300 flex items-center min-h-[48px]
-          ${error
-            ? 'border-red-400 focus-within:border-red-500 focus-within:ring-4 focus-within:ring-red-100'
-            : 'border-gray-200 focus-within:border-primary-400 focus-within:ring-4 focus-within:ring-primary-100'
-          }
-        `}
-      >
-        {/* Only show text when there's a value — the label serves as placeholder when empty */}
-        <span className={`min-w-0 truncate ${value ? 'pr-6' : ''} ${hasValue ? 'text-gray-900' : 'text-transparent select-none'}`}>
-          {hasValue ? displayValue : '\u00A0'}
-        </span>
-      </div>
-      <label
-        className={`
-          absolute transition-all duration-200 pointer-events-none truncate max-w-[calc(100%-4rem)]
-          ${isActive
-            ? '-top-2.5 left-3 text-xs bg-white px-1 ' + (error ? 'text-red-500' : 'text-primary-600')
-            : `top-[14px] ${Icon ? 'left-12' : 'left-4'} text-sm text-gray-400`
-          }
-        `}
-      >
-        {label}{required && ' *'}
-      </label>
-      {value && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); handleSelect('') }}
-          className="absolute right-8 top-1.5 p-2.5 text-gray-400 hover:text-gray-600"
+    <div ref={containerRef}>
+      <div className="relative">
+        {Icon && (
+          <Icon aria-hidden="true" className="pointer-events-none absolute left-3.5 top-[13px] w-[1.125rem] h-[1.125rem] text-gray-500 z-10" />
+        )}
+        <div
+          ref={triggerRef}
+          role="combobox"
+          tabIndex={0}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? listId : undefined}
+          aria-labelledby={labelId}
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={error ? errorId : undefined}
+          aria-required={required || undefined}
+          onClick={() => { isOpen ? closeDropdown() : openDropdown() }}
+          onKeyDown={handleTriggerKeyDown}
+          className={`
+            w-full ${Icon ? 'pl-10' : 'pl-3.5'} ${value ? 'pr-[4.5rem]' : 'pr-10'} py-2.5 min-h-[2.75rem] flex items-center
+            rounded-control border bg-white shadow-xs text-base sm:text-[0.9375rem] leading-6 cursor-pointer outline-none
+            transition-[border-color,box-shadow] duration-150
+            ${triggerState}
+          `}
         >
-          <X className="w-4 h-4" />
-        </button>
-      )}
-      <ChevronDown className={`absolute right-4 top-[14px] w-5 h-5 text-gray-400 transition-transform pointer-events-none ${isOpen ? 'rotate-180' : ''}`} />
+          {/* Only show text when there's a value — the label serves as placeholder when empty */}
+          <span className={`min-w-0 truncate ${hasValue ? 'text-gray-900' : 'text-transparent select-none'}`}>
+            {hasValue ? displayValue : ' '}
+          </span>
+        </div>
+        <label
+          id={labelId}
+          className={`
+            absolute pointer-events-none truncate max-w-[calc(100%-4.5rem)] transition-[top,left,font-size,color] duration-150 ease-out-quart
+            ${isActive
+              ? `-top-2.5 left-2.5 px-1 text-xs font-medium bg-white ${labelColor}`
+              : `top-3 ${Icon ? 'left-10' : 'left-3.5'} text-sm text-gray-500`
+            }
+          `}
+        >
+          {label}{required && ' *'}
+        </label>
+        {value && (
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); handleSelect('') }}
+            aria-label={`Clear ${label}`}
+            className="btn-icon-sm absolute right-9 top-1/2 -translate-y-1/2"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+        <ChevronDown
+          aria-hidden="true"
+          className={`pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 transition-transform duration-200 ease-out-quart ${isOpen ? 'rotate-180' : ''}`}
+        />
+      </div>
 
       {error && (
-        <p className="mt-1 text-sm text-red-500 flex items-center gap-1">
-          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
+        <p id={errorId} className="field-error">
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
           {error}
         </p>
       )}
@@ -133,61 +260,62 @@ function SearchableSelect({ label, name, value, onChange, options, grouped = fal
       {isOpen && dropdownStyle && createPortal(
         <div
           ref={dropdownRef}
-          className="fixed z-[1000] bg-white border-2 border-gray-200 rounded-xl shadow-lg max-h-60 overflow-hidden animate-scale-in"
+          className="fixed z-popover flex flex-col max-h-64 bg-white rounded-xl border border-gray-200 shadow-popover overflow-hidden animate-pop-in"
           style={dropdownStyle}
         >
-          <div className="p-2 border-b border-gray-100 sticky top-0 bg-white">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <div className="p-1.5 border-b border-gray-100 bg-white">
+            <div className="input-group">
+              <Search className="input-icon w-4 h-4" aria-hidden="true" />
               <input
+                id={searchId}
                 ref={inputRef}
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setHighlightedIndex(0) }}
+                onKeyDown={handleSearchKeyDown}
                 placeholder="Type to search..."
-                className="w-full pl-9 pr-3 py-2 text-base sm:text-sm border border-gray-200 rounded-lg outline-none focus:border-primary-400"
+                aria-label={`Search ${label}`}
+                aria-controls={listId}
+                aria-activedescendant={highlightedIndex >= 0 && highlightedIndex < flatOptions.length ? getOptionId(highlightedIndex) : undefined}
+                aria-autocomplete="list"
+                autoComplete="off"
+                className="input-field pl-10 min-h-[2.5rem] py-2 shadow-none"
               />
             </div>
           </div>
-          <div className="overflow-y-auto max-h-48">
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            aria-labelledby={labelId}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-1"
+          >
             {grouped ? (
               filteredOptions.map((group, gi) => (
-                <div key={gi}>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-500 uppercase bg-gray-50 sticky top-0">
+                <li key={gi} role="presentation">
+                  <div className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-600">
                     {group.category}
                   </div>
-                  {group.courses.map((course, ci) => (
-                    <button
-                      key={ci}
-                      type="button"
-                      onClick={() => handleSelect(course)}
-                      className={`w-full text-left px-4 py-3 sm:py-2 text-sm hover:bg-primary-50 transition-colors ${value === course ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700'}`}
-                    >
-                      {course}
-                    </button>
-                  ))}
-                </div>
+                  <ul role="group" aria-label={group.category}>
+                    {group.courses.map((course) => {
+                      optionIndex += 1
+                      return renderOption(course, course, optionIndex)
+                    })}
+                  </ul>
+                </li>
               ))
             ) : (
-              filteredOptions.map((opt, i) => {
+              filteredOptions.map((opt) => {
                 const optLabel = typeof opt === 'string' ? opt : opt.label
                 const optValue = typeof opt === 'string' ? opt : opt.value
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => handleSelect(optValue)}
-                    className={`w-full text-left px-4 py-3 sm:py-2 text-sm hover:bg-primary-50 transition-colors ${value === optValue ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700'}`}
-                  >
-                    {optLabel}
-                  </button>
-                )
+                optionIndex += 1
+                return renderOption(optLabel, optValue, optionIndex)
               })
             )}
-            {(grouped ? filteredOptions.length === 0 : filteredOptions.length === 0) && (
-              <div className="px-4 py-3 text-sm text-gray-500 text-center">No results found</div>
+            {filteredOptions.length === 0 && (
+              <li role="presentation" className="px-3 py-2.5 text-sm text-gray-600 text-center">No results found</li>
             )}
-          </div>
+          </ul>
         </div>,
         document.body
       )}

@@ -49,6 +49,9 @@ const JobApplicants = lazy(() => import('./pages/employer/JobApplicants'))
 // Admin Pages
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'))
 
+// Dev-only component gallery (not built into production routes)
+const DesignSystem = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystem')) : null
+
 const PageFallback = () => (
     <div className="min-h-[40vh] flex items-center justify-center px-4 text-sm text-gray-500">
         Loading...
@@ -250,6 +253,9 @@ function AppContent() {
                         />
 
                         {/* 404 */}
+                        {DesignSystem && (
+                            <Route path="/dev/design-system" element={<ErrorBoundary><DesignSystem /></ErrorBoundary>} />
+                        )}
                         <Route path="*" element={<NotFound />} />
                         </Routes>
                     </Suspense>

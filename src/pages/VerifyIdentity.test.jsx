@@ -53,9 +53,14 @@ const renderPage = () =>
         </MemoryRouter>,
     )
 
+// The type pickers are the custom <Select> listbox: open it, then pick the option.
+const choose = async (combobox, optionLabel) => {
+    await userEvent.click(combobox)
+    await userEvent.click(await screen.findByRole('option', { name: optionLabel }))
+}
 const accept = async (idLabel = 'Driver\'s License') => {
     await userEvent.click(await screen.findByRole('checkbox'))
-    await userEvent.selectOptions(screen.getByRole('combobox'), idLabel)
+    await choose(screen.getByRole('combobox', { name: 'ID type' }), idLabel)
 }
 const next = () => userEvent.click(screen.getByRole('button', { name: /continue|next/i }))
 
@@ -76,7 +81,8 @@ describe('VerifyIdentity', () => {
         expect(screen.getByText(/checked automatically by\s+Google \(Gemini\) or reviewed by PESO staff/)).toBeInTheDocument()
         expect(screen.queryByText(/business document/)).not.toBeInTheDocument()
         expect(screen.getByText(/90 days/)).toBeInTheDocument()
-        await userEvent.selectOptions(screen.getByRole('combobox'), 'Driver\'s License')
+        await choose(screen.getByRole('combobox', { name: 'ID type' }), 'Driver\'s License')
+        expect(screen.getByRole('combobox', { name: 'ID type' })).toHaveTextContent('Driver\'s License')
         expect(nextBtn).toBeDisabled()
         await userEvent.click(screen.getByRole('checkbox'))
         expect(nextBtn).toBeEnabled()
@@ -306,7 +312,8 @@ describe('VerifyIdentity', () => {
             await next()
             await userEvent.click(await screen.findByRole('button', { name: /Provide ID back/ }))
             await next()
-            await userEvent.selectOptions(await screen.findByLabelText('Business document type'), 'dti')
+            await choose(await screen.findByLabelText('Business document type'), 'DTI Certificate of Business Name Registration')
+            expect(screen.getByLabelText('Business document type')).toHaveTextContent('DTI Certificate of Business Name Registration')
             await userEvent.click(screen.getByRole('button', { name: /Provide Business document/ }))
             await next()
             await userEvent.click(await screen.findByRole('button', { name: /Capture selfie/ }))
@@ -333,7 +340,7 @@ describe('VerifyIdentity', () => {
                 expect(await screen.findByText('Kept ID back')).toBeInTheDocument()
                 await userEvent.click(screen.getByRole('button', { name: /^back$/i }))
                 await userEvent.click(await screen.findByRole('button', { name: /^back$/i }))
-                expect(await screen.findByRole('combobox')).toHaveValue('drivers_license')
+                expect(await screen.findByRole('combobox', { name: 'ID type' })).toHaveTextContent('Driver\'s License')
             },
         )
 
@@ -365,7 +372,8 @@ describe('VerifyIdentity', () => {
             await userEvent.click(screen.getByRole('button', { name: /^back$/i }))
             await userEvent.click(await screen.findByRole('button', { name: /^back$/i }))
             await userEvent.click(await screen.findByRole('button', { name: /^back$/i }))
-            await userEvent.selectOptions(await screen.findByRole('combobox'), 'Passport')
+            await choose(await screen.findByRole('combobox', { name: 'ID type' }), 'Passport')
+            expect(screen.getByRole('combobox', { name: 'ID type' })).toHaveTextContent('Passport')
             await next()
             expect(screen.queryByText('Kept ID front')).toBeNull()
             await userEvent.click(screen.getByRole('button', { name: /Provide ID front/ }))
@@ -382,7 +390,7 @@ describe('VerifyIdentity', () => {
             expect(await screen.findByRole('button', { name: /Provide ID front/ })).toBeInTheDocument()
             expect(screen.queryByText('Kept ID front')).toBeNull()
             await userEvent.click(screen.getByRole('button', { name: /^back$/i }))
-            expect(await screen.findByRole('combobox')).toHaveValue('passport')
+            expect(await screen.findByRole('combobox', { name: 'ID type' })).toHaveTextContent('Passport')
             expect(screen.getByRole('checkbox')).toBeChecked()
         })
 
@@ -394,7 +402,7 @@ describe('VerifyIdentity', () => {
             await next()
             await userEvent.click(await screen.findByRole('button', { name: /Provide ID back/ }))
             await next()
-            expect(await screen.findByLabelText('Business document type')).toHaveValue('sec')
+            expect(await screen.findByLabelText('Business document type')).toHaveTextContent('SEC Certificate of Registration')
         })
 
         it('starts at consent when the last submission has no usable type', async () => {

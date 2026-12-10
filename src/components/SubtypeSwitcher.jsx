@@ -85,7 +85,7 @@ const SubtypeSwitcher = () => {
         : `You'll need to complete the ${targetLabel.toLowerCase()} registration process.`
 
     return (
-        <div className="border border-gray-200 rounded-xl p-4 sm:p-6">
+        <div className="border border-gray-200 rounded-xl p-4 sm:p-6 bg-white">
             <h3 className="font-semibold text-gray-900 mb-2">Account Type</h3>
             <p className="text-sm text-gray-600 mb-4">
                 You are currently registered as a <strong className="capitalize">{currentSubtype}</strong>.
@@ -94,38 +94,42 @@ const SubtypeSwitcher = () => {
 
             {!showConfirm ? (
                 <button
+                    type="button"
                     onClick={handleShowConfirm}
-                    className="btn-secondary text-sm py-2.5 px-4 min-h-[44px] inline-flex items-center justify-center gap-2 w-full sm:w-auto"
+                    className="btn-secondary w-full sm:w-auto"
                 >
-                    <TargetIcon className="w-4 h-4" />
+                    <TargetIcon className="w-4 h-4" aria-hidden="true" />
                     Switch to {targetLabel}
                 </button>
             ) : (
-                <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4" role="group" aria-label={`Switch to ${targetLabel}?`}>
                     <div className="flex items-start gap-3 mb-3">
-                        <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+                        <AlertCircle className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" aria-hidden="true" />
                         <div className="min-w-0">
-                            <p className="text-sm font-medium text-yellow-800">
+                            <p className="text-sm font-semibold text-amber-900">
                                 Switch to {targetLabel}?
                             </p>
-                            <p className="text-sm text-yellow-700 mt-1">
+                            <p className="text-sm text-amber-900 mt-1">
                                 {confirmMessage} Your {currentSubtype} profile data will be preserved.
                             </p>
                         </div>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2">
                         <button
+                            type="button"
                             onClick={handleSwitch}
                             disabled={loading}
-                            className="btn-primary text-sm py-2.5 px-4 min-h-[44px] inline-flex items-center justify-center gap-2"
+                            aria-busy={loading}
+                            className="btn-primary"
                         >
                             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                             {loading ? 'Switching...' : 'Confirm Switch'}
                         </button>
                         <button
+                            type="button"
                             onClick={() => { setShowConfirm(false); setTargetProfileComplete(null) }}
                             disabled={loading}
-                            className="btn-secondary text-sm py-2.5 px-4 min-h-[44px]"
+                            className="btn-secondary"
                         >
                             Cancel
                         </button>

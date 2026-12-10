@@ -120,40 +120,44 @@ export default function ResumeUpload({
 
     const displayName = fileName || (displayUrl ? 'resume.pdf' : '')
 
+    const errorId = `resume-upload-error-${userId || 'self'}`
+
     return (
         <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-                {label} {optional && <span className="text-gray-400">(optional)</span>}
-            </label>
+            <span className="label">
+                {label} {optional && <span className="label-optional">(optional)</span>}
+            </span>
 
             {error && (
-                <div className="flex items-center gap-2 text-red-600 text-sm mb-2">
-                    <AlertCircle className="w-4 h-4" />
+                <p id={errorId} className="field-error mt-0 mb-2" role="alert">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
                     {error}
-                </div>
+                </p>
             )}
 
             {displayUrl ? (
-                <div className="flex items-center gap-2 sm:gap-3 p-3 bg-green-50 border border-green-200 rounded-xl">
-                    <FileText className="w-5 h-5 text-green-600 flex-shrink-0" />
+                <div className="flex items-center gap-2 sm:gap-3 p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
+                    <FileText className="w-5 h-5 text-emerald-700 flex-shrink-0" aria-hidden="true" />
                     <a
                         href={displayUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-green-700 hover:underline truncate flex-1 min-w-0"
+                        className="text-sm font-medium text-emerald-800 hover:underline underline-offset-2 rounded-sm truncate flex-1 min-w-0"
                     >
                         {displayName}
                     </a>
-                    <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-                        <label className="px-2 py-2.5 sm:p-0 text-sm text-primary-600 hover:text-primary-700 cursor-pointer font-medium">
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                        <label className="btn-ghost btn-sm cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-500">
                             Replace
                             <input
                                 type="file"
                                 accept=".pdf,application/pdf"
                                 onChange={handleUpload}
-                                className="hidden"
+                                className="sr-only"
                                 ref={fileRef}
                                 disabled={uploading}
+                                aria-label={`Replace ${label}`}
+                                aria-describedby={error ? errorId : undefined}
                             />
                         </label>
                         {onRemoved && (
@@ -161,7 +165,8 @@ export default function ResumeUpload({
                                 type="button"
                                 onClick={handleRemove}
                                 disabled={uploading}
-                                className="p-2.5 sm:p-0 text-red-500 hover:text-red-700"
+                                className="btn-icon-sm text-danger-600 hover:bg-danger-50 hover:text-danger-700"
+                                aria-label={`Remove ${label}`}
                             >
                                 <X className="w-4 h-4" />
                             </button>
@@ -169,24 +174,26 @@ export default function ResumeUpload({
                     </div>
                 </div>
             ) : (
-                <label className={`flex items-center gap-3 p-4 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${
-                    uploading ? 'border-gray-300 bg-gray-50' : 'border-gray-300 hover:border-primary-400 hover:bg-primary-50'
+                <label className={`flex items-center gap-3 p-4 border-2 border-dashed rounded-xl transition-colors duration-150 has-[:focus-visible]:border-primary-500 has-[:focus-visible]:bg-primary-50/40 ${
+                    uploading ? 'border-gray-300 bg-gray-50 cursor-progress' : 'border-gray-300 cursor-pointer hover:border-primary-400 hover:bg-primary-50/40'
                 }`}>
                     {uploading ? (
-                        <Loader2 className="w-5 h-5 shrink-0 text-primary-500 animate-spin" />
+                        <Loader2 className="w-5 h-5 shrink-0 text-primary-600 animate-spin" aria-hidden="true" />
                     ) : (
-                        <Upload className="w-5 h-5 shrink-0 text-gray-400" />
+                        <Upload className="w-5 h-5 shrink-0 text-gray-500" aria-hidden="true" />
                     )}
-                    <span className="min-w-0 text-sm text-gray-600">
+                    <span className="min-w-0 text-sm text-gray-700" aria-live="polite">
                         {uploading ? 'Uploading...' : 'Click to upload PDF (max 5MB)'}
                     </span>
                     <input
                         type="file"
                         accept=".pdf,application/pdf"
                         onChange={handleUpload}
-                        className="hidden"
+                        className="sr-only"
                         ref={fileRef}
                         disabled={uploading}
+                        aria-label={`Upload ${label} (PDF, max 5MB)`}
+                        aria-describedby={error ? errorId : undefined}
                     />
                 </label>
             )}

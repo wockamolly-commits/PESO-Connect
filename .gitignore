@@ -8,3 +8,4 @@ dist
 nul
 .vercel
 .env.development.local
+.env*.disabled

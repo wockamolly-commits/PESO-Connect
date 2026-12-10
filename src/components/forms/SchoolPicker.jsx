@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { AlertCircle, AlertTriangle, Check } from 'lucide-react'
 import psgcData from '../../data/psgc.json'
 import { normalizeSchoolName } from '../../utils/schoolName'
 import { getSchool, listSchools, requestSchoolVerification, submitSchool } from '../../services/schoolService'
@@ -64,9 +65,9 @@ function resolveLocation(provinceName, cityName) {
 
 const PROVINCE_NAMES = sortNames(psgcData.provinces.map((p) => p.name))
 
-const selectClass = (hasError) => `w-full min-w-0 px-4 py-3 rounded-xl border-2 bg-white/50 text-gray-900 transition-all duration-300 outline-none focus:ring-4 ${
-  hasError ? 'border-red-400 focus:border-red-500 focus:ring-red-100' : 'border-gray-200 focus:border-primary-400 focus:ring-primary-100'
-}`
+// Error state is drawn from aria-invalid on the control (see .input-field).
+const SELECT_CLASS = 'input-select min-w-0'
+const INPUT_CLASS = 'input-field min-w-0'
 
 function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, onSubmitError }) {
   const uid = useId()
@@ -309,8 +310,8 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
 
   const isLegacy = !schoolId && Boolean(schoolName)
   const describedBy = [error ? ids.error : null, isLegacy ? ids.status : null].filter(Boolean).join(' ') || undefined
-  const optionClass = (selected) => `px-4 py-3 sm:py-2 text-sm break-words cursor-pointer hover:bg-primary-50 focus:bg-primary-50 focus:outline-none transition-colors ${
-    selected ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700'
+  const optionClass = (selected) => `flex items-center justify-between gap-3 min-h-[2.5rem] px-3 py-2 rounded-lg text-[0.9375rem] break-words cursor-pointer select-none transition-colors duration-100 hover:bg-gray-100 focus:bg-gray-100 ${
+    selected ? 'text-primary-800 font-medium' : 'text-gray-800'
   }`
   const tabbableIndex = Math.min(activeIndex, Math.max(filteredSchools.length - 1, 0))
 
@@ -318,14 +319,14 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label htmlFor={ids.province} className="block text-xs font-medium text-gray-600 mb-1">Province</label>
-          <select id={ids.province} value={province} onChange={handleProvinceChange} className={selectClass(false)}>
+          <label htmlFor={ids.province} className="label">Province</label>
+          <select id={ids.province} value={province} onChange={handleProvinceChange} className={SELECT_CLASS}>
             <option value="">Select province</option>
             {PROVINCE_NAMES.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </div>
         <div>
-          <label htmlFor={ids.city} className="block text-xs font-medium text-gray-600 mb-1">City / Municipality</label>
+          <label htmlFor={ids.city} className="label">City / Municipality</label>
           <select
             id={ids.city}
             value={city}
@@ -333,7 +334,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
             disabled={!province}
             aria-invalid={error && !city ? 'true' : undefined}
             aria-describedby={!city ? describedBy : undefined}
-            className={selectClass(Boolean(error) && !city)}
+            className={SELECT_CLASS}
           >
             <option value="">Select city or municipality</option>
             {cityNames.map((name) => <option key={name} value={name}>{name}</option>)}
@@ -348,19 +349,22 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
       )}
 
       {isLegacy && (
-        <div id={ids.status} role="status" className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-          <p className="font-medium">Please select your school from the list</p>
-          <p className="mt-1">Previously entered: <span className="font-medium">{schoolName}</span></p>
+        <div id={ids.status} role="status" className="alert-warning">
+          <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-medium">Please select your school from the list</p>
+            <p className="mt-0.5">Previously entered: <span className="font-medium">{schoolName}</span></p>
+          </div>
         </div>
       )}
 
       {notice && (
-        <p role="status" className="text-sm text-primary-700">{notice}</p>
+        <p role="status" className="text-sm font-medium text-primary-700">{notice}</p>
       )}
 
       {city ? (
         <div>
-          <label htmlFor={ids.search} className="block text-xs font-medium text-gray-600 mb-1">Search schools</label>
+          <label htmlFor={ids.search} className="label">Search schools</label>
           <input
             id={ids.search}
             type="text"
@@ -371,19 +375,20 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={describedBy}
             autoComplete="off"
-            className={selectClass(Boolean(error))}
+            className={INPUT_CLASS}
           />
 
           {loadState === 'loading' && (
-            <p role="status" className="mt-2 text-sm text-gray-500">Loading schools...</p>
+            <p role="status" className="mt-2 text-sm text-gray-600">Loading schools...</p>
           )}
           {loadState === 'error' && (
-            <div role="alert" className="mt-2 flex items-center gap-3 text-sm text-red-600">
-              <span>{LOAD_FAILED}</span>
+            <div role="alert" className="alert-error mt-2 items-center">
+              <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{LOAD_FAILED}</span>
               <button
                 type="button"
                 onClick={() => setReloadToken((n) => n + 1)}
-                className="font-medium text-primary-600 underline hover:text-primary-700"
+                className="btn-secondary btn-sm shrink-0"
               >
                 Retry
               </button>
@@ -396,7 +401,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
               role="listbox"
               aria-label="Schools"
               aria-describedby={describedBy}
-              className="mt-2 max-h-60 overflow-y-auto rounded-xl border-2 border-gray-200 bg-white"
+              className="mt-2 max-h-60 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white shadow-xs p-1"
             >
               {filteredSchools.map((school, index) => (
                 <li
@@ -410,11 +415,14 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
                   onKeyDown={(e) => handleOptionKeyDown(e, school, index)}
                   className={optionClass(school.id === schoolId)}
                 >
-                  {school.name}
+                  <span className="min-w-0">{school.name}</span>
+                  {school.id === schoolId && (
+                    <Check className="w-4 h-4 text-primary-700 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+                  )}
                 </li>
               ))}
               {loadState === 'ready' && filteredSchools.length === 0 && (
-                <li role="presentation" className="px-4 py-3 text-sm text-gray-500 text-center">No schools match</li>
+                <li role="presentation" className="px-3 py-2.5 text-sm text-gray-600 text-center">No schools match</li>
               )}
             </ul>
           )}
@@ -423,38 +431,44 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
             type="button"
             onClick={openManual}
             aria-expanded={manualMode}
-            className="mt-2 py-2 text-sm font-medium text-primary-600 underline hover:text-primary-700"
+            className="link mt-1 inline-flex items-center min-h-[2.75rem] text-sm"
           >
             {NOT_LISTED_LABEL}
           </button>
         </div>
       ) : (
-        <p className="text-sm text-gray-500">Choose a province and city to see schools.</p>
+        <p className="text-sm text-gray-600">Choose a province and city to see schools.</p>
       )}
 
       {manualMode && (
-        <div className="rounded-xl border-2 border-gray-200 bg-white/50 p-3 space-y-2">
-          <label htmlFor={ids.manual} className="block text-xs font-medium text-gray-600">Name of your school</label>
-          <input
-            id={ids.manual}
-            type="text"
-            value={typedName}
-            onChange={(e) => setTypedName(e.target.value)}
-            onKeyDown={handleManualKeyDown}
-            aria-invalid={submitError ? 'true' : undefined}
-            aria-describedby={submitError ? ids.manualError : undefined}
-            autoComplete="off"
-            className={selectClass(Boolean(submitError))}
-          />
-          {submitError && (
-            <p id={ids.manualError} role="alert" className="text-sm text-red-500">{submitError}</p>
-          )}
+        <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 sm:p-4 space-y-3">
+          <div>
+            <label htmlFor={ids.manual} className="label">Name of your school</label>
+            <input
+              id={ids.manual}
+              type="text"
+              value={typedName}
+              onChange={(e) => setTypedName(e.target.value)}
+              onKeyDown={handleManualKeyDown}
+              aria-invalid={submitError ? 'true' : undefined}
+              aria-describedby={submitError ? ids.manualError : undefined}
+              autoComplete="off"
+              className={INPUT_CLASS}
+            />
+            {submitError && (
+              <p id={ids.manualError} role="alert" className="field-error">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                {submitError}
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={confirmManual}
               disabled={submitting || !typedName.trim()}
-              className="min-h-[44px] px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-busy={submitting}
+              className="btn-primary btn-sm"
             >
               {submitting ? 'Saving...' : 'Confirm'}
             </button>
@@ -462,7 +476,7 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
               type="button"
               onClick={() => { setManualMode(false); setTypedName(''); setSubmitError('') }}
               disabled={submitting}
-              className="min-h-[44px] px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+              className="btn-secondary btn-sm"
             >
               Cancel
             </button>
@@ -471,7 +485,10 @@ function SchoolPicker({ value, defaultProvince, defaultCity, onChange, error, on
       )}
 
       {error && (
-        <p id={ids.error} className="text-sm text-red-500">{error}</p>
+        <p id={ids.error} className="field-error">
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+          {error}
+        </p>
       )}
     </div>
   )

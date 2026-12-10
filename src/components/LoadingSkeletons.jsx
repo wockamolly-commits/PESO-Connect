@@ -84,14 +84,14 @@ export const TableRowSkeleton = () => (
 )
 
 export const AdminCardSkeleton = () => (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 animate-pulse">
+    <div className="bg-white border border-gray-200 shadow-card rounded-2xl p-4 sm:p-5 animate-pulse">
         <div className="flex items-center gap-4">
-            <div className="w-11 h-11 bg-slate-800 rounded-xl flex-shrink-0" />
+            <div className="w-11 h-11 bg-gray-200 rounded-xl flex-shrink-0" />
             <div className="flex-1 min-w-0 space-y-2">
-                <div className="h-5 w-48 max-w-full bg-slate-800 rounded" />
-                <div className="h-4 w-64 max-w-full bg-slate-800 rounded" />
+                <div className="h-5 w-48 max-w-full bg-gray-200 rounded" />
+                <div className="h-4 w-64 max-w-full bg-gray-200 rounded" />
             </div>
-            <div className="h-6 w-16 sm:w-20 bg-slate-800 rounded-lg flex-shrink-0" />
+            <div className="h-6 w-16 sm:w-20 bg-gray-200 rounded-full flex-shrink-0" />
         </div>
     </div>
 )

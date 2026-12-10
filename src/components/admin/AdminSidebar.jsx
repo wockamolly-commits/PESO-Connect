@@ -1,5 +1,5 @@
 import {
-    Shield, User, LogOut, ChevronRight, X,
+    User, LogOut, ChevronRight, X,
     LayoutDashboard, ClipboardList, ScanFace, Users, UserCog, Settings, Download, RefreshCw, Sparkles, CalendarDays, GraduationCap
 } from 'lucide-react'
 import { getVisibleAdminSections, isSuperAdmin } from '../../utils/adminPermissions'
@@ -29,17 +29,17 @@ const AdminSidebar = ({ activeSection, sidebarOpen, setSidebarOpen, userData, ad
         <>
         {mobileOpen && (
             <div
-                className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm lg:hidden"
+                className="fixed inset-0 z-40 bg-gray-950/50 animate-fade-in lg:hidden"
                 onClick={onCloseMobile}
                 aria-hidden="true"
             />
         )}
         <aside
             id="admin-sidebar"
-            className={`w-72 ${sidebarOpen ? 'lg:w-72' : 'lg:w-20'} bg-slate-900 border-r border-slate-800 flex flex-col transition-all duration-300 fixed inset-y-0 left-0 z-50 lg:z-40 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}
+            className={`w-72 ${sidebarOpen ? 'lg:w-72' : 'lg:w-20'} bg-white border-r border-gray-200 flex flex-col transition-[width,transform] duration-200 ease-out-quart fixed inset-y-0 left-0 z-50 lg:z-40 ${mobileOpen ? 'translate-x-0 shadow-overlay lg:shadow-none' : '-translate-x-full'} lg:translate-x-0`}
         >
             {/* Brand */}
-            <div className="p-5 border-b border-slate-800">
+            <div className="p-5 border-b border-gray-200">
                 <div className="flex items-center gap-3">
                     <img
                         src="/peso-logo.png"
@@ -47,13 +47,13 @@ const AdminSidebar = ({ activeSection, sidebarOpen, setSidebarOpen, userData, ad
                         className="w-12 h-12 flex-shrink-0 object-contain"
                     />
                     <div className={`animate-fade-in flex-1 min-w-0 ${hideWhenCollapsed}`}>
-                        <h1 className="font-bold text-white text-sm tracking-wide">PESO CONNECT</h1>
-                        <p className="text-[11px] text-indigo-400 font-medium tracking-widest uppercase">Admin Panel</p>
+                        <h1 className="font-bold text-gray-900 text-sm tracking-wide">PESO CONNECT</h1>
+                        <p className="text-[11px] text-primary-700 font-semibold tracking-widest uppercase">Admin Panel</p>
                     </div>
                     <button
                         type="button"
                         onClick={onCloseMobile}
-                        className="lg:hidden -mr-2 p-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                        className="btn-icon lg:hidden -mr-2"
                         aria-label="Close menu"
                     >
                         <X className="w-5 h-5" />
@@ -66,77 +66,85 @@ const AdminSidebar = ({ activeSection, sidebarOpen, setSidebarOpen, userData, ad
                 {navItems.map(item => (
                     <button
                         key={item.id}
+                        type="button"
                         title={sidebarOpen ? undefined : item.label}
                         onClick={() => onSectionChange(item.id)}
-                        className={`w-full flex items-center gap-3 px-3 py-3 lg:py-2.5 rounded-xl transition-all duration-200 group ${activeSection === item.id
-                                ? 'bg-indigo-500/15 text-indigo-400 shadow-lg shadow-indigo-500/5'
-                                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                        aria-current={activeSection === item.id ? 'page' : undefined}
+                        className={`w-full flex items-center gap-3 px-3 min-h-[2.75rem] py-2 rounded-control transition-colors duration-150 group ${activeSection === item.id
+                                ? 'bg-primary-50 text-primary-800 font-semibold'
+                                : 'text-gray-700 font-medium hover:text-gray-900 hover:bg-gray-100 active:bg-gray-200'
                             }`}
                     >
-                        <item.icon className={`w-5 h-5 flex-shrink-0 ${activeSection === item.id ? 'text-indigo-400' : 'text-slate-500 group-hover:text-slate-300'
+                        <item.icon aria-hidden="true" className={`w-5 h-5 flex-shrink-0 ${activeSection === item.id ? 'text-primary-700' : 'text-gray-500 group-hover:text-gray-700'
                             }`} />
-                        <span className={`text-sm font-medium text-left ${hideWhenCollapsed}`}>{item.label}</span>
+                        <span className={`text-sm text-left ${hideWhenCollapsed}`}>{item.label}</span>
                         {sectionBadges[item.id] > 0 && (
-                            <span className={`ml-auto rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300 ${hideWhenCollapsed}`}>
+                            <span className={`ml-auto badge badge-warning font-semibold tabular ${hideWhenCollapsed}`}>
                                 {sectionBadges[item.id]}
                             </span>
                         )}
                         {activeSection === item.id && !sectionBadges[item.id] && (
-                            <ChevronRight className={`w-4 h-4 ml-auto text-indigo-500 ${hideWhenCollapsed}`} />
+                            <ChevronRight aria-hidden="true" className={`w-4 h-4 ml-auto text-primary-700 ${hideWhenCollapsed}`} />
                         )}
                     </button>
                 ))}
 
                 {navItems.length === 0 && (
-                    <p className={`${hideWhenCollapsed} px-3 py-4 text-xs text-slate-600 text-center`}>No sections accessible</p>
+                    <p className={`${hideWhenCollapsed} px-3 py-4 text-sm text-gray-600 text-center`}>No sections accessible</p>
                 )}
 
-                <div className="mt-auto pt-2 border-t border-slate-800">
+                <div className="mt-auto pt-2 border-t border-gray-200">
                     <button
+                        type="button"
+                        title={sidebarOpen ? undefined : 'Account Settings'}
                         onClick={() => onSectionChange('account_settings')}
-                        className={`w-full flex items-center gap-3 px-3 py-3 lg:py-2.5 rounded-xl transition-all duration-200 group ${activeSection === 'account_settings'
-                                ? 'bg-indigo-500/15 text-indigo-400 shadow-lg shadow-indigo-500/5'
-                                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                        aria-current={activeSection === 'account_settings' ? 'page' : undefined}
+                        className={`w-full flex items-center gap-3 px-3 min-h-[2.75rem] py-2 rounded-control transition-colors duration-150 group ${activeSection === 'account_settings'
+                                ? 'bg-primary-50 text-primary-800 font-semibold'
+                                : 'text-gray-700 font-medium hover:text-gray-900 hover:bg-gray-100 active:bg-gray-200'
                             }`}
                     >
-                        <Settings className={`w-5 h-5 flex-shrink-0 ${activeSection === 'account_settings' ? 'text-indigo-400' : 'text-slate-500 group-hover:text-slate-300'
+                        <Settings aria-hidden="true" className={`w-5 h-5 flex-shrink-0 ${activeSection === 'account_settings' ? 'text-primary-700' : 'text-gray-500 group-hover:text-gray-700'
                             }`} />
-                        <span className={`text-sm font-medium ${hideWhenCollapsed}`}>Account Settings</span>
+                        <span className={`text-sm ${hideWhenCollapsed}`}>Account Settings</span>
                         {activeSection === 'account_settings' && (
-                            <ChevronRight className={`w-4 h-4 ml-auto text-indigo-500 ${hideWhenCollapsed}`} />
+                            <ChevronRight aria-hidden="true" className={`w-4 h-4 ml-auto text-primary-700 ${hideWhenCollapsed}`} />
                         )}
                     </button>
                 </div>
             </nav>
 
             {/* Sidebar toggle */}
-            <div className="hidden lg:block p-3 border-t border-slate-800">
+            <div className="hidden lg:block p-3 border-t border-gray-200">
                 <button
+                    type="button"
                     onClick={() => setSidebarOpen(!sidebarOpen)}
-                    className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800/50 transition-colors text-xs"
+                    aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                    aria-expanded={sidebarOpen}
+                    className="btn-ghost btn-sm w-full text-gray-600 hover:text-gray-900 hover:bg-gray-100"
                 >
                     {sidebarOpen ? '\u2190 Collapse' : '\u2192'}
                 </button>
             </div>
 
             {/* Admin info & logout */}
-            <div className="p-4 border-t border-slate-800">
+            <div className="p-4 border-t border-gray-200">
                 <div className={`flex items-center gap-3 ${hideWhenCollapsed}`}>
-                        <div className="w-9 h-9 bg-slate-700 rounded-lg flex items-center justify-center flex-shrink-0">
-                            <User className="w-4 h-4 text-slate-300" />
+                        <div className="w-9 h-9 bg-primary-50 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <User className="w-4 h-4 text-primary-700" aria-hidden="true" />
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-slate-200 truncate">{userData?.name || 'Admin'}</p>
-                            <p className="text-xs text-slate-500 truncate">
+                            <p className="text-sm font-medium text-gray-900 truncate">{userData?.name || 'Admin'}</p>
+                            <p className="text-xs text-gray-600 truncate">
                                 {isSuper ? 'Super Admin' : (adminAccess ? 'Sub Admin' : 'Admin')}
                             </p>
                         </div>
-                        <button onClick={onLogout} className="p-2.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-slate-800 transition-colors" title="Logout" aria-label="Logout">
+                        <button type="button" onClick={onLogout} className="btn-icon hover:text-danger-700 hover:bg-danger-50" title="Logout" aria-label="Logout">
                             <LogOut className="w-4 h-4" />
                         </button>
                 </div>
                 {!sidebarOpen && (
-                    <button onClick={onLogout} aria-label="Logout" className="hidden lg:flex w-full items-center justify-center p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-slate-800 transition-colors" title="Logout">
+                    <button type="button" onClick={onLogout} aria-label="Logout" className="btn-icon hidden lg:flex w-full hover:text-danger-700 hover:bg-danger-50" title="Logout">
                         <LogOut className="w-4 h-4" />
                     </button>
                 )}

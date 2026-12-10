@@ -53,6 +53,13 @@ beforeEach(() => {
     adminLinkTypedSchool.mockResolvedValue(0)
 })
 
+
+// The location fields use the shared listbox <Select>: open it, then choose the option.
+const pickOption = (combobox, optionName) => {
+    fireEvent.click(combobox)
+    fireEvent.click(screen.getByRole('option', { name: optionName }))
+}
+
 describe('SchoolDirectorySection', () => {
     it('lists pending schools with safe evidence links and plain-text unsafe ones', async () => {
         render(<SchoolDirectorySection />)
@@ -201,9 +208,12 @@ describe('SchoolDirectorySection', () => {
         expect(submit).toBeDisabled()
 
         fireEvent.change(within(form).getByLabelText('School name'), { target: { value: 'New Tech Institute' } })
-        fireEvent.change(within(form).getByLabelText('Province'), { target: { value: 'Abra' } })
-        fireEvent.change(within(form).getByLabelText('City / municipality'), { target: { value: 'Bangued' } })
-        fireEvent.change(within(form).getByLabelText('Level'), { target: { value: 'techvoc' } })
+        pickOption(within(form).getByLabelText('Province'), 'Abra')
+        expect(within(form).getByLabelText('Province')).toHaveTextContent('Abra')
+        pickOption(within(form).getByLabelText('City / municipality'), 'Bangued')
+        expect(within(form).getByLabelText('City / municipality')).toHaveTextContent('Bangued')
+        pickOption(within(form).getByLabelText('Level'), 'Technical-vocational')
+        expect(within(form).getByLabelText('Level')).toHaveTextContent('Technical-vocational')
         fireEvent.click(submit)
         await waitFor(() => expect(adminAddSchool).toHaveBeenCalledWith({
             name: 'New Tech Institute', province: 'Abra', city: 'Bangued', level: 'techvoc',
@@ -214,13 +224,13 @@ describe('SchoolDirectorySection', () => {
         render(<SchoolDirectorySection />)
         await screen.findByText('Sn Carlos Colege')
         fireEvent.click(screen.getByRole('button', { name: 'Edit details' }))
-        fireEvent.change(screen.getByLabelText('Province'), { target: { value: 'Abra' } })
+        pickOption(screen.getByLabelText('Province'), 'Abra')
         expect(screen.getByText('Choose a city for this province.')).toBeInTheDocument()
         const approve = screen.getByRole('button', { name: 'Approve' })
         expect(approve).toBeDisabled()
         fireEvent.click(approve)
         expect(adminReviewSchool).not.toHaveBeenCalled()
-        fireEvent.change(screen.getByLabelText('City / municipality'), { target: { value: 'Bangued' } })
+        pickOption(screen.getByLabelText('City / municipality'), 'Bangued')
         expect(screen.queryByText('Choose a city for this province.')).toBeNull()
         expect(approve).toBeEnabled()
     })
@@ -231,7 +241,7 @@ describe('SchoolDirectorySection', () => {
         await screen.findByText('No schools waiting for review.')
         fireEvent.click(screen.getByRole('tab', { name: /Approved/ }))
         fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
-        fireEvent.change(screen.getByLabelText('Province'), { target: { value: 'Abra' } })
+        pickOption(screen.getByLabelText('Province'), 'Abra')
         expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
     })
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GraduationCap, Calendar, Plus, X, CheckCircle, AlertCircle } from 'lucide-react'
+import { GraduationCap, Calendar, Plus, X, CheckCircle, AlertCircle, Check } from 'lucide-react'
 import { FloatingLabelInput } from '../forms/FloatingLabelInput'
 import { SearchableSelect } from '../forms/SearchableSelect'
 import { AnimatedSection } from '../forms/AnimatedSection'
@@ -38,6 +38,23 @@ const EDUCATION_CARDS = [
   { value: 'Tertiary', description: 'College / University degree' },
   { value: 'Graduate Studies / Post-graduate', description: "Master's or Doctoral program" }
 ]
+
+// Segmented single-choice buttons.
+const segmentClass = (selected) => `min-h-[2.75rem] px-3 py-2.5 rounded-control border text-center text-[0.9375rem] transition-[border-color,background-color,color,box-shadow] duration-150 ${
+  selected
+    ? 'border-primary-600 bg-primary-50 text-primary-800 font-semibold ring-1 ring-primary-600'
+    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-50'
+}`
+
+function FieldError({ id, children }) {
+  if (!children) return null
+  return (
+    <p id={id} className="field-error">
+      <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+      {children}
+    </p>
+  )
+}
 
 export const LEVELS_WITH_COURSE = ['Senior High School (Grades 11-12)', 'Tertiary', 'Graduate Studies / Post-graduate']
 
@@ -137,50 +154,49 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
     <div className="space-y-6">
       <div className="border border-gray-200 rounded-2xl p-4 sm:p-5 space-y-5">
         <div className="flex items-center gap-2">
-          <GraduationCap className="w-5 h-5 text-primary-600" />
-          <h3 className="text-lg font-semibold text-gray-800">Formal Education</h3>
+          <GraduationCap className="w-5 h-5 text-primary-700" aria-hidden="true" />
+          <h3 className="text-lg font-semibold text-gray-900">Formal Education</h3>
           {formData.highest_education && (
-            <CheckCircle className="w-4 h-4 text-green-500 ml-1" />
+            <CheckCircle className="w-4 h-4 text-emerald-600 ml-1" aria-hidden="true" />
           )}
         </div>
-        <p className="text-sm text-gray-500 -mt-3">Tell us about your highest educational attainment</p>
+        <p className="text-sm text-gray-600 -mt-3">Tell us about your highest educational attainment</p>
 
         <div>
-          <label className="label">Currently in School <span className="text-red-500">*</span></label>
-          <div className="grid grid-cols-2 gap-3">
+          <p id="step4-in-school-label" className="label">Currently in School <span className="text-danger-600">*</span></p>
+          <div role="group" aria-labelledby="step4-in-school-label" aria-describedby={errors.currently_in_school ? 'step4-in-school-error' : undefined} className="grid grid-cols-2 gap-3">
             {[{ label: 'Yes', value: true }, { label: 'No', value: false }].map(opt => (
-              <button key={opt.label} type="button" onClick={() => handleCurrentlyInSchool(opt.value)}
-                className={`p-3 rounded-xl border-2 text-center transition-all duration-200 ${formData.currently_in_school === opt.value ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium shadow-sm' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
+              <button key={opt.label} type="button" aria-pressed={formData.currently_in_school === opt.value} onClick={() => handleCurrentlyInSchool(opt.value)}
+                className={segmentClass(formData.currently_in_school === opt.value)}>
                 {opt.label}
               </button>
             ))}
           </div>
-          {errors.currently_in_school && (
-            <p className="text-sm text-red-500 mt-1">{errors.currently_in_school}</p>
-          )}
+          <FieldError id="step4-in-school-error">{errors.currently_in_school}</FieldError>
         </div>
 
         <div>
-          <label className="label">Highest Education Level <span className="text-red-500">*</span></label>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <p id="step4-education-level-label" className="label">Highest Education Level <span className="text-danger-600">*</span></p>
+          <div role="group" aria-labelledby="step4-education-level-label" aria-describedby={errors.highest_education ? 'step4-education-level-error' : undefined} className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {EDUCATION_CARDS.map(card => {
               const isSelected = formData.highest_education === card.value
               return (
-                <button key={card.value} type="button" onClick={() => handleEducationLevelChange(card.value)}
-                  className={`p-3 rounded-xl border-2 text-left transition-all duration-200 ${isSelected ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium shadow-sm' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
-                  <div className={`text-sm leading-tight ${isSelected ? 'text-primary-700 font-medium' : 'text-gray-800'}`}>{card.value}</div>
-                  <div className="text-xs text-gray-400 leading-tight mt-0.5">{card.description}</div>
+                <button key={card.value} type="button" aria-pressed={isSelected} onClick={() => handleEducationLevelChange(card.value)}
+                  className={`flex items-start justify-between gap-3 p-3.5 rounded-xl border text-left transition-[border-color,background-color,box-shadow] duration-150 ${isSelected ? 'border-primary-600 bg-primary-50/60 ring-1 ring-primary-600' : 'border-gray-300 bg-white hover:border-gray-400'}`}>
+                  <span className="min-w-0">
+                    <span className={`block text-sm leading-snug ${isSelected ? 'text-primary-800 font-semibold' : 'text-gray-900 font-medium'}`}>{card.value}</span>
+                    <span className="block text-xs text-gray-600 leading-snug mt-0.5">{card.description}</span>
+                  </span>
+                  {isSelected && <Check className="w-4 h-4 mt-0.5 shrink-0 text-primary-700" strokeWidth={2.5} aria-hidden="true" />}
                 </button>
               )
             })}
           </div>
-          {errors.highest_education && (
-            <p className="text-sm text-red-500 mt-1">{errors.highest_education}</p>
-          )}
+          <FieldError id="step4-education-level-error">{errors.highest_education}</FieldError>
         </div>
 
         <div>
-          <label className="label">School or Institution <span className="text-red-500">*</span></label>
+          <p className="label">School or Institution <span className="text-danger-600">*</span></p>
           <SchoolPicker
             value={{ school_id: formData.school_id ?? null, school_name: formData.school_name || '' }}
             defaultProvince={formData.province}
@@ -191,7 +207,7 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
           />
           {unsavedSchoolName && (
             <button type="button" onClick={continueWithTypedSchool}
-              className="mt-2 py-2 text-sm font-medium text-primary-600 underline hover:text-primary-700">
+              className="link mt-1 inline-flex items-center min-h-[2.75rem] text-sm">
               Continue with this name for now
             </button>
           )}
@@ -217,21 +233,21 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
         </AnimatedSection>
 
         <AnimatedSection show={showDidNotGraduate}>
-          <label className="flex items-center gap-2 min-h-[44px] cursor-pointer mt-1">
+          <label className="choice mt-1">
             <input type="checkbox" checked={formData.did_not_graduate || false}
               onChange={(e) => setFormData(prev => ({
                 ...prev,
                 did_not_graduate: e.target.checked,
                 ...(!e.target.checked ? { education_level_reached: '', year_last_attended: '' } : { year_graduated: '' })
               }))}
-              className="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-            <span className="text-sm text-gray-700">I did not graduate</span>
+              className="checkbox" />
+            <span>I did not graduate</span>
           </label>
         </AnimatedSection>
 
         <AnimatedSection show={showUndergraduateFields}>
-          <div className="space-y-4 mt-1 p-4 bg-blue-50 border border-blue-200 rounded-xl">
-            <p className="text-sm text-blue-700 font-medium">Please provide the following details:</p>
+          <div className="space-y-4 mt-1 p-4 bg-primary-50/60 border border-primary-100 rounded-xl">
+            <p className="text-sm text-primary-800 font-medium">Please provide the following details:</p>
             <FloatingLabelInput label="Level Reached" name="education_level_reached" value={formData.education_level_reached} onChange={handleChange} placeholder={getLevelReachedPlaceholder()} />
             <FloatingLabelInput label="Year Last Attended" name="year_last_attended" value={formData.year_last_attended} onChange={handleChange} type="text" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="e.g. 2024" />
           </div>
@@ -239,29 +255,30 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
       </div>
 
       <div className="pt-4 border-t border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-800 mb-2">
+        <h3 className="text-lg font-semibold text-gray-900 mb-2">
           Technical/Vocational Training
           <Tooltip text="Include TESDA courses or any vocational/technical training you have completed." />
         </h3>
-        <p className="text-sm text-gray-500 mb-4">Optional - add up to 3 training entries.</p>
+        <p className="text-sm text-gray-600 mb-4">Optional - add up to 3 training entries.</p>
         {errors.vocational_training_certificates && (
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+          <div role="alert" className="alert-error mb-4">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{errors.vocational_training_certificates}</span>
           </div>
         )}
         {trainings.length > 0 && (
-          <p className="text-xs text-gray-500 mb-4">
+          <p className="text-sm text-gray-600 mb-4">
             {certificateCount} of {trainings.length} training entr{trainings.length === 1 ? 'y has' : 'ies have'} proof of completion uploaded.
           </p>
         )}
 
         {trainings.map((training, index) => (
-          <div key={index} className="relative p-4 bg-gray-50 rounded-xl mb-4 animate-scale-in">
-            <button type="button" onClick={() => removeTraining(index)} className="absolute top-1 right-1 p-2.5 text-gray-400 hover:text-red-500 transition-colors">
-              <X className="w-5 h-5" />
+          <div key={index} className="relative p-4 rounded-xl border border-gray-200 bg-gray-50 mb-4 animate-scale-in">
+            <button type="button" onClick={() => removeTraining(index)} aria-label={`Remove training ${index + 1}`}
+              className="btn-icon-sm absolute top-2 right-2 hover:bg-danger-50 hover:text-danger-700">
+              <X className="w-[1.125rem] h-[1.125rem]" aria-hidden="true" />
             </button>
-            <p className="text-sm font-medium text-gray-600 mb-3 pr-10">Training {index + 1}</p>
+            <p className="text-sm font-semibold text-gray-800 mb-3 pr-10">Training {index + 1}</p>
             <div className="space-y-3">
               <FloatingLabelInput label="Training/Vocational Course" name={`training_course_${index}`} value={training.course} onChange={(e) => updateTraining(index, 'course', e.target.value)} />
               <FloatingLabelInput label="Training Institution" name={`training_institution_${index}`} value={training.institution} onChange={(e) => updateTraining(index, 'institution', e.target.value)} />
@@ -272,8 +289,8 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
               <FloatingLabelInput label="Skills Acquired" name={`training_skills_${index}`} value={training.skills_acquired} onChange={(e) => updateTraining(index, 'skills_acquired', e.target.value)} />
               <div className="rounded-xl border border-gray-200 bg-white p-3 sm:p-4">
                 {!training.certificate_path?.trim() && (
-                  <div className="mb-3 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
-                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                  <div className="alert-error mb-3 py-2 items-center font-medium">
+                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>Proof of Completion Required</span>
                   </div>
                 )}
@@ -300,8 +317,8 @@ function Step4Education({ formData, handleChange, setFormData, errors = {} }) {
         ))}
 
         {trainings.length < 3 && (
-          <button type="button" onClick={addTraining} className="flex items-center gap-2 py-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
-            <Plus className="w-4 h-4" /> Add Training
+          <button type="button" onClick={addTraining} className="btn-ghost btn-sm -ml-3">
+            <Plus className="w-4 h-4" aria-hidden="true" /> Add Training
           </button>
         )}
       </div>

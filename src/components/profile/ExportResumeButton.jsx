@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { Download, Loader2, AlertTriangle } from 'lucide-react'
+import { Download, Loader2, AlertTriangle, AlertCircle } from 'lucide-react'
+import Modal from '../common/Modal'
 import { buildResumeExportData, normalizeResumeData } from '../../utils/resumeExport'
 
 const FIELD_CHECKS = [
@@ -84,7 +84,8 @@ export default function ExportResumeButton({ resumeData: resumeDataOverride }) {
         type="button"
         onClick={handleClick}
         disabled={generating}
-        className="btn-secondary flex items-center justify-center gap-2"
+        aria-busy={generating}
+        className="btn-secondary"
       >
         {generating ? (
           <>
@@ -100,49 +101,46 @@ export default function ExportResumeButton({ resumeData: resumeDataOverride }) {
       </button>
 
       {error && (
-        <p className="text-red-500 text-sm mt-1">{error}</p>
+        <p className="field-error" role="alert">
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+          {error}
+        </p>
       )}
 
-      {showWarning && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setShowWarning(false)} />
-          <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
-            <div className="flex items-start gap-3 mb-4">
-              <AlertTriangle className="w-6 h-6 text-yellow-500 flex-shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <h3 className="font-semibold text-lg text-gray-900">
-                  Some sections are incomplete
-                </h3>
-                <p className="text-sm text-gray-600 mt-1">
-                  The following sections are missing from your profile:
-                </p>
-              </div>
-            </div>
-            <ul className="list-disc list-inside text-sm text-gray-700 ml-0 sm:ml-9 mb-6">
-              {missingFields.map((field) => (
-                <li key={field}>{field}</li>
-              ))}
-            </ul>
-            <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setShowWarning(false)}
-                className="btn-secondary px-4 py-2.5 sm:py-2"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={generatePdf}
-                className="btn-primary px-4 py-2.5 sm:py-2"
-              >
-                Export Anyway
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <Modal
+        open={showWarning}
+        onClose={() => setShowWarning(false)}
+        title="Some sections are incomplete"
+        description="The following sections are missing from your profile:"
+        size="md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowWarning(false)}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={generatePdf}
+              className="btn-primary"
+            >
+              Export Anyway
+            </button>
+          </>
+        }
+      >
+        <div className="alert-warning">
+          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+          <ul className="list-disc list-inside">
+            {missingFields.map((field) => (
+              <li key={field}>{field}</li>
+            ))}
+          </ul>
+        </div>
+      </Modal>
     </>
   )
 }

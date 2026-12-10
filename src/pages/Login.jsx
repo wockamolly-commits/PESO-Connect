@@ -53,7 +53,7 @@ const Login = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
+        <div className="min-h-screen flex items-center justify-center p-4">
             <div className="w-full max-w-md">
                 {/* Logo and Header */}
                 <div className="text-center mb-6 sm:mb-8 animate-fade-in">
@@ -62,7 +62,7 @@ const Login = () => {
                         alt="PESO Connect"
                         className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4"
                     />
-                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text">Welcome Back</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">Welcome Back</h1>
                     <p className="text-gray-600 mt-2">Sign in to PESO Connect</p>
                 </div>
 
@@ -70,21 +70,21 @@ const Login = () => {
                 <div className="card animate-slide-up">
                     <form onSubmit={handleSubmit} className="space-y-5 sm:space-y-6">
                         {successMessage && (
-                            <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700">
-                                <CheckCircle className="w-5 h-5 flex-shrink-0" />
-                                <p className="text-sm">{successMessage}</p>
+                            <div className="alert-success" role="status">
+                                <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                                <p>{successMessage}</p>
                             </div>
                         )}
                         {error && (
-                            <div className={`flex items-start gap-3 p-4 ${emailNotVerified ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-700'} border rounded-xl`}>
-                                {emailNotVerified ? <Info className="w-5 h-5 flex-shrink-0 mt-0.5" /> : <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />}
-                                <div className="text-sm min-w-0">
+                            <div className={emailNotVerified ? 'alert-warning' : 'alert-error'} role="alert">
+                                {emailNotVerified ? <Info className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" /> : <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />}
+                                <div className="min-w-0">
                                     <p>{error}</p>
                                     {emailNotVerified && (
                                         <button
                                             type="button"
                                             onClick={() => navigate('/verify-email', { state: { email } })}
-                                            className="mt-1 py-1.5 text-left text-primary-600 hover:text-primary-700 font-semibold underline"
+                                            className="link mt-1 py-1.5 text-left font-semibold underline"
                                         >
                                             Resend verification email
                                         </button>
@@ -94,14 +94,16 @@ const Login = () => {
                         )}
 
                         <div>
-                            <label className="label">Email Address</label>
-                            <div className="relative">
-                                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                            <label htmlFor="login-email" className="label">Email Address</label>
+                            <div className="input-group">
+                                <Mail className="input-icon" aria-hidden="true" />
                                 <input
+                                    id="login-email"
                                     type="email"
+                                    autoComplete="email"
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    className="input-field pl-12"
+                                    className="input-field pl-10"
                                     placeholder="Enter your email"
                                     required
                                 />
@@ -109,29 +111,33 @@ const Login = () => {
                         </div>
 
                         <div>
-                            <label className="label">Password</label>
-                            <div className="relative">
-                                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                            <label htmlFor="login-password" className="label">Password</label>
+                            <div className="input-group">
+                                <Lock className="input-icon" aria-hidden="true" />
                                 <input
+                                    id="login-password"
                                     type={showPassword ? 'text' : 'password'}
+                                    autoComplete="current-password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    className="input-field pl-12 pr-12"
+                                    className="input-field pl-10 pr-12"
                                     placeholder="Enter your password"
                                     required
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-1 top-1/2 -translate-y-1/2 p-3 text-gray-400 hover:text-gray-600 transition-colors"
+                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                    aria-pressed={showPassword}
+                                    className="btn-icon absolute right-1 top-1/2 -translate-y-1/2"
                                 >
-                                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                                    {showPassword ? <EyeOff className="w-5 h-5" aria-hidden="true" /> : <Eye className="w-5 h-5" aria-hidden="true" />}
                                 </button>
                             </div>
                         </div>
 
                         <div className="flex justify-end">
-                            <Link to="/forgot-password" className="inline-block py-2 text-sm text-primary-600 hover:text-primary-700 font-medium">
+                            <Link to="/forgot-password" className="link inline-flex items-center min-h-[44px] text-sm">
                                 Forgot password?
                             </Link>
                         </div>
@@ -139,11 +145,12 @@ const Login = () => {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="btn-primary w-full flex items-center justify-center gap-2"
+                            aria-busy={loading}
+                            className="btn-primary w-full"
                         >
                             {loading ? (
                                 <>
-                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                    <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                     Signing in...
                                 </>
                             ) : (
@@ -155,7 +162,7 @@ const Login = () => {
                     <div className="mt-6 text-center">
                         <p className="text-gray-600">
                             Do not have an account?{' '}
-                            <Link to="/register" className="inline-block py-2 text-primary-600 hover:text-primary-700 font-semibold">
+                            <Link to="/register" className="link inline-block py-2 font-semibold">
                                 Register here
                             </Link>
                         </p>
@@ -163,7 +170,7 @@ const Login = () => {
                 </div>
 
                 {/* Footer */}
-                <p className="text-center text-gray-500 text-sm mt-6 sm:mt-8">
+                <p className="text-center text-gray-600 text-sm mt-6 sm:mt-8">
                     PESO Connect | San Carlos City, Negros Occidental
                 </p>
             </div>

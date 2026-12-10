@@ -13,10 +13,10 @@ const FILE_LABELS = {
 }
 
 const STATUS_STYLES = {
-    needs_review: 'bg-amber-500/15 text-amber-400',
-    approved: 'bg-emerald-500/15 text-emerald-400',
-    rejected: 'bg-red-500/15 text-red-400',
-    error: 'bg-orange-500/15 text-orange-400',
+    needs_review: 'badge-warning',
+    approved: 'badge-success',
+    rejected: 'badge-error',
+    error: 'bg-orange-50 text-orange-800 ring-orange-600/25',
 }
 
 // Plain-language labels for admins; the raw code stays in the tooltip.
@@ -153,21 +153,21 @@ const KycSubmissionCard = ({
         <div
             data-submission-id={sub.id}
             data-highlighted={highlighted ? 'true' : 'false'}
-            className={`bg-slate-900/80 backdrop-blur-sm border rounded-2xl overflow-hidden transition-colors ${highlighted
-                ? 'border-indigo-500/60 ring-2 ring-indigo-500/30'
-                : 'border-slate-800 hover:border-slate-700'}`}
+            className={`bg-white border rounded-2xl shadow-card overflow-hidden transition-colors ${highlighted
+                ? 'border-primary-500 ring-2 ring-primary-500/30'
+                : 'border-gray-200 hover:border-gray-300'}`}
         >
             {/* Summary */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 gap-3 sm:gap-4">
                 <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                    <div className="w-11 h-11 bg-slate-800 rounded-xl flex items-center justify-center flex-shrink-0 border border-slate-700">
+                    <div className="w-11 h-11 bg-primary-50 rounded-xl flex items-center justify-center flex-shrink-0 border border-primary-100">
                         {isEmployer
-                            ? <Building2 className="w-5 h-5 text-indigo-400" />
-                            : <User className="w-5 h-5 text-blue-400" />}
+                            ? <Building2 className="w-5 h-5 text-primary-700" aria-hidden="true" />
+                            : <User className="w-5 h-5 text-primary-700" aria-hidden="true" />}
                     </div>
                     <div className="min-w-0">
-                        <h3 className="font-semibold text-slate-100 truncate">{displayName}</h3>
-                        <p className="text-sm text-slate-500 truncate">
+                        <h3 className="font-semibold text-gray-900 truncate">{displayName}</h3>
+                        <p className="text-sm text-gray-600 truncate">
                             <span>{sub.email}</span>
                             {' • '}{isEmployer ? 'Employer' : 'Jobseeker'}
                             {' • '}Attempt {sub.attempt_count ?? 1}
@@ -176,36 +176,36 @@ const KycSubmissionCard = ({
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:flex-shrink-0">
                     {sub.reason_code && (
-                        <span title={sub.reason_code} className="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-300">
+                        <span title={sub.reason_code} className="badge badge-neutral">
                             {reasonLabel || humanize(sub.reason_code)}
                         </span>
                     )}
-                    <span className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize ${STATUS_STYLES[sub.status] || 'bg-slate-800 text-slate-300'}`}>
+                    <span className={`badge capitalize ${STATUS_STYLES[sub.status] || 'badge-neutral'}`}>
                         {humanize(sub.status)}
                     </span>
                 </div>
             </div>
 
-            <div className="px-4 sm:px-5 pb-5 border-t border-slate-800 pt-5 space-y-6">
+            <div className="px-4 sm:px-5 pb-5 border-t border-gray-200 pt-5 space-y-6">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {/* Extracted vs profile */}
                     <div>
-                        <h4 className="font-semibold text-slate-200 mb-3 text-sm">Document vs profile</h4>
+                        <h4 className="font-semibold text-gray-900 mb-3 text-sm">Document vs profile</h4>
                         <div className="overflow-x-auto">
                         <table className="w-full min-w-[300px] text-sm">
                             <thead>
-                                <tr className="text-left text-xs text-slate-500">
-                                    <th className="py-1.5 pr-3 font-medium">Field</th>
-                                    <th className="py-1.5 pr-3 font-medium">On the document</th>
-                                    <th className="py-1.5 font-medium">On the profile</th>
+                                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-600 bg-gray-50">
+                                    <th scope="col" className="py-2 px-2 font-semibold">Field</th>
+                                    <th scope="col" className="py-2 px-2 font-semibold">On the document</th>
+                                    <th scope="col" className="py-2 px-2 font-semibold">On the profile</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {comparisonRows(sub).map(([label, fromDoc, fromProfile]) => (
-                                    <tr key={label} className="border-t border-slate-800/80">
-                                        <td className="py-1.5 pr-3 text-slate-500">{label}</td>
-                                        <td className="py-1.5 pr-3 text-slate-200 break-all">{display(fromDoc)}</td>
-                                        <td className="py-1.5 text-slate-200 break-all">{display(fromProfile)}</td>
+                                    <tr key={label} className="border-t border-gray-200">
+                                        <td className="py-2 px-2 text-gray-600">{label}</td>
+                                        <td className="py-2 px-2 text-gray-900 break-all">{display(fromDoc)}</td>
+                                        <td className="py-2 px-2 text-gray-900 break-all">{display(fromProfile)}</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -215,33 +215,33 @@ const KycSubmissionCard = ({
 
                     {/* Checks */}
                     <div>
-                        <h4 className="font-semibold text-slate-200 mb-3 text-sm flex items-center gap-2">
-                            <ShieldCheck className="w-4 h-4 text-indigo-400" /> Automated checks
+                        <h4 className="font-semibold text-gray-900 mb-3 text-sm flex items-center gap-2">
+                            <ShieldCheck className="w-4 h-4 text-primary-700" aria-hidden="true" /> Automated checks
                         </h4>
                         {checks.length === 0 ? (
-                            <p className="text-sm text-slate-500">No checks were recorded.</p>
+                            <p className="text-sm text-gray-600">No checks were recorded.</p>
                         ) : (
                             <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
                             <table className="w-full min-w-[440px] text-sm">
                                 <thead>
-                                    <tr className="text-left text-xs text-slate-500">
-                                        <th className="py-1.5 pr-3 font-medium">Check</th>
-                                        <th className="py-1.5 pr-3 font-medium">Result</th>
-                                        <th className="py-1.5 pr-3 font-medium">Score</th>
-                                        <th className="py-1.5 font-medium">Detail</th>
+                                    <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-600 bg-gray-50">
+                                        <th scope="col" className="py-2 px-2 font-semibold">Check</th>
+                                        <th scope="col" className="py-2 px-2 font-semibold">Result</th>
+                                        <th scope="col" className="py-2 px-2 font-semibold">Score</th>
+                                        <th scope="col" className="py-2 px-2 font-semibold">Detail</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {checks.map(([name, check]) => (
-                                        <tr key={name} className="border-t border-slate-800/80">
-                                            <td className="py-1.5 pr-3 text-slate-300" title={name}>{CHECK_LABELS[name] || humanize(name)}</td>
-                                            <td className="py-1.5 pr-3">
-                                                <span className={check?.pass ? 'text-emerald-400' : INFO_CHECKS.has(name) ? 'text-slate-400' : 'text-red-400'}>
+                                        <tr key={name} className="border-t border-gray-200">
+                                            <td className="py-2 px-2 text-gray-800" title={name}>{CHECK_LABELS[name] || humanize(name)}</td>
+                                            <td className="py-2 px-2">
+                                                <span className={`font-medium ${check?.pass ? 'text-emerald-700' : INFO_CHECKS.has(name) ? 'text-gray-600' : 'text-danger-700'}`}>
                                                     {check?.pass ? 'Pass' : INFO_CHECKS.has(name) ? 'None' : 'Fail'}
                                                 </span>
                                             </td>
-                                            <td className="py-1.5 pr-3 text-slate-300">{formatScore(check?.score)}</td>
-                                            <td className="py-1.5 text-slate-500">{check?.detail || ''}</td>
+                                            <td className="py-2 px-2 text-gray-800 tabular">{formatScore(check?.score)}</td>
+                                            <td className="py-2 px-2 text-gray-600">{check?.detail || ''}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -253,16 +253,16 @@ const KycSubmissionCard = ({
 
                 {/* Documents: loaded on request, each load is audited */}
                 <div>
-                    <h4 className="font-semibold text-slate-200 mb-3 text-sm flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-indigo-400" /> Documents
+                    <h4 className="font-semibold text-gray-900 mb-3 text-sm flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-primary-700" aria-hidden="true" /> Documents
                     </h4>
                     {purged ? (
-                        <p className="flex items-center gap-2 text-sm text-slate-500">
-                            <ImageOff className="w-4 h-4" /> The images were deleted after the decision.
+                        <p className="flex items-center gap-2 text-sm text-gray-600">
+                            <ImageOff className="w-4 h-4 text-gray-400" aria-hidden="true" /> The images were deleted after the decision.
                         </p>
                     ) : files ? (
                         files.length === 0 ? (
-                            <p className="text-sm text-slate-500">No files were uploaded for this submission.</p>
+                            <p className="text-sm text-gray-600">No files were uploaded for this submission.</p>
                         ) : (
                             <div className="flex flex-wrap gap-2">
                                 {files.map(file => (
@@ -270,9 +270,9 @@ const KycSubmissionCard = ({
                                         key={file.kind}
                                         type="button"
                                         onClick={() => onViewDocument?.(file.url, `${FILE_LABELS[file.kind] || humanize(file.kind)} — ${displayName}`)}
-                                        className="flex items-center gap-2 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 bg-slate-800/60 border border-slate-700/50 rounded-xl text-sm text-slate-300 hover:border-indigo-500/30 hover:bg-slate-800 transition-all"
+                                        className="btn-secondary btn-sm"
                                     >
-                                        <FileText className="w-4 h-4 text-indigo-400" />
+                                        <FileText className="w-4 h-4 text-primary-700" aria-hidden="true" />
                                         {FILE_LABELS[file.kind] || humanize(file.kind)}
                                     </button>
                                 ))}
@@ -284,25 +284,26 @@ const KycSubmissionCard = ({
                                 type="button"
                                 onClick={loadFiles}
                                 disabled={filesLoading}
-                                className="flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 self-start bg-slate-800 text-slate-200 rounded-xl hover:bg-slate-700 transition-colors text-sm font-medium disabled:opacity-50"
+                                aria-busy={filesLoading}
+                                className="btn-secondary btn-sm self-start"
                             >
                                 {filesLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
                                 View documents
                             </button>
-                            <span className="text-xs text-slate-500">Opening the documents is recorded in the audit log.</span>
+                            <span className="text-xs text-gray-600">Opening the documents is recorded in the audit log.</span>
                         </div>
                     )}
-                    {filesError && <p className="mt-2 text-sm text-red-400">{filesError}</p>}
+                    {filesError && <p className="field-error" role="alert">{filesError}</p>}
                 </div>
 
                 {sub.user_message && sub.status !== 'needs_review' && (
-                    <p className="text-sm text-slate-400">
-                        <span className="text-slate-500">Message to the user:</span> {sub.user_message}
+                    <p className="text-sm text-gray-700">
+                        <span className="text-gray-600 font-medium">Message to the user:</span> {sub.user_message}
                     </p>
                 )}
 
-                <div className="pt-4 border-t border-slate-800 flex items-center gap-3 flex-wrap">
-                    <span className="text-xs text-slate-600">
+                <div className="pt-4 border-t border-gray-200 flex items-center gap-3 flex-wrap">
+                    <span className="text-xs text-gray-600">
                         Submitted {sub.created_at ? new Date(sub.created_at).toLocaleString() : '—'}
                         {sub.decided_at && ` • Decided ${new Date(sub.decided_at).toLocaleString()}`}
                         {decidedLabel && ` • ${decidedLabel}`}
@@ -311,8 +312,8 @@ const KycSubmissionCard = ({
                         <div className="w-full sm:w-auto sm:ml-auto flex items-center gap-3 flex-wrap">
                             {needsExpiryInput && (
                                 <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
-                                    <label htmlFor={expiryInputId} className="text-xs text-slate-400">
-                                        ID expiry date <span className="text-red-400">*</span>
+                                    <label htmlFor={expiryInputId} className="text-sm font-medium text-gray-800">
+                                        ID expiry date <span className="text-danger-700" aria-hidden="true">*</span>
                                     </label>
                                     <input
                                         id={expiryInputId}
@@ -321,7 +322,7 @@ const KycSubmissionCard = ({
                                         min={today}
                                         value={idExpiresOn}
                                         onChange={(e) => setIdExpiresOn(e.target.value)}
-                                        className="flex-1 sm:flex-none min-w-0 px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-base sm:text-sm text-slate-200"
+                                        className="input-field flex-1 sm:flex-none sm:w-auto min-w-0"
                                     />
                                 </div>
                             )}
@@ -330,7 +331,8 @@ const KycSubmissionCard = ({
                                 onClick={() => onApprove?.(sub, needsExpiryInput ? { idExpiresOn } : undefined)}
                                 disabled={busy || !expiryValid}
                                 title={expiryValid ? undefined : 'Enter the expiry date printed on the ID (today or later) to approve'}
-                                className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] bg-emerald-600 text-white rounded-xl hover:bg-emerald-500 transition-colors font-medium text-sm disabled:opacity-50"
+                                aria-busy={busy}
+                                className="btn-success flex-1 sm:flex-none"
                             >
                                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
                                 Approve
@@ -339,7 +341,7 @@ const KycSubmissionCard = ({
                                 type="button"
                                 onClick={() => onReject?.(sub)}
                                 disabled={busy}
-                                className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] bg-red-600/80 text-white rounded-xl hover:bg-red-500 transition-colors font-medium text-sm disabled:opacity-50"
+                                className="btn-danger-soft flex-1 sm:flex-none"
                             >
                                 <XCircle className="w-4 h-4" />
                                 Reject

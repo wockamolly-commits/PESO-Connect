@@ -114,11 +114,12 @@ const Messages = () => {
     if (error) {
         return (
             <div className="h-[calc(100dvh-4rem)] flex items-center justify-center bg-gray-50 px-4">
-                <div className="text-center max-w-md">
-                    <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
+                <div className="text-center max-w-md" role="alert">
+                    <AlertCircle className="w-12 h-12 text-danger-600 mx-auto mb-4" aria-hidden="true" />
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">Could not load messages</h3>
-                    <p className="text-gray-500 text-sm mb-4">{error}</p>
+                    <p className="text-gray-600 text-sm mb-4">{error}</p>
                     <button
+                        type="button"
                         onClick={() => { setError(null); setLoading(true) }}
                         className="btn-primary"
                     >

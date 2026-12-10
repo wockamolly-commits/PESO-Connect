@@ -10,6 +10,7 @@ import { ID_TYPES, BUSINESS_DOC_TYPES } from '../utils/kycConstants'
 import CameraCapture from '../components/kyc/CameraCapture'
 import IdImageInput from '../components/kyc/IdImageInput'
 import KycStatusPanel from '../components/kyc/KycStatusPanel'
+import Select from '../components/common/Select'
 
 const SHOW_PANEL_STATUSES = ['processing', 'needs_review']
 // outcomes of a finished check (each one changes kyc_status on the server)
@@ -271,7 +272,7 @@ const VerifyIdentity = () => {
     if (loading) {
         return (
             <div className="flex min-h-screen items-center justify-center">
-                <Loader2 className="h-10 w-10 animate-spin text-primary-600" aria-label="Loading" />
+                <Loader2 className="h-10 w-10 animate-spin text-primary-700" aria-label="Loading" />
             </div>
         )
     }
@@ -284,14 +285,14 @@ const VerifyIdentity = () => {
                         <p className="text-gray-600">
                             To keep PESO Connect safe, we need to confirm who you are using a government ID and a live selfie.
                         </p>
-                        <label className="flex items-start gap-3">
+                        <label className="choice rounded-xl border border-gray-200 bg-gray-50 px-3 sm:px-4">
                             <input
                                 type="checkbox"
                                 checked={consent}
                                 onChange={e => setConsent(e.target.checked)}
-                                className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-gray-300 sm:mt-1 sm:h-4 sm:w-4"
+                                className="checkbox"
                             />
-                            <span className="text-sm text-gray-700">
+                            <span className="text-sm leading-6 text-gray-700">
                                 I agree that my ID and selfie photos{isEmployer ? ' and my business document' : ''} will be used for identity
                                 verification for PESO Connect. The documents{isEmployer ? ', including the business document,' : ''} are either checked automatically by
                                 Google (Gemini) or reviewed by PESO staff, and the photos are deleted 90 days after the decision.
@@ -299,15 +300,13 @@ const VerifyIdentity = () => {
                         </label>
                         <div>
                             <label htmlFor="kyc-id-type" className="label">ID type</label>
-                            <select
+                            <Select
                                 id="kyc-id-type"
+                                options={ID_TYPES.map(t => ({ value: t.value, label: t.label }))}
                                 value={idType}
-                                onChange={e => changeIdType(e.target.value)}
-                                className="input-field"
-                            >
-                                <option value="">Select an ID type</option>
-                                {ID_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-                            </select>
+                                onChange={changeIdType}
+                                placeholder="Select an ID type"
+                            />
                         </div>
                     </div>
                 )
@@ -320,15 +319,13 @@ const VerifyIdentity = () => {
                     <div className="space-y-5">
                         <div>
                             <label htmlFor="kyc-biz-type" className="label">Business document type</label>
-                            <select
+                            <Select
                                 id="kyc-biz-type"
+                                options={BUSINESS_DOC_TYPES.map(t => ({ value: t.value, label: t.label }))}
                                 value={businessDocType}
-                                onChange={e => changeBusinessDocType(e.target.value)}
-                                className="input-field"
-                            >
-                                <option value="">Select a document type</option>
-                                {BUSINESS_DOC_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-                            </select>
+                                onChange={changeBusinessDocType}
+                                placeholder="Select a document type"
+                            />
                         </div>
                         <IdImageInput key="business_doc" label="Business document" allowPdf value={files.business_doc} onChange={setFile('business_doc')} />
                     </div>
@@ -340,7 +337,7 @@ const VerifyIdentity = () => {
                             Take a live selfie following the instruction below. You have 10 minutes.
                         </p>
                         {attempt && (
-                            <p className="text-sm font-medium text-gray-700" aria-live="off">
+                            <p className="badge badge-info text-sm tabular" aria-live="off">
                                 Time left: {formatRemaining(Date.parse(attempt.expiresAt) - now)}
                             </p>
                         )}
@@ -353,13 +350,13 @@ const VerifyIdentity = () => {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 px-4 py-6 sm:py-12">
+        <div className="flex min-h-screen items-center justify-center px-4 py-6 sm:py-12">
             <div className="w-full max-w-xl">
                 <div className="mb-6 text-center">
-                    <ShieldCheck className="mx-auto mb-2 h-10 w-10 text-primary-600" />
-                    <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">Verify your identity</h1>
+                    <ShieldCheck className="mx-auto mb-2 h-10 w-10 text-primary-700" aria-hidden="true" />
+                    <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">Verify your identity</h1>
                     {userData?.kyc_status === 'required' && (
-                        <p className="mt-2 text-sm text-amber-700">
+                        <p className="mt-2 text-sm text-amber-800">
                             Your account needs to be verified again before you can continue. Please complete the steps below.
                         </p>
                     )}
@@ -381,16 +378,16 @@ const VerifyIdentity = () => {
                     ) : (
                         <>
                             {error && (
-                                <div className="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700" role="alert">
-                                    <AlertCircle className="h-5 w-5 flex-shrink-0" />
-                                    <p className="text-sm">{error}</p>
+                                <div className="alert-error mb-4" role="alert">
+                                    <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                                    <p>{error}</p>
                                 </div>
                             )}
                             {renderStep()}
-                            <div className="mt-6 flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
+                            <div className="mt-6 flex items-center justify-between gap-3 border-t border-gray-200 pt-4">
                                 {stepIndex > 0 ? (
-                                    <button type="button" onClick={goBack} className="-ml-2 flex min-h-[44px] items-center gap-1 px-2 text-gray-600">
-                                        <ChevronLeft className="h-5 w-5" /> Back
+                                    <button type="button" onClick={goBack} className="btn-ghost -ml-2 px-2 text-gray-700 hover:text-gray-900 hover:bg-gray-100">
+                                        <ChevronLeft className="h-5 w-5" aria-hidden="true" /> Back
                                     </button>
                                 ) : <span />}
                                 {step !== 'selfie' && (
@@ -398,9 +395,10 @@ const VerifyIdentity = () => {
                                         type="button"
                                         onClick={handleContinue}
                                         disabled={!canContinue() || starting}
-                                        className="btn-primary flex min-h-[44px] items-center justify-center gap-2"
+                                        aria-busy={starting}
+                                        className="btn-primary"
                                     >
-                                        {starting && <Loader2 className="h-5 w-5 animate-spin" />} Continue
+                                        {starting && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />} Continue
                                     </button>
                                 )}
                             </div>

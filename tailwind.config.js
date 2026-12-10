@@ -58,6 +58,29 @@ export default {
             fontFamily: {
                 sans: ['Inter', 'system-ui', 'sans-serif'],
             },
+            // Design system tokens (see DESIGN.md). Controls share one
+            // radius, one focus ring and one motion curve.
+            borderRadius: {
+                control: '0.625rem',
+            },
+            boxShadow: {
+                xs: '0 1px 2px 0 rgb(16 24 40 / 0.05)',
+                control: '0 1px 2px 0 rgb(16 24 40 / 0.06)',
+                card: '0 1px 2px 0 rgb(16 24 40 / 0.04), 0 1px 3px 0 rgb(16 24 40 / 0.06)',
+                raised: '0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04)',
+                popover: '0 12px 24px -6px rgb(16 24 40 / 0.14), 0 4px 8px -4px rgb(16 24 40 / 0.06)',
+                overlay: '0 24px 48px -12px rgb(16 24 40 / 0.22)',
+            },
+            transitionTimingFunction: {
+                'out-expo': 'cubic-bezier(0.16, 1, 0.3, 1)',
+                'out-quart': 'cubic-bezier(0.25, 1, 0.5, 1)',
+            },
+            zIndex: {
+                dropdown: '60',
+                modal: '100',
+                popover: '110',
+                toast: '120',
+            },
         },
     },
     plugins: [],

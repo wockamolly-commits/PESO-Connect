@@ -89,8 +89,10 @@ describe('UserManagementSection', () => {
         const setFilters = vi.fn()
         renderSection({ setFilters })
 
-        fireEvent.change(screen.getByLabelText('Filter by role'), { target: { value: 'homeowner' } })
-        fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'pending' } })
+        fireEvent.click(screen.getByRole('combobox', { name: 'Filter by role' }))
+        fireEvent.click(screen.getByRole('option', { name: 'Homeowners' }))
+        fireEvent.click(screen.getByRole('combobox', { name: 'Filter by status' }))
+        fireEvent.click(screen.getByRole('option', { name: 'Pending' }))
 
         expect(setFilters.mock.calls[0][0](EMPTY_FILTERS)).toMatchObject({ role: 'homeowner', verificationStatus: 'all' })
         expect(setFilters.mock.calls[1][0](EMPTY_FILTERS)).toMatchObject({ role: 'all', verificationStatus: 'pending' })
@@ -98,11 +100,14 @@ describe('UserManagementSection', () => {
 
     it('only offers the Admins role filter to super-admins', () => {
         const { unmount } = renderSection()
-        expect(within(screen.getByLabelText('Filter by role')).queryByText('Admins')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('combobox', { name: 'Filter by role' }))
+        expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'Homeowners' })).toBeInTheDocument()
+        expect(within(screen.getByRole('listbox')).queryByRole('option', { name: 'Admins' })).not.toBeInTheDocument()
         unmount()
 
         renderSection({ canFilterAdmins: true })
-        expect(within(screen.getByLabelText('Filter by role')).getByText('Admins')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('combobox', { name: 'Filter by role' }))
+        expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'Admins' })).toBeInTheDocument()
     })
 
     it('explains an empty result and lets the admin clear search and filters', () => {

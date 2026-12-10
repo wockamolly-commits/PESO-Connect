@@ -33,7 +33,7 @@ const PublicProfile = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white flex items-center justify-center">
+            <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading profile">
                 <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
             </div>
         )
@@ -41,11 +41,11 @@ const PublicProfile = () => {
 
     if (!profile) {
         return (
-            <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white flex items-center justify-center p-4">
+            <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="card w-full max-w-md text-center">
                     <h2 className="text-xl font-semibold text-gray-900 mb-2">Profile Not Found</h2>
                     <p className="text-gray-600 mb-4">This user profile does not exist or has been removed.</p>
-                    <button onClick={() => navigate(-1)} className="btn-primary">Go Back</button>
+                    <button type="button" onClick={() => navigate(-1)} className="btn-primary">Go Back</button>
                 </div>
             </div>
         )
@@ -56,29 +56,29 @@ const PublicProfile = () => {
 
     if (profile.is_restricted && !isOwn) {
         return (
-            <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white flex items-center justify-center p-4">
+            <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="card w-full max-w-md text-center">
                     <h2 className="text-xl font-semibold text-gray-900 mb-2">Restricted Profile</h2>
                     <p className="text-gray-600 mb-4">This profile is only visible to verified users.</p>
-                    <button onClick={() => navigate(-1)} className="btn-primary">Go Back</button>
+                    <button type="button" onClick={() => navigate(-1)} className="btn-primary">Go Back</button>
                 </div>
             </div>
         )
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
+        <div className="min-h-screen py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-3xl mx-auto">
-                <button onClick={() => navigate(-1)} className="flex items-center gap-2 py-2 text-gray-600 hover:text-gray-900 mb-4 sm:mb-6 transition-colors">
-                    <ArrowLeft className="w-5 h-5" /> Back
+                <button type="button" onClick={() => navigate(-1)} className="btn-ghost -ml-3 mb-4 sm:mb-6 text-gray-700 hover:text-gray-900 hover:bg-gray-100">
+                    <ArrowLeft className="w-5 h-5" aria-hidden="true" /> Back
                 </button>
 
                 <div className="card mb-4 sm:mb-6">
                     <div className="flex flex-col items-center text-center">
                         {profile.profile_photo ? (
-                            <img src={profile.profile_photo} alt="Profile" className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover shadow-lg mb-4" />
+                            <img src={profile.profile_photo} alt="Profile" className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover ring-1 ring-gray-200 shadow-card mb-4" />
                         ) : (
-                            <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-lg mb-4">
+                            <div className="w-20 h-20 sm:w-24 sm:h-24 bg-primary-700 rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-card mb-4">
                                 {initial}
                             </div>
                         )}
@@ -86,20 +86,20 @@ const PublicProfile = () => {
                             {profile.role === 'employer' ? profile.company_name : profile.display_name}
                         </h1>
                         {profile.role === 'employer' && profile.nature_of_business && (
-                            <p className="text-gray-500 mt-1">{profile.nature_of_business}</p>
+                            <p className="text-gray-600 mt-1">{profile.nature_of_business}</p>
                         )}
                         {(profile.city || profile.province) && (
-                            <p className="text-gray-400 text-sm mt-1 flex items-center gap-1">
-                                <MapPin className="w-4 h-4" />
+                            <p className="text-gray-600 text-sm mt-1 flex items-center gap-1">
+                                <MapPin className="w-4 h-4 text-gray-500" aria-hidden="true" />
                                 {[profile.city, profile.province].filter(Boolean).join(', ')}
                             </p>
                         )}
                         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                            <span className="px-3 py-1 rounded-full text-xs font-medium bg-primary-100 text-primary-700 capitalize">
+                            <span className="badge badge-info capitalize">
                                 {profile.role}
                             </span>
                             {profile.is_verified && (
-                                <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                                <span className="badge badge-success">
                                     Verified
                                 </span>
                             )}
@@ -118,7 +118,7 @@ const PublicProfile = () => {
                     <div className="card mt-4 sm:mt-6">
                         <Link
                             to={`/messages?startWith=${userId}`}
-                            className="btn-primary w-full flex items-center justify-center gap-2"
+                            className="btn-primary w-full"
                         >
                             <MessageSquare className="w-5 h-5" /> Send Message
                         </Link>
@@ -126,7 +126,7 @@ const PublicProfile = () => {
                 )}
                 {isOwn && (
                     <div className="card mt-4 sm:mt-6">
-                        <Link to="/profile" className="btn-secondary w-full flex items-center justify-center gap-2">
+                        <Link to="/profile" className="btn-secondary w-full">
                             Edit Profile
                         </Link>
                     </div>
@@ -143,7 +143,7 @@ const JobseekerProfile = ({ profile }) => (
                 <h2 className="text-lg font-semibold text-gray-900 mb-3">Skills</h2>
                 <div className="flex flex-wrap gap-2">
                     {profile.skills.map((skill, i) => (
-                        <span key={i} className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm font-medium">{skill}</span>
+                        <span key={i} className="badge badge-info text-sm px-3 py-1">{skill}</span>
                     ))}
                 </div>
             </div>
@@ -155,8 +155,8 @@ const JobseekerProfile = ({ profile }) => (
                 </h2>
                 <p className="font-medium text-gray-900">{profile.highest_education}</p>
                 {profile.school_name && <p className="text-gray-600">{profile.school_name}</p>}
-                {profile.course_or_field && <p className="text-gray-500 text-sm">{profile.course_or_field}</p>}
-                {profile.year_graduated && <p className="text-gray-400 text-sm">Graduated {profile.year_graduated}</p>}
+                {profile.course_or_field && <p className="text-gray-600 text-sm">{profile.course_or_field}</p>}
+                {profile.year_graduated && <p className="text-gray-600 text-sm">Graduated {profile.year_graduated}</p>}
             </div>
         )}
         {profile.work_experiences?.length > 0 && (
@@ -169,7 +169,7 @@ const JobseekerProfile = ({ profile }) => (
                         <div key={i} className="border-l-2 border-primary-200 pl-4">
                             <p className="font-medium text-gray-900">{exp.position}</p>
                             <p className="text-gray-600 text-sm">{exp.company}</p>
-                            <p className="text-gray-400 text-xs">{exp.duration}</p>
+                            <p className="text-gray-600 text-xs">{exp.duration}</p>
                         </div>
                     ))}
                 </div>
@@ -182,7 +182,7 @@ const JobseekerProfile = ({ profile }) => (
                 </h2>
                 <div className="flex flex-wrap gap-2">
                     {profile.certifications.map((cert, i) => (
-                        <span key={i} className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm">{cert}</span>
+                        <span key={i} className="badge badge-success text-sm px-3 py-1">{cert}</span>
                     ))}
                 </div>
             </div>
@@ -192,7 +192,7 @@ const JobseekerProfile = ({ profile }) => (
                 <h2 className="text-lg font-semibold text-gray-900 mb-3">Languages</h2>
                 <div className="flex flex-wrap gap-2">
                     {profile.languages.map((lang, i) => (
-                        <span key={i} className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">
+                        <span key={i} className="badge badge-neutral text-sm px-3 py-1">
                             {lang.language} - {lang.proficiency}
                         </span>
                     ))}
@@ -202,7 +202,7 @@ const JobseekerProfile = ({ profile }) => (
         {profile.portfolio_url && (
             <div className="card">
                 <h2 className="text-lg font-semibold text-gray-900 mb-3">Portfolio</h2>
-                <a href={profile.portfolio_url} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline flex items-center gap-1 py-1 min-w-0">
+                <a href={profile.portfolio_url} target="_blank" rel="noopener noreferrer" className="link flex items-center gap-1 py-1 min-w-0">
                     <span className="min-w-0 break-all">{profile.portfolio_url}</span> <ExternalLink className="w-4 h-4 shrink-0" />
                 </a>
             </div>
@@ -225,19 +225,19 @@ const EmployerProfile = ({ profile }) => (
             <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 text-sm">
                 {profile.company_size && (
                     <div>
-                        <p className="text-gray-500">Company Size</p>
+                        <p className="text-gray-600">Company Size</p>
                         <p className="font-medium text-gray-900 flex items-center gap-1"><Users className="w-4 h-4" /> {profile.company_size}</p>
                     </div>
                 )}
                 {profile.year_established && (
                     <div>
-                        <p className="text-gray-500">Established</p>
+                        <p className="text-gray-600">Established</p>
                         <p className="font-medium text-gray-900 flex items-center gap-1"><Calendar className="w-4 h-4" /> {profile.year_established}</p>
                     </div>
                 )}
                 {profile.employer_type && (
                     <div>
-                        <p className="text-gray-500">Type</p>
+                        <p className="text-gray-600">Type</p>
                         <p className="font-medium text-gray-900 capitalize">{profile.employer_type.replace('_', ' ')}</p>
                     </div>
                 )}
@@ -250,17 +250,17 @@ const EmployerProfile = ({ profile }) => (
                 </h2>
                 <div className="space-y-0 sm:space-y-2">
                     {profile.company_website && (
-                        <a href={profile.company_website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 py-2 text-primary-600 hover:underline text-sm">
+                        <a href={profile.company_website} target="_blank" rel="noopener noreferrer" className="link flex w-fit items-center gap-2 py-2 text-sm">
                             <Globe className="w-4 h-4" /> Website <ExternalLink className="w-3 h-3" />
                         </a>
                     )}
                     {profile.facebook_url && (
-                        <a href={profile.facebook_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 py-2 text-primary-600 hover:underline text-sm">
+                        <a href={profile.facebook_url} target="_blank" rel="noopener noreferrer" className="link flex w-fit items-center gap-2 py-2 text-sm">
                             Facebook <ExternalLink className="w-3 h-3" />
                         </a>
                     )}
                     {profile.linkedin_url && (
-                        <a href={profile.linkedin_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 py-2 text-primary-600 hover:underline text-sm">
+                        <a href={profile.linkedin_url} target="_blank" rel="noopener noreferrer" className="link flex w-fit items-center gap-2 py-2 text-sm">
                             LinkedIn <ExternalLink className="w-3 h-3" />
                         </a>
                     )}
@@ -268,7 +268,7 @@ const EmployerProfile = ({ profile }) => (
             </div>
         )}
         <div className="card">
-            <Link to={`/jobs?employer=${profile.id}`} className="btn-secondary w-full flex items-center justify-center gap-2">
+            <Link to={`/jobs?employer=${profile.id}`} className="btn-secondary w-full">
                 <Briefcase className="w-5 h-5" /> View Job Listings
             </Link>
         </div>
@@ -288,7 +288,7 @@ const HomeownerProfile = ({ profile }) => (
                 <h2 className="text-lg font-semibold text-gray-900 mb-3">Looking For</h2>
                 <div className="flex flex-wrap gap-2">
                     {profile.service_preferences.map((service, i) => (
-                        <span key={i} className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm font-medium">{service}</span>
+                        <span key={i} className="badge badge-info text-sm px-3 py-1">{service}</span>
                     ))}
                 </div>
             </div>

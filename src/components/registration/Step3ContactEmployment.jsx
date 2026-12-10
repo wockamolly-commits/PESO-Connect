@@ -1,9 +1,8 @@
-import { useState, useMemo } from 'react'
-import { MapPin, Phone } from 'lucide-react'
+import { useMemo } from 'react'
+import { MapPin, Phone, AlertCircle } from 'lucide-react'
 import { FloatingLabelInput } from '../forms/FloatingLabelInput'
 import { SearchableSelect } from '../forms/SearchableSelect'
 import { AnimatedSection } from '../forms/AnimatedSection'
-import { Tooltip } from '../forms/Tooltip'
 import psgcData from '../../data/psgc.json'
 
 const EMPLOYMENT_TYPES = ['Full-time', 'Part-time']
@@ -53,6 +52,13 @@ function findMunicipalityByName(province, municipalityName) {
   )) || null
 }
 
+// Segmented single-choice buttons.
+const segmentClass = (selected) => `min-h-[2.75rem] px-3 py-2.5 rounded-control border text-center text-[0.9375rem] transition-[border-color,background-color,color,box-shadow] duration-150 ${
+  selected
+    ? 'border-primary-600 bg-primary-50 text-primary-800 font-semibold ring-1 ring-primary-600'
+    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-50'
+}`
+
 function Step3ContactEmployment({ formData, handleChange, setFormData, errors = {} }) {
   const resolvedProvince = useMemo(() => findProvinceByName(formData.province), [formData.province])
   const resolvedProvinceName = resolvedProvince?.name ?? formData.province
@@ -95,7 +101,7 @@ function Step3ContactEmployment({ formData, handleChange, setFormData, errors = 
 
   return (
     <div className="space-y-6">
-      <h3 className="text-lg font-semibold text-gray-800">Contact Information</h3>
+      <h3 className="text-lg font-semibold text-gray-900">Contact Information</h3>
 
       <FloatingLabelInput label="House No. / Street / Village" name="street_address" value={formData.street_address} onChange={handleChange} icon={MapPin} required error={errors.street_address} />
 
@@ -109,16 +115,21 @@ function Step3ContactEmployment({ formData, handleChange, setFormData, errors = 
       <FloatingLabelInput label="Mobile Number" name="mobile_number" value={formData.mobile_number} onChange={handleChange} type="tel" inputMode="numeric" icon={Phone} required error={errors.mobile_number} placeholder="09XXXXXXXXX" />
 
       <div className="pt-4 border-t border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Employment Status</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+        <h3 id="step3-employment-status-label" className="text-lg font-semibold text-gray-900 mb-4">Employment Status</h3>
+        <div role="group" aria-labelledby="step3-employment-status-label" aria-describedby={errors.employment_status ? 'step3-employment-status-error' : undefined} className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
           {['Employed', 'Unemployed', 'Self-Employed'].map(status => (
-            <button key={status} type="button" onClick={() => handleEmploymentStatusChange(status)}
-              className={`p-3 rounded-xl border-2 text-center text-sm transition-all duration-200 ${formData.employment_status === status ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
+            <button key={status} type="button" aria-pressed={formData.employment_status === status} onClick={() => handleEmploymentStatusChange(status)}
+              className={segmentClass(formData.employment_status === status)}>
               {status}
             </button>
           ))}
         </div>
-        {errors.employment_status && <p className="mt-1 text-sm text-red-500">{errors.employment_status}</p>}
+        {errors.employment_status && (
+          <p id="step3-employment-status-error" className="field-error">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+            {errors.employment_status}
+          </p>
+        )}
       </div>
 
       <AnimatedSection show={formData.employment_status === 'Employed'}>

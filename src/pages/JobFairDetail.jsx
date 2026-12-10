@@ -23,9 +23,9 @@ import {
 } from '../services/jobFairService'
 
 const STATUS_CONFIG = {
-    open: { label: 'Registration Open', classes: 'bg-green-100 text-green-700 border border-green-200' },
-    upcoming: { label: 'Upcoming', classes: 'bg-yellow-100 text-yellow-700 border border-yellow-200' },
-    closed: { label: 'Registration Closed', classes: 'bg-gray-100 text-gray-500 border border-gray-200' },
+    open: { label: 'Registration Open', classes: 'badge-success' },
+    upcoming: { label: 'Upcoming', classes: 'badge-warning' },
+    closed: { label: 'Registration Closed', classes: 'badge-neutral' },
 }
 
 function formatDateRange(event) {
@@ -85,8 +85,8 @@ export default function JobFairDetail() {
 
     if (loading) {
         return (
-            <div className="min-h-screen flex items-center justify-center">
-                <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
+            <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading event">
+                <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
             </div>
         )
     }
@@ -94,7 +94,7 @@ export default function JobFairDetail() {
     if (error || !event) {
         return (
             <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-center px-4">
-                <AlertCircle className="w-12 h-12 text-red-400" />
+                <AlertCircle className="w-12 h-12 text-danger-400" aria-hidden="true" />
                 <p className="text-gray-600">{error || 'Event not found.'}</p>
                 <Link to="/job-fairs" className="btn-primary">Back to Events</Link>
             </div>
@@ -106,14 +106,14 @@ export default function JobFairDetail() {
     const canRegister = status !== 'closed' && event.is_registration_open && event.google_form_url
 
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div className="min-h-screen">
             <JobFairBanner src={event.banner_url} title={event.title} variant="detail" />
 
             <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
                 {/* Back link */}
                 <Link
                     to="/job-fairs"
-                    className="inline-flex items-center gap-1.5 py-2 text-sm text-gray-500 hover:text-primary-600 mb-3 sm:mb-4"
+                    className="btn-ghost btn-sm -ml-3 mb-3 sm:mb-4"
                 >
                     <ChevronLeft className="w-4 h-4" />
                     Back to Job Fairs
@@ -124,8 +124,8 @@ export default function JobFairDetail() {
                     <div className="flex items-start justify-between gap-3 sm:gap-4 mb-4">
                         <div className="flex-1 min-w-0">
                             {event.is_highlighted && (
-                                <div className="inline-flex items-center gap-1 text-amber-600 text-xs font-semibold mb-2">
-                                    <Star className="w-3.5 h-3.5" />
+                                <div className="inline-flex items-center gap-1 text-accent-800 text-xs font-semibold mb-2">
+                                    <Star className="w-3.5 h-3.5 fill-accent-400 text-accent-600" aria-hidden="true" />
                                     Featured Event
                                 </div>
                             )}
@@ -135,29 +135,30 @@ export default function JobFairDetail() {
                             onClick={handleBookmark}
                             disabled={toggling}
                             aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark this event'}
-                            className="shrink-0 p-3 sm:p-2 rounded-lg border border-gray-200 hover:border-primary-300 hover:text-primary-600 text-gray-400 transition-colors"
+                            aria-pressed={isBookmarked}
+                            className="btn-icon shrink-0 border border-gray-300 shadow-xs hover:border-gray-400 hover:text-primary-700"
                         >
                             {isBookmarked
-                                ? <BookmarkCheck className="w-5 h-5 text-primary-600" />
+                                ? <BookmarkCheck className="w-5 h-5 text-primary-700" />
                                 : <Bookmark className="w-5 h-5" />
                             }
                         </button>
                     </div>
 
                     {/* Status badge */}
-                    <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium mb-6 ${statusCfg.classes}`}>
+                    <span className={`badge text-sm mb-6 ${statusCfg.classes}`}>
                         {statusCfg.label}
                     </span>
 
                     {/* Meta */}
                     <div className="flex flex-col gap-3 mb-6 text-sm text-gray-600">
                         <div className="flex items-start gap-2">
-                            <Calendar className="w-4 h-4 text-primary-500 shrink-0 mt-0.5" />
+                            <Calendar className="w-4 h-4 text-primary-700 shrink-0 mt-0.5" aria-hidden="true" />
                             <span>{formatDateRange(event)}</span>
                         </div>
                         {event.registration_deadline && (
                             <div className="flex items-start gap-2">
-                                <Clock className="w-4 h-4 text-primary-500 shrink-0 mt-0.5" />
+                                <Clock className="w-4 h-4 text-primary-700 shrink-0 mt-0.5" aria-hidden="true" />
                                 <span>
                                     Registration deadline:{' '}
                                     {new Date(event.registration_deadline).toLocaleDateString('en-PH', {
@@ -168,7 +169,7 @@ export default function JobFairDetail() {
                         )}
                         {event.location && (
                             <div className="flex items-center gap-2">
-                                <MapPin className="w-4 h-4 text-primary-500 shrink-0" />
+                                <MapPin className="w-4 h-4 text-primary-700 shrink-0" aria-hidden="true" />
                                 <span className="min-w-0 break-words">{event.location}</span>
                             </div>
                         )}
@@ -181,7 +182,7 @@ export default function JobFairDetail() {
                                 href={event.google_form_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="btn-primary inline-flex items-center justify-center gap-2 w-full sm:w-auto"
+                                className="btn-primary w-full sm:w-auto"
                             >
                                 Pre-Register Now
                                 <ExternalLink className="w-4 h-4" />
@@ -190,12 +191,13 @@ export default function JobFairDetail() {
                             <div>
                                 <button
                                     disabled
-                                    className="btn-primary opacity-50 cursor-not-allowed inline-flex items-center justify-center gap-2 w-full sm:w-auto"
+                                    aria-describedby="job-fair-register-note"
+                                    className="btn-primary w-full sm:w-auto"
                                 >
                                     Pre-Register Now
                                     <ExternalLink className="w-4 h-4" />
                                 </button>
-                                <p className="text-xs text-gray-400 mt-2">
+                                <p id="job-fair-register-note" className="field-hint">
                                     {!event.google_form_url
                                         ? 'No registration link available.'
                                         : 'Registration is currently closed.'}
@@ -218,14 +220,14 @@ export default function JobFairDetail() {
                     {event.companies?.length > 0 && (
                         <div>
                             <h2 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                                <Building2 className="w-4 h-4 text-primary-500" />
+                                <Building2 className="w-4 h-4 text-primary-700" aria-hidden="true" />
                                 Participating Companies
                             </h2>
                             <div className="flex flex-wrap gap-2">
                                 {event.companies.map(c => (
                                     <span
                                         key={c}
-                                        className="max-w-full break-words px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full"
+                                        className="badge badge-neutral text-sm max-w-full break-words"
                                     >
                                         {c}
                                     </span>

@@ -95,7 +95,7 @@ const ForgotPassword = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
+        <div className="min-h-screen flex items-center justify-center p-4">
             <div className="w-full max-w-md">
                 {/* Logo and Header */}
                 <div className="text-center mb-6 sm:mb-8 animate-fade-in">
@@ -104,7 +104,7 @@ const ForgotPassword = () => {
                         alt="PESO Connect"
                         className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4"
                     />
-                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text">
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
                         Reset Password
                     </h1>
                     <p className="text-gray-600 mt-2 break-words">
@@ -117,19 +117,19 @@ const ForgotPassword = () => {
 
                 <div className="card animate-slide-up">
                     <div className="flex items-center justify-center mb-6">
-                        <div className="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-br from-primary-500 to-primary-700 rounded-2xl shadow-lg shadow-primary-500/25">
+                        <div className="inline-flex items-center justify-center w-14 h-14 bg-primary-50 rounded-2xl" aria-hidden="true">
                             {step === 1 ? (
-                                <KeyRound className="w-7 h-7 text-white" />
+                                <KeyRound className="w-7 h-7 text-primary-700" />
                             ) : (
-                                <ShieldCheck className="w-7 h-7 text-white" />
+                                <ShieldCheck className="w-7 h-7 text-primary-700" />
                             )}
                         </div>
                     </div>
 
                     {error && (
-                        <div className="flex items-center gap-3 p-4 mb-6 bg-red-50 border border-red-200 rounded-xl text-red-700">
-                            <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                            <p className="text-sm min-w-0 break-words">{error}</p>
+                        <div className="alert-error mb-6" role="alert">
+                            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                            <p className="min-w-0 break-words">{error}</p>
                         </div>
                     )}
 
@@ -137,17 +137,19 @@ const ForgotPassword = () => {
                         /* ─── Step 1: Email Input ─── */
                         <form onSubmit={handleSendCode} className="space-y-5 sm:space-y-6">
                             <div>
-                                <label className="label">Email Address</label>
-                                <div className="relative">
-                                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                                <label htmlFor="reset-email" className="label">Email Address</label>
+                                <div className="input-group">
+                                    <Mail className="input-icon" aria-hidden="true" />
                                     <input
+                                        id="reset-email"
                                         type="email"
+                                        autoComplete="email"
                                         value={email}
                                         onChange={(e) => {
                                             setEmail(e.target.value)
                                             setError('')
                                         }}
-                                        className="input-field pl-12"
+                                        className="input-field pl-10"
                                         placeholder="Enter your email"
                                         required
                                     />
@@ -157,11 +159,12 @@ const ForgotPassword = () => {
                             <button
                                 type="submit"
                                 disabled={loading || !email.trim()}
-                                className="btn-primary w-full flex items-center justify-center gap-2"
+                                aria-busy={loading}
+                                className="btn-primary w-full"
                             >
                                 {loading ? (
                                     <>
-                                        <Loader2 className="w-5 h-5 animate-spin" />
+                                        <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                         Sending code...
                                     </>
                                 ) : (
@@ -173,11 +176,13 @@ const ForgotPassword = () => {
                         /* ─── Step 2: Code + New Password ─── */
                         <form onSubmit={handleVerifyCode} className="space-y-5 sm:space-y-6">
                             <div>
-                                <label className="label">6-Digit Code</label>
-                                <div className="relative">
-                                    <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                                <label htmlFor="reset-code" className="label">6-Digit Code</label>
+                                <div className="input-group">
+                                    <ShieldCheck className="input-icon" aria-hidden="true" />
                                     <input
+                                        id="reset-code"
                                         type="text"
+                                        autoComplete="one-time-code"
                                         inputMode="numeric"
                                         maxLength={6}
                                         value={code}
@@ -186,7 +191,7 @@ const ForgotPassword = () => {
                                             setCode(val)
                                             setError('')
                                         }}
-                                        className="input-field pl-12 text-center tracking-[0.3em] text-lg font-mono"
+                                        className="input-field pl-10 pr-10 text-center tracking-[0.3em] text-lg font-mono"
                                         placeholder="000000"
                                         required
                                     />
@@ -194,33 +199,37 @@ const ForgotPassword = () => {
                             </div>
 
                             <div>
-                                <label className="label">New Password</label>
-                                <div className="relative">
-                                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                                <label htmlFor="reset-new-password" className="label">New Password</label>
+                                <div className="input-group">
+                                    <Lock className="input-icon" aria-hidden="true" />
                                     <input
+                                        id="reset-new-password"
                                         type="password"
+                                        autoComplete="new-password"
+                                        aria-describedby="reset-new-password-hint"
                                         value={newPassword}
                                         onChange={(e) => {
                                             setNewPassword(e.target.value)
                                             setError('')
                                         }}
-                                        className="input-field pl-12"
+                                        className="input-field pl-10"
                                         placeholder="Enter new password"
                                         minLength={6}
                                         required
                                     />
                                 </div>
-                                <p className="text-xs text-gray-500 mt-1">Minimum 8 characters with letters and numbers</p>
+                                <p id="reset-new-password-hint" className="field-hint">Minimum 8 characters with letters and numbers</p>
                             </div>
 
                             <button
                                 type="submit"
                                 disabled={loading || code.length !== 6 || !newPassword.trim()}
-                                className="btn-primary w-full flex items-center justify-center gap-2"
+                                aria-busy={loading}
+                                className="btn-primary w-full"
                             >
                                 {loading ? (
                                     <>
-                                        <Loader2 className="w-5 h-5 animate-spin" />
+                                        <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                         Resetting password...
                                     </>
                                 ) : (
@@ -233,7 +242,7 @@ const ForgotPassword = () => {
                                     type="button"
                                     onClick={handleResend}
                                     disabled={cooldown > 0}
-                                    className="inline-block py-2 text-primary-600 hover:text-primary-700 font-semibold text-sm disabled:text-gray-400 disabled:cursor-not-allowed"
+                                    className="btn-ghost btn-sm"
                                 >
                                     {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend Code'}
                                 </button>
@@ -244,16 +253,16 @@ const ForgotPassword = () => {
                     <div className="mt-6 text-center">
                         <Link
                             to="/login"
-                            className="text-primary-600 hover:text-primary-700 font-semibold text-sm inline-flex items-center gap-1 py-2"
+                            className="link font-semibold text-sm inline-flex items-center gap-1 min-h-[44px]"
                         >
-                            <ArrowLeft className="w-4 h-4" />
+                            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                             Back to Sign In
                         </Link>
                     </div>
                 </div>
 
                 {/* Footer */}
-                <p className="text-center text-gray-500 text-sm mt-6 sm:mt-8">
+                <p className="text-center text-gray-600 text-sm mt-6 sm:mt-8">
                     PESO Connect | San Carlos City, Negros Occidental
                 </p>
             </div>

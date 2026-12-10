@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { analyzeWithAI, fetchDiagnosticWorkerCounts, fetchMatchingWorkers, tradeKeywords } from '../services/diagnosticService'
 import { getOrCreateConversation } from '../services/messagingService'
+import Modal from '../components/common/Modal'
 import {
     Search,
     Loader2,
@@ -57,10 +58,10 @@ const costEstimates = {
 }
 
 const urgencyMap = {
-    'Emergency': { text: 'Fix immediately — do not delay', iconClass: 'text-red-500', Icon: AlertOctagon },
-    'High': { text: 'Should be addressed within 24 hours', iconClass: 'text-orange-500', Icon: AlertTriangle },
-    'Medium': { text: 'Can wait 2-3 days safely', iconClass: 'text-yellow-500', Icon: ClipboardList },
-    'Low': { text: 'Non-urgent — schedule at your convenience', iconClass: 'text-green-500', Icon: CheckCircle },
+    'Emergency': { text: 'Fix immediately — do not delay', iconClass: 'text-danger-600', Icon: AlertOctagon },
+    'High': { text: 'Should be addressed within 24 hours', iconClass: 'text-orange-600', Icon: AlertTriangle },
+    'Medium': { text: 'Can wait 2-3 days safely', iconClass: 'text-amber-600', Icon: ClipboardList },
+    'Low': { text: 'Non-urgent — schedule at your convenience', iconClass: 'text-emerald-600', Icon: CheckCircle },
 }
 
 const cyclingPlaceholders = [
@@ -96,7 +97,7 @@ const TradeIcon = ({ tradeId, size = 'w-7 h-7' }) => {
 
 // ─── Worker Card Skeleton ────────────────────────────────────────────────────
 const WorkerCardSkeleton = () => (
-    <div className="flex flex-col p-4 bg-white border border-gray-100 rounded-2xl animate-pulse">
+    <div className="flex flex-col p-4 bg-white border border-gray-200 rounded-2xl animate-pulse">
         <div className="flex items-center gap-4 mb-3">
             <div className="w-12 h-12 bg-gray-200 rounded-full flex-shrink-0" />
             <div className="flex-1 min-w-0 space-y-2">
@@ -109,7 +110,7 @@ const WorkerCardSkeleton = () => (
             <div className="h-5 w-20 bg-gray-200 rounded" />
             <div className="h-5 w-14 bg-gray-200 rounded" />
         </div>
-        <div className="h-10 w-full bg-gray-200 rounded-xl" />
+        <div className="h-11 w-full bg-gray-200 rounded-control" />
     </div>
 )
 
@@ -166,112 +167,107 @@ const QuickContactModal = ({ worker, onClose, onAccountCreated }) => {
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-            {/* Backdrop */}
-            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-
-            {/* Modal */}
-            <div className="relative w-full max-w-md backdrop-blur-xl bg-white/80 border border-white/40 shadow-2xl shadow-primary-500/10 rounded-3xl p-5 sm:p-8 max-h-[calc(100dvh-2rem)] overflow-y-auto animate-fade-in">
-                <button
-                    onClick={onClose}
-                    className="absolute top-3 right-3 sm:top-4 sm:right-4 w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors"
-                >
-                    <X className="w-4 h-4 text-gray-500" />
-                </button>
-
-                {/* Header */}
-                <div className="text-center mb-6">
-                    <div className="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-br from-primary-500 to-primary-700 rounded-2xl shadow-lg shadow-primary-500/25 mb-3">
-                        <MessageSquare className="w-7 h-7 text-white" />
-                    </div>
-                    <h3 className="text-lg sm:text-xl font-bold text-gray-900">Quick Contact</h3>
-                    <p className="text-sm text-gray-500 mt-1">
-                        Create a free account to message <span className="font-semibold text-gray-700 break-words">{worker?.name}</span>
-                    </p>
-                </div>
-
+        <Modal
+            open
+            onClose={onClose}
+            title="Quick Contact"
+            description={<>Create a free account to message <span className="font-semibold text-gray-800 break-words">{worker?.name}</span></>}
+            size="md"
+            dismissible={!loading}
+        >
                 {/* Trust badges */}
-                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 mb-5 pb-5 border-b border-gray-100">
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                        <Shield className="w-3.5 h-3.5 text-emerald-500" />
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5 pb-5 border-b border-gray-100">
+                    <div className="flex items-center gap-1.5 text-sm text-gray-600">
+                        <Shield className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                         No documents
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                        <Zap className="w-3.5 h-3.5 text-emerald-500" />
+                    <div className="flex items-center gap-1.5 text-sm text-gray-600">
+                        <Zap className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                         Instant access
                     </div>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Name */}
-                    <div className="relative">
-                        <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <div className="input-group">
+                        <User className="input-icon" aria-hidden="true" />
                         <input
                             type="text"
                             name="name"
                             value={form.name}
                             onChange={handleChange}
                             placeholder="Your full name"
-                            className="w-full pl-10 pr-4 py-3 bg-white/80 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all outline-none text-base sm:text-sm"
+                            aria-label="Your full name"
+                            autoComplete="name"
+                            className="input-field pl-10"
                         />
                     </div>
 
                     {/* Phone */}
-                    <div className="relative">
-                        <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <div className="input-group">
+                        <Phone className="input-icon" aria-hidden="true" />
                         <input
                             type="tel"
                             name="phone"
                             value={form.phone}
                             onChange={handleChange}
                             placeholder="09XX XXX XXXX"
-                            className="w-full pl-10 pr-4 py-3 bg-white/80 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all outline-none text-base sm:text-sm"
+                            aria-label="Phone number"
+                            autoComplete="tel"
+                            className="input-field pl-10"
                         />
                     </div>
 
                     {/* Email */}
-                    <div className="relative">
-                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <div className="input-group">
+                        <Mail className="input-icon" aria-hidden="true" />
                         <input
                             type="email"
                             name="email"
                             value={form.email}
                             onChange={handleChange}
                             placeholder="Your email address"
-                            className="w-full pl-10 pr-4 py-3 bg-white/80 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all outline-none text-base sm:text-sm"
+                            aria-label="Email address"
+                            autoComplete="email"
+                            className="input-field pl-10"
                         />
                     </div>
 
                     {/* Password */}
-                    <div className="relative">
-                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <div className="input-group">
+                        <Lock className="input-icon" aria-hidden="true" />
                         <input
                             type={showPassword ? 'text' : 'password'}
                             name="password"
                             value={form.password}
                             onChange={handleChange}
                             placeholder="Create a password (6+ chars)"
-                            className="w-full pl-10 pr-11 py-3 bg-white/80 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all outline-none text-base sm:text-sm"
+                            aria-label="Password"
+                            autoComplete="new-password"
+                            className="input-field pl-10 pr-12"
                         />
                         <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
-                            className="absolute right-1 top-1/2 -translate-y-1/2 p-3 text-gray-400 hover:text-gray-600"
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="btn-icon-sm absolute right-1.5 top-1/2 -translate-y-1/2"
                         >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                     </div>
 
                     {error && (
-                        <div className="bg-red-50 border border-red-200 text-red-700 text-sm sm:text-xs rounded-xl px-4 py-2.5 break-words">
-                            {error}
+                        <div className="alert-error" role="alert">
+                            <AlertCircle className="w-5 h-5 shrink-0" />
+                            <span className="min-w-0 break-words">{error}</span>
                         </div>
                     )}
 
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full bg-gradient-to-r from-primary-500 to-primary-700 text-white font-semibold py-3 rounded-xl hover:from-primary-600 hover:to-primary-800 transition-all shadow-lg shadow-primary-500/25 disabled:opacity-50 flex items-center justify-center gap-2 text-sm"
+                        aria-busy={loading}
+                        className="btn-primary w-full"
                     >
                         {loading ? (
                             <>
@@ -287,12 +283,11 @@ const QuickContactModal = ({ worker, onClose, onAccountCreated }) => {
                     </button>
                 </form>
 
-                <p className="text-center text-xs text-gray-400 mt-4">
+                <p className="text-center text-sm text-gray-600 mt-4">
                     Already have an account?{' '}
-                    <a href="/login" className="inline-block py-2 text-primary-600 hover:text-primary-700 font-semibold">Sign in</a>
+                    <a href="/login" className="link inline-block py-2 font-semibold">Sign in</a>
                 </p>
-            </div>
-        </div>
+        </Modal>
     )
 }
 
@@ -480,24 +475,13 @@ const Diagnostic = () => {
         dispatch({ type: 'RESET' })
     }
 
-    const getColorClasses = (color) => {
-        const colors = {
-            blue: 'bg-blue-100 text-blue-700 border-blue-200',
-            yellow: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-            orange: 'bg-orange-100 text-orange-700 border-orange-200',
-            gray: 'bg-gray-100 text-gray-700 border-gray-200',
-            brown: 'bg-amber-100 text-amber-700 border-amber-200'
-        }
-        return colors[color] || colors.gray
-    }
-
     const getSeverityColor = (severity) => {
         switch (severity?.toLowerCase()) {
-            case 'emergency': return 'bg-red-100 text-red-700 border-red-200'
-            case 'high': return 'bg-orange-100 text-orange-700 border-orange-200'
-            case 'medium': return 'bg-yellow-100 text-yellow-700 border-yellow-200'
-            case 'low': return 'bg-green-100 text-green-700 border-green-200'
-            default: return 'bg-gray-100 text-gray-700 border-gray-200'
+            case 'emergency': return 'badge-error'
+            case 'high': return 'bg-orange-50 text-orange-800 ring-orange-600/25'
+            case 'medium': return 'badge-warning'
+            case 'low': return 'badge-success'
+            default: return 'badge-neutral'
         }
     }
 
@@ -515,14 +499,14 @@ const Diagnostic = () => {
     ]
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
+        <div className="min-h-screen py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl mx-auto">
                 {/* Header */}
                 <div className="text-center mb-6 sm:mb-8">
-                    <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 bg-gradient-to-br from-primary-500 to-primary-700 rounded-2xl shadow-xl shadow-primary-500/25 mb-4">
-                        <Wrench className="w-8 h-8 text-white" />
+                    <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 bg-primary-50 rounded-2xl mb-4">
+                        <Wrench className="w-8 h-8 text-primary-700" aria-hidden="true" />
                     </div>
-                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">AI Worker Finder</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 mb-2">AI Worker Finder</h1>
                     <p className="text-gray-600 max-w-lg mx-auto">
                         Describe your household problem and our AI will identify the type of worker you need
                         and recommend verified professionals.
@@ -531,21 +515,21 @@ const Diagnostic = () => {
                     {/* How It Works — 3-step flow */}
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-2 mt-6">
                         {[
-                            { step: '1', Icon: FileText, iconClass: 'text-primary-500', title: 'Describe', sub: 'Tell us about your problem' },
-                            { step: '2', Icon: Cpu, iconClass: 'text-purple-500', title: 'AI Match', sub: 'Our AI identifies the right trade' },
-                            { step: '3', Icon: MessageCircle, iconClass: 'text-green-500', title: 'Connect', sub: 'Message verified workers directly' },
+                            { step: '1', Icon: FileText, iconClass: 'text-primary-700', title: 'Describe', sub: 'Tell us about your problem' },
+                            { step: '2', Icon: Cpu, iconClass: 'text-primary-700', title: 'AI Match', sub: 'Our AI identifies the right trade' },
+                            { step: '3', Icon: MessageCircle, iconClass: 'text-primary-700', title: 'Connect', sub: 'Message verified workers directly' },
                         ].map((item, i) => (
                             <div key={i} className="flex items-center gap-2">
                                 <div
-                                    className="flex flex-col items-center text-center p-3 bg-white/60 border border-white/40 rounded-2xl shadow-sm w-40 sm:w-28 animate-fade-in"
+                                    className="flex flex-col items-center text-center p-3 bg-white border border-gray-200 rounded-xl shadow-xs w-40 sm:w-28 animate-fade-in"
                                     style={{ animationDelay: `${i * 0.15}s`, opacity: 0, animationFillMode: 'forwards' }}
                                 >
                                     <item.Icon className={`w-6 h-6 ${item.iconClass} mb-1`} />
-                                    <span className="text-xs sm:text-[10px] font-bold text-primary-600 uppercase mb-0.5">Step {item.step}</span>
+                                    <span className="text-xs font-semibold text-primary-700 uppercase mb-0.5">Step {item.step}</span>
                                     <span className="text-xs font-bold text-gray-900">{item.title}</span>
-                                    <span className="text-xs sm:text-[10px] text-gray-500">{item.sub}</span>
+                                    <span className="text-xs text-gray-600">{item.sub}</span>
                                 </div>
-                                {i < 2 && <ArrowRight className="w-4 h-4 text-gray-300 flex-shrink-0 hidden sm:block" />}
+                                {i < 2 && <ArrowRight className="w-4 h-4 text-gray-400 flex-shrink-0 hidden sm:block" aria-hidden="true" />}
                             </div>
                         ))}
                     </div>
@@ -553,12 +537,14 @@ const Diagnostic = () => {
 
                 {/* Input Section */}
                 <div className="card mb-4 sm:mb-6">
-                    <label className="label flex items-center gap-2">
-                        <Lightbulb className="w-5 h-5 text-yellow-500" />
+                    <label htmlFor="diagnostic-problem" className="label flex items-center gap-2">
+                        <Lightbulb className="w-5 h-5 text-amber-500" aria-hidden="true" />
                         Describe your problem
                     </label>
                     <div className="relative">
                         <textarea
+                            id="diagnostic-problem"
+                            aria-describedby="diagnostic-problem-hint"
                             ref={textareaRef}
                             value={problemText}
                             onChange={(e) => setProblemText(e.target.value)}
@@ -568,19 +554,19 @@ const Diagnostic = () => {
                     </div>
 
                     {/* Character counter + hint */}
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                        <div className="text-xs text-gray-400 min-w-0">
+                    <div id="diagnostic-problem-hint" className="flex items-center justify-between gap-2 mb-3">
+                        <div className="text-sm text-gray-600 min-w-0">
                             {problemText.length < 20 && problemText.length > 0 && (
-                                <span className="text-amber-500">Add more detail for better results</span>
+                                <span className="text-amber-800">Add more detail for better results</span>
                             )}
                         </div>
-                        <span className="text-xs text-gray-400 flex-shrink-0">{problemText.length} chars</span>
+                        <span className="text-xs text-gray-600 flex-shrink-0 tabular">{problemText.length} chars</span>
                     </div>
 
                     {/* Real-time keyword hint */}
                     {keywordHint && (
                         <div className="mb-3 animate-slide-up">
-                            <span className="inline-flex flex-wrap items-center gap-1.5 px-3 py-1 bg-primary-50 text-primary-700 text-xs font-medium rounded-full border border-primary-100">
+                            <span className="badge badge-info flex-wrap">
                                 Looks like you need: <TradeIcon tradeId={keywordHint.id} size="w-3.5 h-3.5" /> {keywordHint.name}
                             </span>
                         </div>
@@ -591,7 +577,8 @@ const Diagnostic = () => {
                         <button
                             onClick={handleAnalyze}
                             disabled={status === 'analyzing' || !problemText.trim()}
-                            className="btn-primary flex-1 flex items-center justify-center gap-2"
+                            aria-busy={status === 'analyzing'}
+                            className="btn-primary flex-1"
                         >
                             {status === 'analyzing' ? (
                                 <>
@@ -606,7 +593,7 @@ const Diagnostic = () => {
                             )}
                         </button>
                         {results && (
-                            <button onClick={clearResults} className="btn-secondary flex items-center justify-center gap-2">
+                            <button onClick={clearResults} className="btn-secondary">
                                 <X className="w-5 h-5" />
                                 Clear
                             </button>
@@ -616,7 +603,7 @@ const Diagnostic = () => {
                     {/* Example Prompts */}
                     {!results && (
                         <div className="mt-6">
-                            <p className="text-sm text-gray-500 mb-3">Try these examples:</p>
+                            <p className="text-sm text-gray-600 mb-3">Try these examples:</p>
                             <div className="flex flex-wrap gap-2">
                                 {examples.map((example, i) => (
                                     <button
@@ -624,7 +611,7 @@ const Diagnostic = () => {
                                         onClick={() => {
                                             setProblemText(example)
                                         }}
-                                        className="px-3 py-1.5 min-h-[44px] bg-gray-100 text-gray-600 rounded-lg text-sm hover:bg-gray-200 transition-colors text-left"
+                                        className="chip h-auto min-h-[2.75rem] py-2 rounded-control text-left whitespace-normal"
                                     >
                                         {example.substring(0, 40)}...
                                     </button>
@@ -646,7 +633,7 @@ const Diagnostic = () => {
                                 <div key={i} className="flex items-center gap-2 flex-1">
                                     <div className="flex-shrink-0">
                                         {i < analysisStep ? (
-                                            <CheckCircle className="w-5 h-5 text-green-500" />
+                                            <CheckCircle className="w-5 h-5 text-emerald-600" />
                                         ) : i === analysisStep ? (
                                             <Loader2 className="w-5 h-5 text-primary-600 animate-spin" />
                                         ) : (
@@ -655,14 +642,14 @@ const Diagnostic = () => {
                                     </div>
                                     <span className={`text-sm ${
                                         i < analysisStep
-                                            ? 'text-green-600 font-medium'
+                                            ? 'text-emerald-700 font-medium'
                                             : i === analysisStep
-                                                ? 'text-primary-600 font-semibold'
-                                                : 'text-gray-400'
+                                                ? 'text-primary-700 font-semibold'
+                                                : 'text-gray-500'
                                     }`}>
                                         {step.label}
                                     </span>
-                                    {i < 2 && <ArrowRight className="w-4 h-4 text-gray-200 hidden sm:block" />}
+                                    {i < 2 && <ArrowRight className="w-4 h-4 text-gray-300 hidden sm:block" aria-hidden="true" />}
                                 </div>
                             ))}
                         </div>
@@ -671,15 +658,15 @@ const Diagnostic = () => {
 
                 {/* Error State */}
                 {status === 'error' && (
-                    <div className="card border-red-200 bg-red-50 mb-4 sm:mb-6 animate-fade-in">
+                    <div className="card border-danger-200 bg-danger-50 shadow-none mb-4 sm:mb-6 animate-fade-in" role="alert">
                         <div className="flex items-start gap-3 sm:gap-4">
-                            <div className="w-10 h-10 bg-red-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                                <AlertCircle className="w-5 h-5 text-red-600" />
+                            <div className="w-10 h-10 bg-danger-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                                <AlertCircle className="w-5 h-5 text-danger-700" />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <h3 className="font-semibold text-red-800 mb-1">Analysis Failed</h3>
-                                <p className="text-red-700 text-sm mb-3">{diagError || 'Something went wrong. Please check your connection and try again.'}</p>
-                                <button onClick={handleAnalyze} className="btn-primary text-sm py-2 px-4 min-h-[44px]">
+                                <h3 className="font-semibold text-danger-800 mb-1">Analysis Failed</h3>
+                                <p className="text-danger-700 text-sm mb-3">{diagError || 'Something went wrong. Please check your connection and try again.'}</p>
+                                <button onClick={handleAnalyze} className="btn-primary">
                                     Try Again
                                 </button>
                             </div>
@@ -696,11 +683,11 @@ const Diagnostic = () => {
                         {/* Degradation Warning */}
                         {degraded && (
                             <div
-                                className="flex items-center gap-3 p-4 bg-yellow-50 border border-yellow-200 rounded-xl animate-fade-in"
+                                className="alert-warning animate-fade-in"
                                 style={{ animationDelay: '0.1s' }}
                             >
-                                <Info className="w-5 h-5 text-yellow-600 flex-shrink-0" />
-                                <p className="text-sm text-yellow-800">
+                                <Info className="w-5 h-5 text-amber-700 flex-shrink-0" />
+                                <p>
                                     <span className="font-semibold">AI analysis was unavailable.</span> Showing keyword-based results which may be less accurate.
                                 </p>
                             </div>
@@ -711,19 +698,19 @@ const Diagnostic = () => {
                             className="card overflow-hidden animate-fade-in"
                             style={{ animationDelay: '0.2s' }}
                         >
-                            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-4 pb-4 border-b gap-3 sm:gap-4">
+                            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-4 pb-4 border-b border-gray-200 gap-3 sm:gap-4">
                                 <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                                    <ShieldAlert className="w-5 h-5 text-primary-600" />
+                                    <ShieldAlert className="w-5 h-5 text-primary-700" aria-hidden="true" />
                                     Diagnostic Report
                                 </h2>
                                 <div className="flex flex-row flex-wrap items-center sm:flex-col sm:items-end gap-x-3 gap-y-1 flex-shrink-0">
-                                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${getSeverityColor(results.severity)}`}>
+                                    <span className={`badge font-semibold uppercase tracking-wide ${getSeverityColor(results.severity)}`}>
                                         {results.severity} Severity
                                     </span>
                                     {urgencyMap[results.severity] && (() => {
                                         const u = urgencyMap[results.severity]
                                         return (
-                                            <span className="text-xs text-gray-500 flex items-center gap-1">
+                                            <span className="text-xs text-gray-600 flex items-center gap-1">
                                                 <u.Icon className={`w-3.5 h-3.5 ${u.iconClass}`} />
                                                 {u.text}
                                             </span>
@@ -735,7 +722,7 @@ const Diagnostic = () => {
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
                                 <div className="md:col-span-2 space-y-4 min-w-0">
                                     <div>
-                                        <p className="text-sm font-medium text-gray-500 uppercase mb-1">AI Summary</p>
+                                        <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1">AI Summary</p>
                                         <p className="text-gray-900 leading-relaxed font-medium">
                                             {results.diagnosticSummary || "We've analyzed your problem and identified matching trades."}
                                         </p>
@@ -743,24 +730,24 @@ const Diagnostic = () => {
 
                                     {/* Cost estimate */}
                                     {results.primaryTrade && costEstimates[results.primaryTrade.id] && (
-                                        <div className="flex items-center gap-2 px-3 py-2 bg-green-50 border border-green-100 rounded-xl">
-                                            <DollarSign className="w-4 h-4 text-green-600 flex-shrink-0" />
-                                            <span className="text-sm text-green-800">
+                                        <div className="flex items-center gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-xl">
+                                            <DollarSign className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                                            <span className="text-sm text-emerald-800">
                                                 Estimated cost: <span className="font-semibold">{costEstimates[results.primaryTrade.id]}</span>
                                             </span>
                                         </div>
                                     )}
 
                                     {results.safetyAdvice && results.safetyAdvice.length > 0 && (
-                                        <div className="bg-orange-50 border border-orange-100 rounded-xl p-4">
-                                            <p className="text-sm font-bold text-orange-800 flex items-center gap-2 mb-2">
+                                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                                            <p className="text-sm font-semibold text-amber-900 flex items-center gap-2 mb-2">
                                                 <Info className="w-4 h-4" />
                                                 Recommended Actions
                                             </p>
                                             <ul className="space-y-1">
                                                 {results.safetyAdvice.map((advice, i) => (
-                                                    <li key={i} className="text-sm text-orange-700 flex items-start gap-2">
-                                                        <span className="w-1 h-1 bg-orange-400 rounded-full mt-2 flex-shrink-0" />
+                                                    <li key={i} className="text-sm text-amber-900 flex items-start gap-2">
+                                                        <span className="w-1 h-1 bg-amber-500 rounded-full mt-2 flex-shrink-0" />
                                                         {advice}
                                                     </li>
                                                 ))}
@@ -769,15 +756,15 @@ const Diagnostic = () => {
                                     )}
 
                                     {results.requiresFollowUp && results.followUpQuestion && (
-                                        <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
-                                            <p className="text-sm font-bold text-blue-800 flex items-center gap-2 mb-2">
+                                        <div className="bg-primary-50 border border-primary-100 rounded-xl p-4">
+                                            <p className="text-sm font-semibold text-primary-900 flex items-center gap-2 mb-2">
                                                 <HelpCircle className="w-4 h-4" />
                                                 Need more info?
                                             </p>
-                                            <p className="text-sm text-blue-700 mb-3">{results.followUpQuestion}</p>
+                                            <p className="text-sm text-primary-800 mb-3">{results.followUpQuestion}</p>
                                             <button
                                                 onClick={() => setProblemText(prev => `${prev}\n\nRE: ${results.followUpQuestion}`)}
-                                                className="py-2 text-left text-xs font-bold text-blue-600 underline hover:text-blue-800"
+                                                className="link text-sm text-left py-2"
                                             >
                                                 Add clarification to my description
                                             </button>
@@ -786,25 +773,25 @@ const Diagnostic = () => {
                                 </div>
 
                                 <div className="space-y-4">
-                                    <p className="text-sm font-medium text-gray-500 uppercase">Recommended Trades</p>
+                                    <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Recommended Trades</p>
                                     {results.trades.length === 0 ? (
                                         <div className="text-center py-4 bg-gray-50 rounded-xl">
                                             <AlertCircle className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                                            <p className="text-xs text-gray-500">Unclear trade</p>
+                                            <p className="text-sm text-gray-600">Unclear trade</p>
                                         </div>
                                     ) : (
                                         <div className="space-y-2">
                                             {results.trades.map((trade, index) => (
                                                 <div
                                                     key={trade.id}
-                                                    className={`p-3 rounded-xl border ${index === 0 ? 'border-primary-200 bg-primary-50' : 'border-gray-100 bg-white'}`}
+                                                    className={`p-3 rounded-xl border ${index === 0 ? 'border-primary-200 bg-primary-50' : 'border-gray-200 bg-white'}`}
                                                 >
                                                     <div className="flex items-center justify-between gap-2">
                                                         <div className="flex items-center gap-2 min-w-0">
                                                             <TradeIcon tradeId={trade.id} size="w-6 h-6" />
                                                             <div className="min-w-0">
                                                                 <h4 className="text-sm font-bold text-gray-900">{trade.name}</h4>
-                                                                <p className="text-xs sm:text-[10px] text-gray-500 uppercase tracking-tighter">
+                                                                <p className="text-xs text-gray-600 uppercase tracking-wide">
                                                                     {index === 0 ? 'Primary' : 'Alternative'}
                                                                 </p>
                                                             </div>
@@ -819,10 +806,10 @@ const Diagnostic = () => {
                                                                     stroke="currentColor"
                                                                     strokeWidth="3"
                                                                     strokeDasharray={`${trade.confidence * 0.88} 88`}
-                                                                    className="text-primary-600 transition-all duration-1000"
+                                                                    className="text-primary-600 transition-[stroke-dasharray] duration-700 ease-out-quart"
                                                                 />
                                                             </svg>
-                                                            <span className="absolute inset-0 flex items-center justify-center text-xs font-bold">{trade.confidence}%</span>
+                                                            <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-gray-900 tabular">{trade.confidence}%</span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -840,7 +827,7 @@ const Diagnostic = () => {
                                 style={{ animationDelay: '0.3s' }}
                             >
                                 <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                                    <User className="w-5 h-5 text-primary-600" />
+                                    <User className="w-5 h-5 text-primary-700" aria-hidden="true" />
                                     {workers.some(worker => worker.diagnostic_fallback)
                                         ? 'Available Verified Professionals'
                                         : `Verified ${results.primaryTrade.name} Professionals`}
@@ -851,30 +838,30 @@ const Diagnostic = () => {
                                         {[...Array(4)].map((_, i) => <WorkerCardSkeleton key={i} />)}
                                     </div>
                                 ) : workers.length === 0 ? (
-                                    <div className="text-center py-8 sm:py-10 px-4 bg-gray-50 rounded-2xl border-2 border-dashed">
+                                    <div className="text-center py-8 sm:py-10 px-4 bg-gray-50 rounded-2xl border border-dashed border-gray-300">
                                         <div className="flex items-center justify-center gap-2 mb-4">
                                             <Users className="w-10 h-10 text-gray-300" />
-                                            <Search className="w-6 h-6 text-gray-200" />
+                                            <Search className="w-6 h-6 text-gray-300" />
                                         </div>
                                         <p className="text-gray-600 mb-1 font-medium">No verified workers found in this trade</p>
-                                        <p className="text-gray-400 text-sm mb-5">We're expanding our network. Try a broader search or check back later.</p>
+                                        <p className="text-gray-600 text-sm mb-5">We&apos;re expanding our network. Try a broader search or check back later.</p>
                                         <div className="flex flex-wrap justify-center gap-2">
                                             <a
                                                 href="/jobs"
-                                                className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 bg-primary-600 text-white text-sm font-semibold rounded-xl hover:bg-primary-700 transition-colors"
+                                                className="btn-primary"
                                             >
                                                 Browse all job listings
                                             </a>
                                             <button
                                                 onClick={() => { dispatch({ type: 'RESET' }); setTimeout(() => textareaRef.current?.focus(), 0) }}
-                                                className="min-h-[44px] px-4 py-2 bg-white border border-gray-200 text-gray-700 text-sm font-semibold rounded-xl hover:bg-gray-50 transition-colors"
+                                                className="btn-secondary"
                                             >
                                                 Try a different description
                                             </button>
                                         </div>
                                         {results.trades.length > 1 && (
                                             <div className="mt-5 sm:px-6">
-                                                <p className="text-sm text-gray-500 mb-2">These related workers might help:</p>
+                                                <p className="text-sm text-gray-600 mb-2">These related workers might help:</p>
                                                 <div className="flex flex-wrap justify-center gap-2">
                                                     {results.trades.slice(1).map((trade, i) => (
                                                         <button
@@ -883,7 +870,7 @@ const Diagnostic = () => {
                                                                 setProblemText(`I need help with a ${trade.name.toLowerCase()} problem: `)
                                                                 dispatch({ type: 'RESET' })
                                                             }}
-                                                            className="px-3 py-1.5 min-h-[44px] sm:min-h-0 bg-primary-50 text-primary-700 rounded-lg text-sm hover:bg-primary-100 transition-colors flex items-center gap-1"
+                                                            className="chip"
                                                         >
                                                             <TradeIcon tradeId={trade.id} size="w-4 h-4" />
                                                             {trade.name}
@@ -896,7 +883,7 @@ const Diagnostic = () => {
                                 ) : (
                                     <>
                                         {workers.some(worker => worker.diagnostic_fallback) && (
-                                            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                                            <div className="alert-warning mb-4">
                                                 No verified {results.primaryTrade.name.toLowerCase()} workers are currently listed, so these are other verified workers available on PESO Connect.
                                             </div>
                                         )}
@@ -904,21 +891,21 @@ const Diagnostic = () => {
                                             {workers.map((worker, wIdx) => (
                                             <div
                                                 key={worker.id}
-                                                className="group relative flex flex-col p-4 bg-white border border-gray-100 rounded-2xl hover:border-primary-300 hover:shadow-lg hover:shadow-primary-500/10 transition-all animate-fade-in"
+                                                className="relative flex flex-col p-4 bg-white border border-gray-200 rounded-2xl shadow-xs animate-fade-in"
                                                 style={{ animationDelay: `${0.35 + wIdx * 0.07}s` }}
                                             >
                                                 <div className="flex items-center gap-3 sm:gap-4 mb-3">
-                                                    <div className="w-12 h-12 bg-gradient-to-br from-primary-400 to-primary-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-inner flex-shrink-0">
+                                                    <div className="w-12 h-12 bg-primary-700 rounded-full flex items-center justify-center text-white font-bold text-lg flex-shrink-0" aria-hidden="true">
                                                         {worker.name?.charAt(0).toUpperCase() || 'W'}
                                                     </div>
                                                     <div className="flex-1 min-w-0">
                                                         <div className="flex items-center gap-2 flex-wrap">
                                                             <p className="font-bold text-gray-900 truncate">{worker.name}</p>
-                                                            <CheckCircle className="w-4 h-4 text-green-500 fill-current flex-shrink-0" />
+                                                            <CheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" aria-label="Verified" />
                                                         </div>
                                                         {/* Availability dot */}
-                                                        <span className="inline-flex items-center gap-1 text-xs text-green-600 mt-0.5">
-                                                            <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                                                        <span className="inline-flex items-center gap-1 text-xs text-emerald-700 mt-0.5">
+                                                            <span className="w-2 h-2 bg-emerald-500 rounded-full" aria-hidden="true" />
                                                             Available
                                                         </span>
                                                     </div>
@@ -926,7 +913,7 @@ const Diagnostic = () => {
 
                                                 {/* "New on PESO Connect" badge */}
                                                 <div className="mb-2">
-                                                    <span className="px-2 py-0.5 bg-primary-50 text-primary-600 text-xs sm:text-[10px] font-bold rounded-full">
+                                                    <span className="badge badge-info">
                                                         New on PESO Connect
                                                     </span>
                                                 </div>
@@ -934,12 +921,12 @@ const Diagnostic = () => {
                                                 {/* Skills — up to 4 */}
                                                 <div className="flex flex-wrap gap-1 mb-3">
                                                     {worker.skills?.slice(0, 4).map((skill, i) => (
-                                                        <span key={i} className="px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded text-xs sm:text-[10px] uppercase font-bold">
+                                                        <span key={i} className="badge badge-neutral">
                                                             {skill}
                                                         </span>
                                                     ))}
                                                     {worker.skills?.length > 4 && (
-                                                        <span className="text-xs sm:text-[10px] text-gray-400 font-medium self-center">+{worker.skills.length - 4} more</span>
+                                                        <span className="text-xs text-gray-600 font-medium self-center">+{worker.skills.length - 4} more</span>
                                                     )}
                                                 </div>
 
@@ -947,7 +934,8 @@ const Diagnostic = () => {
                                                 <button
                                                     onClick={() => handleMessageWorker(worker)}
                                                     disabled={messagingWorker === worker.id}
-                                                    className="w-full flex items-center justify-center gap-2 py-2.5 bg-gradient-to-r from-primary-500 to-primary-700 text-white text-sm font-semibold rounded-xl hover:from-primary-600 hover:to-primary-800 transition-all shadow-md shadow-primary-500/20 disabled:opacity-50"
+                                                    aria-busy={messagingWorker === worker.id}
+                                                    className="btn-primary w-full mt-auto"
                                                 >
                                                     {messagingWorker === worker.id ? (
                                                         <>
@@ -963,7 +951,7 @@ const Diagnostic = () => {
                                                 </button>
                                                 <button
                                                     onClick={() => navigate(`/profile/${worker.id}`)}
-                                                    className="mt-1 py-2 text-sm text-primary-600 hover:text-primary-700 font-medium text-center w-full"
+                                                    className="btn-ghost w-full mt-1"
                                                 >
                                                     View Profile
                                                 </button>
@@ -983,35 +971,38 @@ const Diagnostic = () => {
                         <h2 className="text-lg font-semibold text-gray-900 mb-4">Available Services</h2>
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 sm:gap-3">
                             {Object.entries(tradeKeywords).map(([id, trade]) => (
-                                <div
+                                <button
+                                    type="button"
                                     key={id}
-                                    className="relative text-center p-3 sm:p-4 bg-gray-50 rounded-2xl hover:shadow-md transition-all border border-transparent hover:border-primary-100 group cursor-pointer hover:scale-105"
+                                    className="relative flex flex-col items-center text-center p-3 sm:p-4 bg-gray-50 rounded-xl border border-gray-200 transition-[border-color,background-color,box-shadow] duration-150 hover:border-gray-300 hover:shadow-raised"
                                     style={{
                                         backgroundColor: hoveredTrade === id ? tradeHoverBg[trade.color] : undefined,
                                     }}
                                     onMouseEnter={() => setHoveredTrade(id)}
                                     onMouseLeave={() => setHoveredTrade(null)}
+                                    onFocus={() => setHoveredTrade(id)}
+                                    onBlur={() => setHoveredTrade(null)}
                                     onClick={() => {
                                         setProblemText(`I have a ${trade.name.toLowerCase()} issue: `)
                                         setTimeout(() => textareaRef.current?.focus(), 0)
                                     }}
                                     title={tradeDescriptions[id]}
                                 >
-                                    <div className="flex justify-center mb-2 group-hover:scale-110 transition-transform">
+                                    <span className="flex justify-center mb-2" aria-hidden="true">
                                         <TradeIcon tradeId={id} size="w-8 h-8" />
-                                    </div>
-                                    <p className="text-xs font-bold text-gray-900">{trade.name}</p>
+                                    </span>
+                                    <span className="block text-sm font-semibold text-gray-900">{trade.name}</span>
                                     {/* Worker count badge */}
-                                    <span className="mt-1 inline-block px-1.5 py-0.5 bg-white border border-gray-200 text-xs sm:text-[10px] text-gray-500 font-medium rounded-full">
+                                    <span className="mt-1 badge badge-neutral bg-white">
                                         {formatWorkerCount(id)}
                                     </span>
                                     {/* Tooltip description */}
                                     {hoveredTrade === id && (
-                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs sm:text-[10px] rounded-lg w-max max-w-[10rem] sm:max-w-none text-center sm:whitespace-nowrap z-10 pointer-events-none animate-fade-in">
+                                        <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded-lg w-max max-w-[10rem] sm:max-w-none text-center sm:whitespace-nowrap z-popover pointer-events-none animate-fade-in" aria-hidden="true">
                                             {tradeDescriptions[id]}
-                                        </div>
+                                        </span>
                                     )}
-                                </div>
+                                </button>
                             ))}
                         </div>
                     </div>

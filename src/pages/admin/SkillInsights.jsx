@@ -3,10 +3,10 @@ import { TrendingUp, AlertTriangle, Sparkles, Loader2, RefreshCw, BarChart2, Zap
 import { supabase } from '../../config/supabase'
 
 const SOURCE_META = {
-  deterministic: { label: 'Course-based',   icon: BookOpen,   color: 'text-blue-400',    bg: 'bg-blue-500/10',    border: 'border-blue-500/20' },
-  ai_enrichment: { label: 'Work Experience', icon: Zap,        color: 'text-violet-400',  bg: 'bg-violet-500/10',  border: 'border-violet-500/20' },
-  demand_side:   { label: 'Market Demand',   icon: TrendingUp, color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20' },
-  ai_deep_scan:  { label: 'AI Deep Scan',    icon: Sparkles,   color: 'text-pink-400',    bg: 'bg-pink-500/10',    border: 'border-pink-500/20' },
+  deterministic: { label: 'Course-based',   icon: BookOpen,   color: 'text-primary-700', bg: 'bg-primary-50', border: 'border-primary-100' },
+  ai_enrichment: { label: 'Work Experience', icon: Zap,        color: 'text-accent-800',  bg: 'bg-accent-50',  border: 'border-accent-200' },
+  demand_side:   { label: 'Market Demand',   icon: TrendingUp, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+  ai_deep_scan:  { label: 'AI Deep Scan',    icon: Sparkles,   color: 'text-amber-800',   bg: 'bg-accent-50',  border: 'border-accent-200' },
 }
 
 const GAP_THRESHOLD = 50 // supply at or below this % of demand = skill gap
@@ -52,16 +52,16 @@ export function findSkillGaps(skills) {
       a.skill_name.localeCompare(b.skill_name))
 }
 
-function StatCard({ icon: Icon, label, value, sub, color = 'text-indigo-400', bg = 'bg-indigo-500/10' }) {
+function StatCard({ icon: Icon, label, value, sub, color = 'text-primary-700', bg = 'bg-primary-50' }) {
   return (
-    <div className="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
+    <div className="bg-white border border-gray-200 rounded-2xl shadow-card p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
       <div className={`w-12 h-12 ${bg} rounded-xl flex items-center justify-center flex-shrink-0`}>
-        <Icon className={`w-6 h-6 ${color}`} />
+        <Icon className={`w-6 h-6 ${color}`} aria-hidden="true" />
       </div>
       <div className="min-w-0">
-        <p className="text-2xl font-bold text-white">{value}</p>
-        <p className="text-sm font-medium text-slate-300">{label}</p>
-        {sub && <p className="text-xs text-slate-500 mt-0.5">{sub}</p>}
+        <p className="text-2xl font-bold text-gray-900 tabular">{value}</p>
+        <p className="text-sm font-medium text-gray-700">{label}</p>
+        {sub && <p className="text-xs text-gray-600 mt-0.5">{sub}</p>}
       </div>
     </div>
   )
@@ -69,14 +69,14 @@ function StatCard({ icon: Icon, label, value, sub, color = 'text-indigo-400', bg
 
 function GapBar({ demand, supply }) {
   const supplyPct = Math.min(100, Math.round((supply / Math.max(demand, 1)) * 100))
-  const fillColor = supplyPct < 30 ? 'bg-red-500' : supplyPct < 60 ? 'bg-amber-500' : 'bg-emerald-500'
+  const fillColor = supplyPct < 30 ? 'bg-danger-500' : supplyPct < 60 ? 'bg-amber-500' : 'bg-emerald-500'
   return (
     <div className="flex items-center gap-2 mt-1.5">
-      {/* Single track: indigo background = demand, colored fill = supply coverage */}
-      <div className="flex-1 h-1.5 bg-indigo-500/20 rounded-full overflow-hidden">
-        <div className={`h-full rounded-full transition-all ${fillColor}`} style={{ width: `${supplyPct}%` }} />
+      {/* Single track: primary tint background = demand, colored fill = supply coverage */}
+      <div className="flex-1 h-1.5 bg-primary-100 rounded-full overflow-hidden">
+        <div className={`h-full rounded-full transition-[width] duration-500 ease-out-quart ${fillColor}`} style={{ width: `${supplyPct}%` }} />
       </div>
-      <span className="text-xs text-slate-500 w-8 text-right flex-shrink-0">{supplyPct}%</span>
+      <span className="text-xs text-gray-600 tabular w-8 text-right flex-shrink-0">{supplyPct}%</span>
     </div>
   )
 }
@@ -122,7 +122,7 @@ export default function SkillInsights() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24 sm:py-40">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
+        <Loader2 className="w-8 h-8 animate-spin text-primary-700" aria-label="Loading skill insights" />
       </div>
     )
   }
@@ -130,11 +130,11 @@ export default function SkillInsights() {
   if (error) {
     return (
       <div className="flex flex-col items-center justify-center py-20 sm:py-32 px-4 text-center">
-        <AlertTriangle className="w-10 h-10 text-amber-400 mb-3" />
-        <p className="text-slate-300 font-semibold mb-1">Could not load insights</p>
-        <p className="text-slate-500 text-sm mb-4 max-w-sm">{error}</p>
-        <button onClick={fetchData} className="flex items-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors">
-          <RefreshCw className="w-4 h-4" /> Retry
+        <AlertTriangle className="w-10 h-10 text-amber-600 mb-3" aria-hidden="true" />
+        <p className="text-gray-900 font-semibold mb-1">Could not load insights</p>
+        <p className="text-gray-600 text-sm mb-4 max-w-sm">{error}</p>
+        <button type="button" onClick={fetchData} className="btn-primary btn-sm">
+          <RefreshCw className="w-4 h-4" aria-hidden="true" /> Retry
         </button>
       </div>
     )
@@ -149,25 +149,26 @@ export default function SkillInsights() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
-            <Sparkles className="w-6 h-6 text-indigo-400 flex-shrink-0" />
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <Sparkles className="w-6 h-6 text-primary-700 flex-shrink-0" aria-hidden="true" />
             Skill Insights
           </h2>
-          <p className="text-slate-400 text-sm mt-1">
+          <p className="text-gray-600 text-sm mt-1">
             Labor market intelligence for San Carlos City — employer demand vs. verified jobseeker skills.
           </p>
         </div>
         <button
+          type="button"
           onClick={fetchData}
-          className="self-start sm:self-auto flex-shrink-0 flex items-center gap-2 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm transition-colors border border-slate-700"
+          className="btn-secondary btn-sm self-start sm:self-auto flex-shrink-0"
         >
-          <RefreshCw className="w-4 h-4" /> Refresh
+          <RefreshCw className="w-4 h-4" aria-hidden="true" /> Refresh
         </button>
       </div>
 
       {refreshFailed && (
-        <div className="flex items-start sm:items-center gap-2 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-sm">
-          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 sm:mt-0" />
+        <div className="alert-warning">
+          <AlertTriangle className="w-5 h-5 flex-shrink-0 text-amber-700" aria-hidden="true" />
           Demand data could not be refreshed, so the figures below may be out of date.
         </div>
       )}
@@ -179,47 +180,47 @@ export default function SkillInsights() {
           label="Skills tracked (demand)"
           value={insights.length}
           sub="from postings accepting applications"
-          color="text-indigo-400"
-          bg="bg-indigo-500/10"
+          color="text-primary-700"
+          bg="bg-primary-50"
         />
         <StatCard
           icon={AlertTriangle}
           label="Skill gaps detected"
           value={gapSkills.length}
           sub={`no supply, or ≤ ${GAP_THRESHOLD}% of demand`}
-          color="text-amber-400"
-          bg="bg-amber-500/10"
+          color="text-amber-700"
+          bg="bg-amber-50"
         />
         <StatCard
           icon={Target}
           label="Total skill acceptances"
           value={totalAccepted}
           sub="logged via telemetry"
-          color="text-emerald-400"
-          bg="bg-emerald-500/10"
+          color="text-emerald-700"
+          bg="bg-emerald-50"
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {/* ── Hottest Skills ── */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+        <div className="bg-white border border-gray-200 rounded-2xl shadow-card p-4 sm:p-6">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-4">
-            <TrendingUp className="w-5 h-5 text-indigo-400" />
-            <h3 className="text-base font-semibold text-white">Hottest Skills</h3>
-            <span className="w-full sm:w-auto sm:ml-auto text-xs text-slate-500">Top 10 by employer demand</span>
+            <TrendingUp className="w-5 h-5 text-primary-700" aria-hidden="true" />
+            <h3 className="text-base font-semibold text-gray-900">Hottest Skills</h3>
+            <span className="w-full sm:w-auto sm:ml-auto text-xs text-gray-600">Top 10 by employer demand</span>
           </div>
           {top10.length === 0 ? (
-            <p className="text-slate-500 text-sm text-center py-8">No postings are accepting applications right now. Demand only counts open jobs with vacancies and a deadline that has not passed.</p>
+            <p className="text-gray-600 text-sm text-center py-8">No postings are accepting applications right now. Demand only counts open jobs with vacancies and a deadline that has not passed.</p>
           ) : (
             <ol className="space-y-2">
               {top10.map((s, i) => (
                 <li key={getInsightKey(s)} className="flex items-center gap-3">
-                  <span className="w-5 text-center text-xs font-bold text-slate-600">{i + 1}</span>
+                  <span className="w-5 text-center text-xs font-bold text-gray-500 tabular">{i + 1}</span>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium text-slate-200 truncate">{s.skill_name}</span>
-                      <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0 text-xs text-slate-500">
-                        <span className="text-indigo-400 font-semibold">{s.demand_count} jobs</span>
+                      <span className="text-sm font-medium text-gray-900 truncate">{s.skill_name}</span>
+                      <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0 text-xs text-gray-600 tabular">
+                        <span className="text-primary-700 font-semibold">{s.demand_count} jobs</span>
                         <span>{s.supply_count} jobseekers</span>
                       </div>
                     </div>
@@ -229,25 +230,25 @@ export default function SkillInsights() {
               ))}
             </ol>
           )}
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
-            <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded-full bg-indigo-500/40 inline-block" /> Demand track</span>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+            <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded-full bg-primary-100 inline-block" /> Demand track</span>
             <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded-full bg-emerald-500 inline-block" /> ≥60% supply</span>
             <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded-full bg-amber-500 inline-block" /> 30–59%</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded-full bg-red-500 inline-block" /> &lt;30%</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded-full bg-danger-500 inline-block" /> &lt;30%</span>
           </div>
         </div>
 
         {/* ── Skill Gap Warnings ── */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+        <div className="bg-white border border-gray-200 rounded-2xl shadow-card p-4 sm:p-6">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-4">
-            <AlertTriangle className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-semibold text-white">Skill Gap Warnings</h3>
-            <span className="w-full sm:w-auto sm:ml-auto text-xs text-slate-500">
+            <AlertTriangle className="w-5 h-5 text-amber-600" aria-hidden="true" />
+            <h3 className="text-base font-semibold text-gray-900">Skill Gap Warnings</h3>
+            <span className="w-full sm:w-auto sm:ml-auto text-xs text-gray-600">
               {gapSkills.length > 10 ? `Showing 10 of ${gapSkills.length}` : 'Demand outstrips supply'}
             </span>
           </div>
           {gapSkills.length === 0 ? (
-            <p className="text-slate-500 text-sm text-center py-8">
+            <p className="text-gray-600 text-sm text-center py-8">
               {insights.length === 0
                 ? 'Nothing to compare yet — no postings are currently accepting applications.'
                 : 'No significant gaps detected. Supply is keeping up with demand.'}
@@ -256,16 +257,16 @@ export default function SkillInsights() {
             <ul className="space-y-2.5">
               {gapSkills.slice(0, 10).map(s => {
                 const ratio = Number(s.gap_ratio)
-                const severity = ratio < 20 ? 'text-red-400' : ratio < 40 ? 'text-amber-400' : 'text-yellow-400'
-                const badge = ratio < 20 ? 'bg-red-500/15 text-red-400 border-red-500/25' : ratio < 40 ? 'bg-amber-500/15 text-amber-400 border-amber-500/25' : 'bg-yellow-500/15 text-yellow-400 border-yellow-500/25'
+                const severity = ratio < 20 ? 'text-danger-600' : ratio < 40 ? 'text-amber-600' : 'text-yellow-600'
+                const badge = ratio < 20 ? 'badge-error' : ratio < 40 ? 'badge-warning' : 'bg-yellow-50 text-yellow-800 ring-yellow-600/25'
                 return (
-                  <li key={getInsightKey(s)} className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50">
-                    <AlertTriangle className={`w-4 h-4 flex-shrink-0 ${severity}`} />
+                  <li key={getInsightKey(s)} className="flex items-center gap-3 p-2.5 rounded-xl bg-gray-50 border border-gray-200">
+                    <AlertTriangle className={`w-4 h-4 flex-shrink-0 ${severity}`} aria-hidden="true" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-200 truncate">{s.skill_name}</p>
-                      <p className="text-xs text-slate-500 break-words">{s.demand_count} jobs want it · {s.supply_count} jobseekers have it</p>
+                      <p className="text-sm font-medium text-gray-900 truncate">{s.skill_name}</p>
+                      <p className="text-xs text-gray-600 break-words">{s.demand_count} jobs want it · {s.supply_count} jobseekers have it</p>
                     </div>
-                    <span className={`flex-shrink-0 text-xs font-bold px-2 py-0.5 rounded-full border ${badge}`}>
+                    <span className={`badge flex-shrink-0 font-semibold tabular ${badge}`}>
                       {ratio}%
                     </span>
                   </li>
@@ -277,37 +278,37 @@ export default function SkillInsights() {
       </div>
 
       {/* ── Telemetry Performance ── */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+      <div className="bg-white border border-gray-200 rounded-2xl shadow-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-5">
-          <Zap className="w-5 h-5 text-violet-400" />
-          <h3 className="text-base font-semibold text-white">Suggestion Effectiveness</h3>
-          <span className="w-full sm:w-auto sm:ml-auto text-xs text-slate-500">Which layer drives the most skill acceptances</span>
+          <Zap className="w-5 h-5 text-accent-800" aria-hidden="true" />
+          <h3 className="text-base font-semibold text-gray-900">Suggestion Effectiveness</h3>
+          <span className="w-full sm:w-auto sm:ml-auto text-xs text-gray-600">Which layer drives the most skill acceptances</span>
         </div>
         {sourceStats.length === 0 ? (
-          <p className="text-slate-500 text-sm text-center py-6">No telemetry recorded yet. Data will appear after jobseekers click skill suggestions during registration.</p>
+          <p className="text-gray-600 text-sm text-center py-6">No telemetry recorded yet. Data will appear after jobseekers click skill suggestions during registration.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {Object.keys(SOURCE_META).map(src => {
               const meta = SOURCE_META[src]
-              const barColor = { deterministic: 'bg-blue-500', ai_enrichment: 'bg-violet-500', demand_side: 'bg-emerald-500', ai_deep_scan: 'bg-pink-500' }
+              const barColor = { deterministic: 'bg-primary-700', ai_enrichment: 'bg-accent-500', demand_side: 'bg-emerald-500', ai_deep_scan: 'bg-accent-500' }
               const row = sourceStats.find(r => r.source === src)
               const count = row ? Number(row.total_accepted) : 0
               const pct = totalAccepted > 0 ? Math.round((count / totalAccepted) * 100) : 0
               return (
                 <div key={src} className={`rounded-xl border ${meta.border} ${meta.bg} p-4`}>
                   <div className="flex items-center gap-2 mb-3">
-                    <meta.icon className={`w-4 h-4 ${meta.color}`} />
+                    <meta.icon className={`w-4 h-4 ${meta.color}`} aria-hidden="true" />
                     <span className={`text-sm font-semibold ${meta.color}`}>{meta.label}</span>
                   </div>
-                  <p className="text-2xl sm:text-3xl font-bold text-white mb-1">{count.toLocaleString()}</p>
-                  <p className="text-xs text-slate-400">acceptances</p>
-                  <div className="mt-3 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                  <p className="text-2xl sm:text-3xl font-bold text-gray-900 tabular mb-1">{count.toLocaleString()}</p>
+                  <p className="text-xs text-gray-600">acceptances</p>
+                  <div className="mt-3 h-1.5 bg-white/80 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all ${barColor[src]}`}
+                      className={`h-full rounded-full transition-[width] duration-500 ease-out-quart ${barColor[src]}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <p className="text-xs text-slate-500 mt-1.5">{pct}% of total</p>
+                  <p className="text-xs text-gray-600 mt-1.5 tabular">{pct}% of total</p>
                 </div>
               )
             })}

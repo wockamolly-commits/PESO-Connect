@@ -98,5 +98,6 @@ Test files live next to source (`*.test.jsx`/`*.test.js`). `src/test/setup.js` w
 - Firebase migration is complete. `src/config/firebase.js` may still exist but nothing should import it — always use `src/config/supabase.js`.
 - **School pair**: never write `school_id` or `school_name` on their own. Call `resolveSchoolPair()` right before saving and write both values it returns (see Architecture → Database → Schools).
 - **KYC**: never update verification columns, `kyc_*`, `credentials_*` or `users.role` from the client, or from a function that lets a client pick the values. Go through `kyc_apply_decision` / `admin_kyc_decide` / the system RPCs, and wrap any new system UPDATE in `kyc_system_begin()` / `kyc_system_end()`.
+- **UI**: use the design system in `DESIGN.md` (classes in `src/index.css`, `<Select>` / `<Modal>` in `src/components/common`); no ad-hoc button/field styling, no native `<select>` unless a test or optgroup needs it. Admin uses the same light theme. Gallery: `/dev/design-system` (dev only).
 - Every route in `App.jsx` is individually wrapped in `<ErrorBoundary>` — keep that pattern when adding new routes.
 - After any mutation of a user's own profile, call `fetchUserData(user.id)` from `AuthContext` so the merged cache + localStorage stay current.

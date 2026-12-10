@@ -36,7 +36,7 @@ const formatScalar = (value) => {
 const renderStructuredValue = (field, value, signedUrls) => {
     if (field === 'vocational_training') {
         const trainings = Array.isArray(value) ? value : []
-        if (!trainings.length) return <p className="text-sm text-slate-500">No entries</p>
+        if (!trainings.length) return <p className="text-sm text-gray-600">No entries</p>
 
         return (
             <div className="space-y-2">
@@ -44,21 +44,21 @@ const renderStructuredValue = (field, value, signedUrls) => {
                     const certificatePath = training?.certificate_path?.trim()
                     const href = certificatePath ? signedUrls[certificatePath] : ''
                     return (
-                        <div key={`${training?.course || 'training'}-${index}`} className="rounded-xl border border-slate-700/70 bg-slate-900/70 p-3">
-                            <p className="text-sm font-medium text-slate-100 break-words">
+                        <div key={`${training?.course || 'training'}-${index}`} className="rounded-xl border border-gray-200 bg-white p-3">
+                            <p className="text-sm font-medium text-gray-900 break-words">
                                 {training?.course || 'Untitled training'} {training?.institution ? `— ${training.institution}` : ''}
                             </p>
                             {training?.certificate_level && (
-                                <p className="mt-1 text-xs text-slate-400">Certificate: {training.certificate_level}</p>
+                                <p className="mt-1 text-xs text-gray-600">Certificate: {training.certificate_level}</p>
                             )}
                             {certificatePath && (
                                 <a
                                     href={href || '#'}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className={`mt-2 inline-flex items-center gap-1.5 text-xs ${href ? 'text-emerald-300 hover:text-emerald-200 hover:underline' : 'text-slate-500'}`}
+                                    className={`mt-2 inline-flex items-center gap-1.5 text-xs ${href ? 'link' : 'text-gray-600'}`}
                                 >
-                                    <FileText className="h-3 w-3" />
+                                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                                     {href ? 'View certificate' : 'Certificate path saved'}
                                 </a>
                             )}
@@ -71,15 +71,15 @@ const renderStructuredValue = (field, value, signedUrls) => {
 
     if (field === 'professional_licenses' || field === 'work_experiences') {
         const items = Array.isArray(value) ? value : []
-        if (!items.length) return <p className="text-sm text-slate-500">No entries</p>
+        if (!items.length) return <p className="text-sm text-gray-600">No entries</p>
 
         return (
             <div className="space-y-2">
                 {items.map((item, index) => (
-                    <div key={index} className="rounded-xl border border-slate-700/70 bg-slate-900/70 p-3 text-sm text-slate-200 break-words">
+                    <div key={index} className="rounded-xl border border-gray-200 bg-white p-3 text-sm text-gray-800 break-words">
                         {Object.entries(item || {}).map(([key, itemValue]) => (
                             <p key={key}>
-                                <span className="text-slate-400">{key.replace(/_/g, ' ')}:</span> {formatScalar(itemValue)}
+                                <span className="text-gray-600">{key.replace(/_/g, ' ')}:</span> {formatScalar(itemValue)}
                             </p>
                         ))}
                     </div>
@@ -88,7 +88,7 @@ const renderStructuredValue = (field, value, signedUrls) => {
         )
     }
 
-    return <p className="text-sm text-slate-200 whitespace-pre-wrap break-words">{formatScalar(value)}</p>
+    return <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">{formatScalar(value)}</p>
 }
 
 const ReverificationQueue = ({
@@ -144,11 +144,11 @@ const ReverificationQueue = ({
     return (
         <div className="animate-fade-in">
             <div className="mb-6">
-                <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">Re-verification Queue</h2>
-                <p className="text-slate-400 text-sm">Review verified profiles that changed watched identity or credential fields.</p>
+                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1">Re-verification Queue</h2>
+                <p className="text-gray-600 text-sm">Review verified profiles that changed watched identity or credential fields.</p>
             </div>
 
-            <div className="mb-6 flex flex-wrap gap-2 sm:gap-3">
+            <div role="tablist" aria-label="Profile type" className="tab-list mb-6">
                 {TABS.map((tab) => {
                     const count = queueItems.filter((item) => item.roleLabel === tab.id).length
                     const isActive = activeTab === tab.id
@@ -156,16 +156,14 @@ const ReverificationQueue = ({
                         <button
                             key={tab.id}
                             type="button"
+                            role="tab"
+                            aria-selected={isActive}
                             onClick={() => setActiveTab(tab.id)}
-                            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 text-sm font-medium transition-colors ${
-                                isActive
-                                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                                    : 'border-slate-700 bg-slate-900/60 text-slate-300 hover:border-slate-600'
-                            }`}
+                            className="tab"
                         >
-                            <tab.icon className="h-4 w-4" />
+                            <tab.icon className={`h-4 w-4 ${isActive ? 'text-primary-700' : 'text-gray-500'}`} aria-hidden="true" />
                             {tab.label}
-                            <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{count}</span>
+                            <span className={`rounded-md px-1.5 py-0.5 text-xs tabular ${isActive ? 'bg-primary-50 text-primary-800' : 'bg-white/70 text-gray-600'}`}>{count}</span>
                         </button>
                     )
                 })}
@@ -173,9 +171,9 @@ const ReverificationQueue = ({
 
             <div className="space-y-4">
                 {filteredItems.length === 0 ? (
-                    <div className="rounded-2xl border border-slate-800 bg-slate-900/70 px-4 sm:px-6 py-14 text-center">
-                        <RefreshCw className="mx-auto mb-3 h-10 w-10 text-slate-700" />
-                        <p className="text-slate-400 font-medium">No pending re-verification items.</p>
+                    <div className="rounded-2xl border border-gray-200 bg-white px-4 sm:px-6 py-14 text-center">
+                        <RefreshCw className="mx-auto mb-3 h-10 w-10 text-gray-400" aria-hidden="true" />
+                        <p className="text-gray-600 font-medium">No pending re-verification items.</p>
                     </div>
                 ) : (
                     filteredItems.map((item) => {
@@ -189,23 +187,24 @@ const ReverificationQueue = ({
                             : item.display_name || item.name || item.email
 
                         return (
-                            <div key={item.id} className="rounded-2xl border border-slate-800 bg-slate-900/80 overflow-hidden">
+                            <div key={item.id} className="rounded-2xl border border-gray-200 bg-white shadow-card overflow-hidden">
                                 <button
                                     type="button"
                                     onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                                    className="flex w-full flex-col items-start gap-3 p-4 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5"
+                                    aria-expanded={isExpanded}
+                                    className="flex w-full flex-col items-start gap-3 p-4 text-left transition-colors hover:bg-gray-50 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5"
                                 >
                                     <div className="min-w-0 max-w-full">
-                                        <p className="truncate font-semibold text-slate-100">{title}</p>
-                                        <p className="text-sm text-slate-500">
+                                        <p className="truncate font-semibold text-gray-900">{title}</p>
+                                        <p className="text-sm text-gray-600">
                                             Flagged {item.updated_at ? new Date(item.updated_at).toLocaleString() : 'recently'}
                                         </p>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                                         <PendingReverificationBadge />
                                         {item.is_verified && (
-                                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-300">
-                                                <CheckCircle className="h-3 w-3" />
+                                            <span className="badge badge-success">
+                                                <CheckCircle className="h-3 w-3" aria-hidden="true" />
                                                 Verified
                                             </span>
                                         )}
@@ -213,13 +212,14 @@ const ReverificationQueue = ({
                                 </button>
 
                                 {isExpanded && (
-                                    <div className="border-t border-slate-800 px-4 pb-5 pt-5 sm:px-5">
+                                    <div className="border-t border-gray-200 px-4 pb-5 pt-5 sm:px-5">
                                         <div className="mb-5 flex flex-wrap gap-3">
                                             <button
                                                 type="button"
                                                 onClick={() => onApprove(item)}
                                                 disabled={actionLoading === item.id}
-                                                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 min-h-[44px] text-sm sm:flex-none sm:py-2 sm:min-h-0 font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                                                aria-busy={actionLoading === item.id}
+                                                className="btn-success btn-sm flex-1 sm:flex-none"
                                             >
                                                 {actionLoading === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
                                                 Approve
@@ -228,7 +228,7 @@ const ReverificationQueue = ({
                                                 type="button"
                                                 onClick={() => onReject(item)}
                                                 disabled={actionLoading === item.id}
-                                                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-600/85 px-4 py-2.5 min-h-[44px] text-sm sm:flex-none sm:py-2 sm:min-h-0 font-medium text-white hover:bg-red-500 disabled:opacity-50"
+                                                className="btn-danger-soft btn-sm flex-1 sm:flex-none"
                                             >
                                                 <XCircle className="h-4 w-4" />
                                                 Reject
@@ -238,7 +238,7 @@ const ReverificationQueue = ({
                                                     type="button"
                                                     onClick={() => onRevoke(item)}
                                                     disabled={actionLoading === item.id}
-                                                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 min-h-[44px] text-sm sm:flex-none sm:py-2 sm:min-h-0 font-medium text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
+                                                    className="btn-secondary btn-sm flex-1 sm:flex-none"
                                                 >
                                                     <RefreshCw className="h-4 w-4" />
                                                     Revoke
@@ -247,26 +247,26 @@ const ReverificationQueue = ({
                                         </div>
 
                                         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                            <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-950/60 p-3 sm:p-4">
-                                                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Before (verified snapshot)</p>
+                                            <div className="min-w-0 rounded-2xl border border-gray-200 bg-gray-50 p-3 sm:p-4">
+                                                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-600">Before (verified snapshot)</p>
                                                 <div className="space-y-4">
                                                     {changedFields.map(({ field, before }) => (
                                                         <div key={`before-${field}`}>
-                                                            <p className="mb-2 text-sm font-medium text-slate-200">{FIELD_LABELS[field] || field}</p>
+                                                            <p className="mb-2 text-sm font-medium text-gray-900">{FIELD_LABELS[field] || field}</p>
                                                             {renderStructuredValue(field, before, signedUrls)}
                                                         </div>
                                                     ))}
                                                 </div>
                                             </div>
 
-                                            <div className="min-w-0 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-3 sm:p-4">
-                                                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-amber-300">After (current profile)</p>
+                                            <div className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50 p-3 sm:p-4">
+                                                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-amber-800">After (current profile)</p>
                                                 <div className="space-y-4">
                                                     {changedFields.length === 0 ? (
-                                                        <p className="text-sm text-slate-400">No changed watched fields were detected.</p>
+                                                        <p className="text-sm text-gray-600">No changed watched fields were detected.</p>
                                                     ) : changedFields.map(({ field, after }) => (
                                                         <div key={`after-${field}`}>
-                                                            <p className="mb-2 text-sm font-medium text-slate-100">{FIELD_LABELS[field] || field}</p>
+                                                            <p className="mb-2 text-sm font-medium text-gray-900">{FIELD_LABELS[field] || field}</p>
                                                             {renderStructuredValue(field, after, signedUrls)}
                                                         </div>
                                                     ))}

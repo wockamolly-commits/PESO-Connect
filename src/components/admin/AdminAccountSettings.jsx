@@ -83,137 +83,153 @@ const AdminAccountSettings = () => {
             {/* Header */}
             <div className="mb-6 sm:mb-8">
                 <div className="flex items-center gap-3 mb-2">
-                    <div className="w-10 h-10 flex-shrink-0 bg-indigo-500/15 rounded-xl flex items-center justify-center">
-                        <Settings className="w-5 h-5 text-indigo-400" />
+                    <div className="w-10 h-10 flex-shrink-0 bg-primary-50 rounded-xl flex items-center justify-center">
+                        <Settings className="w-5 h-5 text-primary-700" aria-hidden="true" />
                     </div>
                     <div>
-                        <h2 className="text-xl sm:text-2xl font-bold text-white">Account Settings</h2>
-                        <p className="text-sm text-slate-500">Manage your admin profile and security</p>
+                        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Account Settings</h2>
+                        <p className="text-sm text-gray-600">Manage your admin profile and security</p>
                     </div>
                 </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
                 {/* Profile Section */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6">
+                <section className="card" aria-labelledby="admin-settings-name-heading">
                     <div className="flex items-center gap-3 mb-5">
-                        <div className="w-8 h-8 bg-slate-800 rounded-lg flex items-center justify-center">
-                            <User className="w-4 h-4 text-slate-300" />
+                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
+                            <User className="w-4 h-4 text-gray-600" aria-hidden="true" />
                         </div>
-                        <h3 className="text-base font-semibold text-white">Display Name</h3>
+                        <h3 id="admin-settings-name-heading" className="text-base font-semibold text-gray-900">Display Name</h3>
                     </div>
 
                     <form onSubmit={handleProfileSubmit} className="space-y-4">
                         <div>
-                            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                            <label htmlFor="admin-settings-name" className="label">
                                 Name
                             </label>
                             <input
+                                id="admin-settings-name"
                                 type="text"
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-base sm:text-sm"
+                                className="input-field"
                                 placeholder="Your display name"
+                                autoComplete="name"
+                                aria-invalid={profileError ? 'true' : undefined}
+                                aria-describedby={profileError ? 'admin-settings-name-error' : undefined}
                                 required
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                            <label htmlFor="admin-settings-email" className="label">
                                 Email
                             </label>
                             <input
+                                id="admin-settings-email"
                                 type="email"
                                 value={currentUser?.email || ''}
                                 disabled
-                                className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-xl text-slate-500 text-base sm:text-sm cursor-not-allowed"
+                                aria-describedby="admin-settings-email-hint"
+                                className="input-field"
                             />
-                            <p className="mt-1.5 text-xs text-slate-600">Email cannot be changed.</p>
+                            <p id="admin-settings-email-hint" className="field-hint">Email cannot be changed.</p>
                         </div>
 
                         {profileError && (
-                            <div className="flex items-center gap-2 p-3 break-words bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-400">
-                                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                                {profileError}
+                            <div id="admin-settings-name-error" className="alert-error break-words" role="alert">
+                                <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                                <p className="min-w-0">{profileError}</p>
                             </div>
                         )}
                         {profileSuccess && (
-                            <div className="flex items-center gap-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-sm text-emerald-400">
-                                <Check className="w-4 h-4 flex-shrink-0" />
-                                {profileSuccess}
+                            <div className="alert-success" role="status">
+                                <Check className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                                <p>{profileSuccess}</p>
                             </div>
                         )}
 
                         <button
                             type="submit"
                             disabled={profileLoading}
-                            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors text-sm font-medium disabled:opacity-50"
+                            aria-busy={profileLoading}
+                            className="btn-primary w-full"
                         >
-                            {profileLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Save Name'}
+                            {profileLoading ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Saving" /> : 'Save Name'}
                         </button>
                     </form>
-                </div>
+                </section>
 
                 {/* Password Section */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6">
+                <section className="card" aria-labelledby="admin-settings-password-heading">
                     <div className="flex items-center gap-3 mb-5">
-                        <div className="w-8 h-8 bg-slate-800 rounded-lg flex items-center justify-center">
-                            <Lock className="w-4 h-4 text-slate-300" />
+                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
+                            <Lock className="w-4 h-4 text-gray-600" aria-hidden="true" />
                         </div>
-                        <h3 className="text-base font-semibold text-white">Change Password</h3>
+                        <h3 id="admin-settings-password-heading" className="text-base font-semibold text-gray-900">Change Password</h3>
                     </div>
 
                     <form onSubmit={handlePasswordSubmit} className="space-y-4">
                         <div>
-                            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                            <label htmlFor="admin-settings-password" className="label">
                                 New Password
                             </label>
                             <input
+                                id="admin-settings-password"
                                 type="password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-base sm:text-sm"
+                                className="input-field"
                                 placeholder="Min. 8 characters, letters and numbers"
+                                autoComplete="new-password"
+                                aria-invalid={passwordError ? 'true' : undefined}
+                                aria-describedby={passwordError ? 'admin-settings-password-error' : undefined}
                                 required
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                            <label htmlFor="admin-settings-confirm-password" className="label">
                                 Confirm Password
                             </label>
                             <input
+                                id="admin-settings-confirm-password"
                                 type="password"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-base sm:text-sm"
+                                className="input-field"
                                 placeholder="Confirm your new password"
+                                autoComplete="new-password"
+                                aria-invalid={passwordError ? 'true' : undefined}
+                                aria-describedby={passwordError ? 'admin-settings-password-error' : undefined}
                                 required
                             />
                         </div>
 
                         {passwordError && (
-                            <div className="flex items-center gap-2 p-3 break-words bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-400">
-                                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                                {passwordError}
+                            <div id="admin-settings-password-error" className="alert-error break-words" role="alert">
+                                <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                                <p className="min-w-0">{passwordError}</p>
                             </div>
                         )}
                         {passwordSuccess && (
-                            <div className="flex items-center gap-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-sm text-emerald-400">
-                                <Check className="w-4 h-4 flex-shrink-0" />
-                                {passwordSuccess}
+                            <div className="alert-success" role="status">
+                                <Check className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                                <p>{passwordSuccess}</p>
                             </div>
                         )}
 
                         <button
                             type="submit"
                             disabled={passwordLoading}
-                            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors text-sm font-medium disabled:opacity-50"
+                            aria-busy={passwordLoading}
+                            className="btn-primary w-full"
                         >
-                            {passwordLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Update Password'}
+                            {passwordLoading ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Updating" /> : 'Update Password'}
                         </button>
                     </form>
-                </div>
+                </section>
             </div>
         </div>
     )

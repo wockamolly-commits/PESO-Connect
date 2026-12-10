@@ -17,13 +17,13 @@ const AdminTopbar = ({
     const isSuper = isSuperAdmin(adminAccess)
 
     return (
-        <header className="sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 py-3 bg-slate-950/80 backdrop-blur border-b border-slate-800">
+        <header className="sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 py-3 bg-white border-b border-gray-200">
             <div className="flex items-center gap-3 min-w-0">
                 {onOpenMobileNav && (
                     <button
                         type="button"
                         onClick={onOpenMobileNav}
-                        className="lg:hidden -ml-2 p-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                        className="btn-icon lg:hidden -ml-2"
                         aria-label="Open menu"
                         aria-controls="admin-sidebar"
                         aria-expanded={mobileNavOpen}
@@ -33,7 +33,7 @@ const AdminTopbar = ({
                 )}
                 <div className="flex items-center gap-2 lg:hidden min-w-0">
                     <img src="/peso-logo.png" alt="" className="w-8 h-8 object-contain flex-shrink-0" />
-                    <span className="font-bold text-white text-sm tracking-wide truncate">Admin Panel</span>
+                    <span className="font-bold text-gray-900 text-sm tracking-wide truncate">Admin Panel</span>
                 </div>
             </div>
 
@@ -48,18 +48,18 @@ const AdminTopbar = ({
                 />
 
                 <div
-                    className="flex items-center gap-2 pl-3 border-l border-slate-800"
+                    className="flex items-center gap-2 pl-3 border-l border-gray-200"
                     role="group"
                     aria-label={`Signed in as ${userData?.name || 'Admin'}, ${isSuper ? 'Super Admin' : 'Sub Admin'}`}
                 >
-                    <div className="w-7 h-7 bg-indigo-500/15 rounded-lg flex items-center justify-center" aria-hidden="true">
-                        <Shield className="w-3.5 h-3.5 text-indigo-400" />
+                    <div className="w-8 h-8 bg-primary-50 rounded-lg flex items-center justify-center" aria-hidden="true">
+                        <Shield className="w-4 h-4 text-primary-700" />
                     </div>
                     <div className="hidden sm:block">
-                        <p className="text-xs font-medium text-slate-300 leading-tight">
+                        <p className="text-sm font-medium text-gray-900 leading-tight">
                             {userData?.name || 'Admin'}
                         </p>
-                        <p className="text-[10px] text-slate-500 leading-tight">
+                        <p className="text-xs text-gray-600 leading-tight">
                             {isSuper ? 'Super Admin' : 'Sub Admin'}
                         </p>
                     </div>

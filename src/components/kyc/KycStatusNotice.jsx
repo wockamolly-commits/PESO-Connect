@@ -30,7 +30,7 @@ const KycStatusNotice = ({ status, className = '' }) => {
       <p className="font-semibold">{copy.heading}</p>
       {copy.extra && <p className="text-sm mt-1">{copy.extra}</p>}
       {copy.action && (
-        <Link to={copy.action.to} className="btn-primary text-sm py-2.5 px-4 inline-flex items-center justify-center min-h-[44px] mt-3 w-full sm:w-auto">
+        <Link to={copy.action.to} className="btn-primary mt-3 w-full sm:w-auto">
           {copy.action.label}
         </Link>
       )}

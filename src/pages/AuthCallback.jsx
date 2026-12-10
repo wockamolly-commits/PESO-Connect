@@ -59,7 +59,7 @@ const AuthCallback = () => {
         // Session exists — redirect based on registration state
         if (userData !== null) {
             // Clean up verification email from localStorage
-            try { localStorage.removeItem('peso-verify-email') } catch {}
+            try { localStorage.removeItem('peso-verify-email') } catch { /* storage unavailable */ }
 
             if (userData.registration_complete === false) {
                 navigate('/register/continue', { replace: true })
@@ -73,7 +73,7 @@ const AuthCallback = () => {
 
     if (error) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
+            <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="w-full max-w-md">
                     <div className="text-center mb-6 sm:mb-8">
                         <img
@@ -84,8 +84,8 @@ const AuthCallback = () => {
                     </div>
 
                     <div className="card text-center">
-                        <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <AlertCircle className="w-8 h-8 text-red-600" />
+                        <div className="w-16 h-16 bg-danger-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <AlertCircle className="w-8 h-8 text-danger-600" aria-hidden="true" />
                         </div>
 
                         <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">
@@ -96,14 +96,16 @@ const AuthCallback = () => {
 
                         <div className="space-y-3">
                             <button
+                                type="button"
                                 onClick={() => navigate('/verify-email')}
-                                className="btn-primary w-full flex items-center justify-center gap-2"
+                                className="btn-primary w-full"
                             >
-                                <RefreshCw className="w-5 h-5" />
+                                <RefreshCw className="w-5 h-5" aria-hidden="true" />
                                 Request New Code
                             </button>
 
                             <button
+                                type="button"
                                 onClick={() => navigate('/login')}
                                 className="btn-secondary w-full"
                             >
@@ -117,9 +119,9 @@ const AuthCallback = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
-            <div className="text-center">
-                <Loader2 className="w-12 h-12 animate-spin text-primary-600 mx-auto mb-4" />
+        <div className="min-h-screen flex items-center justify-center p-4">
+            <div className="text-center" role="status" aria-live="polite">
+                <Loader2 className="w-10 h-10 animate-spin text-primary-700 mx-auto mb-4" aria-hidden="true" />
                 <h2 className="text-xl font-semibold text-gray-900 mb-2">
                     Verifying your email...
                 </h2>

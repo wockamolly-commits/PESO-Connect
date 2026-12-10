@@ -49,10 +49,10 @@ describe('KycSubmissionCard review reasons', () => {
         expect(screen.queryByText('id_not_visible')).not.toBeInTheDocument()
         expect(screen.getAllByText("Driver's License")).toHaveLength(2)
         expect(screen.getByText('ID visible in selfie')).toBeInTheDocument()
-        expect(screen.getByText('Fail')).toHaveClass('text-red-400')
+        expect(screen.getByText('Fail')).toHaveClass('text-danger-700')
         // No QR code on the ID is informational, not a red failure.
         expect(screen.getByText('QR code found')).toBeInTheDocument()
-        expect(screen.getByText('None')).toHaveClass('text-slate-400')
+        expect(screen.getByText('None')).toHaveClass('text-gray-600')
         expect(screen.getByText('Photos readable')).toBeInTheDocument()
     })
 

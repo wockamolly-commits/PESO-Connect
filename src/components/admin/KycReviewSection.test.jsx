@@ -149,7 +149,7 @@ describe('KycReviewSection', () => {
         render(<KycReviewSection />)
         await screen.findByText('juan@example.com')
 
-        fireEvent.click(screen.getByRole('button', { name: /Recent auto-decisions/ }))
+        fireEvent.click(screen.getByRole('tab', { name: /Recent auto-decisions/ }))
 
         expect(await screen.findByText('auto@example.com')).toBeInTheDocument()
         // Only automatic decisions (decided_by null) are listed.
@@ -164,7 +164,7 @@ describe('KycReviewSection', () => {
         render(<KycReviewSection />)
         await screen.findByText('juan@example.com')
 
-        fireEvent.click(screen.getByRole('button', { name: /^Employers/ }))
+        fireEvent.click(screen.getByRole('tab', { name: /^Employers/ }))
         await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith('admin_kyc_queue', expect.objectContaining({
             p_status: 'all', p_role: 'employer',
         })))

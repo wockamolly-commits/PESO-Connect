@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Upload, Loader2, FileText, Camera } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Upload, Loader2, FileText, Camera, AlertCircle } from 'lucide-react'
 import { resizeImageToJpeg } from '../../utils/fileUtils'
 import IdCameraCapture from './IdCameraCapture'
 
@@ -22,6 +22,7 @@ const IdImageInput = ({ label, onChange, allowPdf = false, value = null }) => {
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
     const [cameraOpen, setCameraOpen] = useState(false)
+    const errorId = useId()
 
     // One object URL per chosen image, revoked when replaced or on unmount.
     useEffect(() => {
@@ -99,9 +100,9 @@ const IdImageInput = ({ label, onChange, allowPdf = false, value = null }) => {
                 <button
                     type="button"
                     onClick={() => setCameraOpen(false)}
-                    className="mt-3 flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary-700"
+                    className="btn-ghost mt-3 -ml-1"
                 >
-                    <Upload className="h-4 w-4" /> Upload a file instead
+                    <Upload className="h-4 w-4" aria-hidden="true" /> Upload a file instead
                 </button>
             </div>
         )
@@ -110,15 +111,15 @@ const IdImageInput = ({ label, onChange, allowPdf = false, value = null }) => {
     return (
         <div>
             <span className="label">{label}</span>
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 p-4 text-center hover:border-primary-400 sm:p-6">
+            <label className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed bg-white p-4 text-center transition-colors duration-150 hover:border-primary-500 hover:bg-primary-50/40 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-500 sm:p-6 ${error ? 'border-danger-500' : 'border-gray-300'}`}>
                 {busy ? (
-                    <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                    <Loader2 className="h-8 w-8 animate-spin text-primary-700" aria-hidden="true" />
                 ) : previewUrl ? (
                     <img src={previewUrl} alt={`${label} preview`} className="max-h-48 max-w-full rounded-lg" />
                 ) : fileName ? (
-                    <FileText className="h-8 w-8 text-primary-600" />
+                    <FileText className="h-8 w-8 text-primary-700" aria-hidden="true" />
                 ) : (
-                    <Upload className="h-8 w-8 text-gray-400" />
+                    <Upload className="h-8 w-8 text-gray-500" aria-hidden="true" />
                 )}
                 <span className="mt-2 text-sm text-gray-600">
                     {fileName || (previewUrl ? 'Tap to upload a different file' : (allowPdf
@@ -130,14 +131,21 @@ const IdImageInput = ({ label, onChange, allowPdf = false, value = null }) => {
                     type="file"
                     accept={accept}
                     aria-label={label}
+                    aria-invalid={error ? 'true' : undefined}
+                    aria-describedby={error ? errorId : undefined}
                     className="sr-only"
                     onChange={handleFile}
                 />
             </label>
-            <button type="button" onClick={openCamera} className="btn-secondary mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 sm:w-auto">
-                <Camera className="h-5 w-5" /> Take photo
+            <button type="button" onClick={openCamera} className="btn-secondary mt-3 w-full sm:w-auto">
+                <Camera className="h-5 w-5" aria-hidden="true" /> Take photo
             </button>
-            {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
+            {error && (
+                <p id={errorId} className="field-error" role="alert">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>{error}</span>
+                </p>
+            )}
         </div>
     )
 }

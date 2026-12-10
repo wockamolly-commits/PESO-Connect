@@ -37,7 +37,9 @@ const unwrapArrayValue = (val) => {
             try {
                 const parsed = JSON.parse(trimmed)
                 if (Array.isArray(parsed)) return parsed[0] || ''
-            } catch {}
+            } catch {
+                // Not JSON: fall through to the other formats.
+            }
         }
         if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
             return trimmed.slice(1, -1).split(',')[0]?.replace(/^"|"$/g, '') || ''
@@ -693,7 +695,7 @@ const JobseekerRegistration = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4 py-8 sm:py-12">
+        <div className="min-h-screen flex items-center justify-center p-4 py-8 sm:py-12">
             <div className="w-full max-w-3xl">
                 {/* Logo and Header */}
                 <div className="text-center mb-6 sm:mb-8 animate-fade-in">
@@ -702,7 +704,7 @@ const JobseekerRegistration = () => {
                         alt="PESO Connect"
                         className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-3 sm:mb-4"
                     />
-                    <h1 className="text-2xl sm:text-3xl font-bold gradient-text">Jobseeker Registration</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">Jobseeker Registration</h1>
                     <p className="text-gray-600 mt-2">Step {currentStep} of {TOTAL_STEPS}</p>
                 </div>
 
@@ -713,9 +715,9 @@ const JobseekerRegistration = () => {
                 <div className="card animate-slide-up">
                     <form onSubmit={handleSubmit}>
                         {error && (
-                            <div className="mb-6 flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700">
-                                <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                                <p className="text-sm">{error}</p>
+                            <div role="alert" className="alert-error mb-6">
+                                <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+                                <p className="min-w-0">{error}</p>
                             </div>
                         )}
 
@@ -737,9 +739,9 @@ const JobseekerRegistration = () => {
                                 <button
                                     type="button"
                                     onClick={prevStep}
-                                    className="btn-secondary flex items-center justify-center gap-2 !px-4 sm:!px-6"
+                                    className="btn-secondary"
                                 >
-                                    <ChevronLeft className="w-5 h-5" />
+                                    <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                                     Previous
                                 </button>
                             )}
@@ -757,7 +759,7 @@ const JobseekerRegistration = () => {
                                             setError(err?.message ? ('Failed to save: ' + err.message) : 'Failed to save progress. Please try again.')
                                         }
                                     }}
-                                    className="order-last w-full sm:order-none sm:w-auto py-2 text-center text-sm text-gray-500 hover:text-primary-600 transition-colors"
+                                    className="btn-ghost order-last w-full sm:order-none sm:w-auto"
                                 >
                                     Save & Continue Later
                                 </button>
@@ -768,17 +770,18 @@ const JobseekerRegistration = () => {
                                     type="button"
                                     onClick={nextStep}
                                     disabled={loading || saving}
-                                    className="btn-primary flex-1 min-w-0 flex items-center justify-center gap-2 !px-4 sm:!px-6"
+                                    aria-busy={loading || saving}
+                                    className="btn-primary flex-1 min-w-0"
                                 >
                                     {(loading || saving) ? (
                                         <>
-                                            <Loader2 className="w-5 h-5 animate-spin" />
+                                            <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                             {currentStep === 1 ? 'Creating account...' : 'Saving...'}
                                         </>
                                     ) : (
                                         <>
                                             Next
-                                            <ChevronRight className="w-5 h-5" />
+                                            <ChevronRight className="w-5 h-5" aria-hidden="true" />
                                         </>
                                     )}
                                 </button>
@@ -786,16 +789,17 @@ const JobseekerRegistration = () => {
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="btn-primary flex-1 min-w-0 flex items-center justify-center gap-2 !px-4 sm:!px-6"
+                                    aria-busy={loading}
+                                    className="btn-primary flex-1 min-w-0"
                                 >
                                     {loading ? (
                                         <>
-                                            <Loader2 className="w-5 h-5 animate-spin" />
+                                            <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                             Completing registration...
                                         </>
                                     ) : (
                                         <>
-                                            <CheckCircle className="w-5 h-5" />
+                                            <CheckCircle className="w-5 h-5" aria-hidden="true" />
                                             Complete Registration
                                         </>
                                     )}
@@ -807,7 +811,7 @@ const JobseekerRegistration = () => {
                     <div className="mt-6 text-center">
                         <p className="text-gray-600">
                             Already have an account?{' '}
-                            <Link to="/login" className="text-primary-600 hover:text-primary-700 font-semibold">
+                            <Link to="/login" className="link font-semibold">
                                 Sign in here
                             </Link>
                         </p>

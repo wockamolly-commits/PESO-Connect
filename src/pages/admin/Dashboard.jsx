@@ -3,7 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { supabase } from '../../config/supabase'
 import { useAuth } from '../../contexts/AuthContext'
-import { Shield, Loader2, Lock } from 'lucide-react'
+import { Shield, Loader2, Lock, AlertCircle } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 import SkillInsights from './SkillInsights'
 import SchoolsPage from './SchoolsPage'
 import {
@@ -84,68 +85,87 @@ const SetupPasswordModal = ({ onClose }) => {
         }
     }
 
+    // First-login prompt: like the old dialog, it does not close on the
+    // backdrop or Escape; the two buttons are the only ways out.
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" />
-            <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto bg-slate-900 rounded-3xl shadow-2xl p-5 sm:p-8 border border-slate-800 animate-fade-in">
-                <div className="text-center mb-6">
-                    <div className="inline-flex items-center justify-center w-14 h-14 bg-indigo-500/20 rounded-2xl mb-4">
-                        <Lock className="w-7 h-7 text-indigo-400" />
-                    </div>
-                    <h3 className="text-xl sm:text-2xl font-bold text-white">Welcome, Admin!</h3>
-                    <p className="text-slate-400 mt-2 text-sm leading-relaxed">
-                        Please set a secure password for your new sub-admin account so you can log in later.
-                    </p>
-                </div>
-
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    {error && (
-                        <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">
-                            {error}
-                        </div>
-                    )}
-                    <div>
-                        <label className="block text-sm font-medium text-slate-300 mb-1">New Password</label>
-                        <input
-                            type="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                            placeholder="Min. 8 characters, letters and numbers"
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-slate-300 mb-1">Confirm Password</label>
-                        <input
-                            type="password"
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                            placeholder="Confirm your password"
-                            required
-                        />
-                    </div>
-
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full bg-indigo-600 text-white font-semibold py-3 rounded-xl hover:bg-indigo-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2 mt-4"
-                    >
-                        {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Save Password & Continue'}
-                    </button>
-
+        <Modal
+            open
+            onClose={onClose}
+            size="md"
+            dismissible={false}
+            hideCloseButton
+            labelledBy="setup-password-title"
+            footer={
+                <>
                     <button
                         type="button"
                         onClick={onClose}
                         disabled={loading}
-                        className="w-full mt-3 min-h-[44px] text-slate-500 hover:text-slate-300 text-sm font-medium transition-colors"
+                        className="btn-ghost"
                     >
                         I&apos;ll do this later
                     </button>
-                </form>
+                    <button
+                        type="submit"
+                        form="setup-password-form"
+                        disabled={loading}
+                        aria-busy={loading}
+                        className="btn-primary"
+                    >
+                        {loading ? <Loader2 className="w-5 h-5 animate-spin" aria-label="Saving" /> : 'Save Password & Continue'}
+                    </button>
+                </>
+            }
+        >
+            <div className="text-center mb-6">
+                <div className="inline-flex items-center justify-center w-14 h-14 bg-primary-50 rounded-2xl mb-4">
+                    <Lock className="w-7 h-7 text-primary-700" aria-hidden="true" />
+                </div>
+                <h2 id="setup-password-title" className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Welcome, Admin!</h2>
+                <p className="text-gray-600 mt-2 text-sm leading-relaxed">
+                    Please set a secure password for your new sub-admin account so you can log in later.
+                </p>
             </div>
-        </div>
+
+            <form id="setup-password-form" onSubmit={handleSubmit} className="space-y-4">
+                {error && (
+                    <div id="setup-password-error" className="alert-error" role="alert">
+                        <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                        <p>{error}</p>
+                    </div>
+                )}
+                <div>
+                    <label htmlFor="setup-password-new" className="label">New Password</label>
+                    <input
+                        id="setup-password-new"
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="input-field"
+                        placeholder="Min. 8 characters, letters and numbers"
+                        autoComplete="new-password"
+                        aria-invalid={error ? 'true' : undefined}
+                        aria-describedby={error ? 'setup-password-error' : undefined}
+                        required
+                    />
+                </div>
+                <div>
+                    <label htmlFor="setup-password-confirm" className="label">Confirm Password</label>
+                    <input
+                        id="setup-password-confirm"
+                        type="password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="input-field"
+                        placeholder="Confirm your password"
+                        autoComplete="new-password"
+                        aria-invalid={error ? 'true' : undefined}
+                        aria-describedby={error ? 'setup-password-error' : undefined}
+                        required
+                    />
+                </div>
+            </form>
+        </Modal>
     )
 }
 
@@ -256,6 +276,16 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
     const canDeleteUsers = hasAdminPermission(adminAccess, 'delete_users')
 
     useEffect(() => { fetchData() }, [])
+
+    // The mobile nav drawer closes on Escape as well as on its scrim.
+    useEffect(() => {
+        if (!mobileNavOpen) return undefined
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') setMobileNavOpen(false)
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+    }, [mobileNavOpen])
 
     const getSectionRoleFilter = useCallback((section) => {
         if (section === 'employers') return 'employer'
@@ -605,13 +635,13 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
 
     if (loading) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-slate-950">
+            <div className="min-h-screen min-h-dvh flex items-center justify-center bg-gray-50" role="status" aria-live="polite">
                 <div className="text-center">
-                    <div className="w-16 h-16 bg-indigo-500/20 rounded-2xl flex items-center justify-center mx-auto mb-4 animate-pulse">
-                        <Shield className="w-8 h-8 text-indigo-400" />
+                    <div className="w-16 h-16 bg-primary-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                        <Shield className="w-8 h-8 text-primary-700" aria-hidden="true" />
                     </div>
-                    <Loader2 className="w-8 h-8 animate-spin text-indigo-400 mx-auto mb-3" />
-                    <p className="text-slate-400 font-medium">Loading admin panel...</p>
+                    <Loader2 className="w-8 h-8 animate-spin text-primary-700 mx-auto mb-3" aria-hidden="true" />
+                    <p className="text-gray-600 font-medium">Loading admin panel...</p>
                 </div>
             </div>
         )
@@ -627,18 +657,18 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
 
     const renderUnauthorized = (sectionLabel) => (
         <div className="animate-fade-in flex flex-col items-center justify-center py-32 text-center">
-            <div className="w-16 h-16 bg-slate-800 rounded-2xl flex items-center justify-center mb-4">
-                <Lock className="w-8 h-8 text-slate-600" />
+            <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mb-4">
+                <Lock className="w-8 h-8 text-gray-400" aria-hidden="true" />
             </div>
-            <p className="text-slate-400 font-semibold text-lg mb-1">Access Restricted</p>
-            <p className="text-slate-600 text-sm max-w-xs">
+            <p className="text-gray-900 font-semibold text-lg mb-1">Access Restricted</p>
+            <p className="text-gray-600 text-sm max-w-xs">
                 You do not have permission to access {sectionLabel}. Contact a super-admin to request access.
             </p>
         </div>
     )
 
     return (
-        <div className="min-h-screen bg-slate-950 flex">
+        <div className="min-h-screen min-h-dvh bg-gray-50 flex">
             <AdminSidebar
                 activeSection={activeSection}
                 sidebarOpen={sidebarOpen}
@@ -655,7 +685,7 @@ const AdminDashboard = ({ initialSection = 'overview' }) => {
                 onCloseMobile={() => setMobileNavOpen(false)}
             />
 
-            <main className={`flex-1 min-w-0 min-h-screen transition-all duration-300 ${sidebarOpen ? 'lg:ml-72' : 'lg:ml-20'}`}>
+            <main className={`flex-1 min-w-0 min-h-screen transition-[margin] duration-200 ease-out-quart ${sidebarOpen ? 'lg:ml-72' : 'lg:ml-20'}`}>
                 <AdminTopbar
                     userData={userData}
                     adminAccess={adminAccess}

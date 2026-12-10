@@ -53,13 +53,13 @@ const formatTime = date => date.toLocaleTimeString([], { hour: 'numeric', minute
 
 function StatCard({ icon: Icon, label, value, color, bg }) {
   return (
-    <div className="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
+    <div className="bg-white border border-gray-200 rounded-2xl shadow-card p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
       <div className={`w-12 h-12 ${bg} rounded-xl flex items-center justify-center flex-shrink-0`}>
-        <Icon className={`w-6 h-6 ${color}`} />
+        <Icon className={`w-6 h-6 ${color}`} aria-hidden="true" />
       </div>
       <div className="min-w-0">
-        <p className="text-2xl font-bold text-white">{value.toLocaleString()}</p>
-        <p className="text-sm font-medium text-slate-300">{label}</p>
+        <p className="text-2xl font-bold text-gray-900 tabular">{value.toLocaleString()}</p>
+        <p className="text-sm font-medium text-gray-700">{label}</p>
       </div>
     </div>
   )
@@ -68,21 +68,21 @@ function StatCard({ icon: Icon, label, value, color, bg }) {
 function Breakdown({ school }) {
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-300">
-        Exact hiring count: <span className="font-semibold text-white">{school.hires}</span>
+      <p className="text-sm text-gray-700">
+        Exact hiring count: <span className="font-semibold text-gray-900">{school.hires}</span>
         {school.people !== school.hires && (
-          <span className="text-slate-400"> ({school.people} {school.people === 1 ? 'person' : 'people'})</span>
+          <span className="text-gray-600"> ({school.people} {school.people === 1 ? 'person' : 'people'})</span>
         )}
       </p>
       <ul className="space-y-1.5">
         {school.breakdown.map((line, i) => (
-          <li key={i} className="flex items-start sm:items-center justify-between gap-3 text-sm bg-slate-800/60 border border-slate-700/50 rounded-lg px-3 py-2">
-            <span className="min-w-0 break-words sm:truncate text-slate-200">
+          <li key={i} className="flex items-start sm:items-center justify-between gap-3 text-sm bg-white border border-gray-200 rounded-lg px-3 py-2">
+            <span className="min-w-0 break-words sm:truncate text-gray-800">
               {line.job_title || 'Untitled position'}
-              <span className="text-slate-500"> at </span>
+              <span className="text-gray-600"> at </span>
               {line.employer_name || 'Unknown employer'}
             </span>
-            <span className="flex-shrink-0 text-slate-300 font-semibold">
+            <span className="flex-shrink-0 text-gray-900 font-semibold tabular">
               {line.hires} {line.hires === 1 ? 'hire' : 'hires'}
             </span>
           </li>
@@ -179,18 +179,18 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
     if (!fetching && error) {
       return (
         <div className="flex flex-col items-center justify-center py-20 sm:py-32 px-4 text-center">
-          <AlertTriangle className="w-10 h-10 text-amber-400 mb-3" />
-          <p className="text-slate-300 font-semibold mb-1">Could not load school hiring</p>
-          <p className="text-slate-500 text-sm mb-4 max-w-sm">{error}</p>
-          <button onClick={() => load()} className="flex items-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors">
-            <RefreshCw className="w-4 h-4" /> Retry
+          <AlertTriangle className="w-10 h-10 text-amber-600 mb-3" aria-hidden="true" />
+          <p className="text-gray-900 font-semibold mb-1">Could not load school hiring</p>
+          <p className="text-gray-600 text-sm mb-4 max-w-sm">{error}</p>
+          <button type="button" onClick={() => load()} className="btn-primary btn-sm">
+            <RefreshCw className="w-4 h-4" aria-hidden="true" /> Retry
           </button>
         </div>
       )
     }
     return (
       <div className="flex items-center justify-center py-24 sm:py-40">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-400" aria-label="Loading school hiring" />
+        <Loader2 className="w-8 h-8 animate-spin text-primary-700" aria-label="Loading school hiring" />
       </div>
     )
   }
@@ -220,29 +220,31 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <GraduationCap className="w-6 h-6 text-indigo-400 flex-shrink-0" />
+          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+            <GraduationCap className="w-6 h-6 text-primary-700 flex-shrink-0" aria-hidden="true" />
             School Hiring
           </h2>
-          <p className="text-slate-400 text-sm mt-1">
+          <p className="text-gray-600 text-sm mt-1">
             Jobseekers hired, ranked by the school they came from.
           </p>
         </div>
         <div className="flex flex-col items-start sm:items-end gap-1 sm:flex-shrink-0">
           <button
+            type="button"
             onClick={() => load()}
-            className="flex items-center gap-2 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm transition-colors border border-slate-700"
+            aria-busy={fetching}
+            className="btn-secondary btn-sm"
           >
-            <RefreshCw className="w-4 h-4" /> Refresh
+            <RefreshCw className="w-4 h-4" aria-hidden="true" /> Refresh
           </button>
-          <p className="text-xs text-slate-500" aria-live="polite">
+          <p className="text-xs text-gray-600" aria-live="polite">
             {refreshFailed
               ? `Could not refresh. Showing figures from ${formatTime(lastUpdated)}.`
               : `Last updated ${formatTime(lastUpdated)}`}
           </p>
           {fetching && (
-            <p role="status" className="flex items-center gap-1.5 text-xs text-indigo-300">
-              <Loader2 className="w-3 h-3 animate-spin" /> Refreshing…
+            <p role="status" className="flex items-center gap-1.5 text-xs text-primary-700">
+              <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> Refreshing…
             </p>
           )}
         </div>
@@ -250,27 +252,27 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
 
       {/* Graduates only */}
       <div>
-        <label className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-sm font-medium text-slate-200 cursor-pointer">
+        <label className="choice inline-flex py-1.5 font-medium">
           <input
             type="checkbox"
             checked={graduatesOnly}
             onChange={e => setGraduatesOnly(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-indigo-500"
+            className="checkbox"
           />
           Graduates only
         </label>
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="field-hint mt-0">
           Excludes jobseekers who are still studying or did not graduate.
         </p>
         {shownGraduatesOnly !== graduatesOnly && (
-          <p className="text-xs text-amber-300 mt-1">
+          <p className="text-sm font-medium text-amber-800 mt-1">
             The figures below are for {shownGraduatesOnly ? 'graduates only' : 'all hires'}.
           </p>
         )}
       </div>
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Residence group" className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap sm:flex-wrap gap-2 border-b border-slate-800 overflow-x-auto">
+      <div role="tablist" aria-label="Residence group" className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap sm:flex-wrap gap-2 border-b border-gray-200 overflow-x-auto">
         {GROUPS.map((group, index) => {
           const selected = group.id === activeGroup
           return (
@@ -286,11 +288,11 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
               onClick={() => setActiveGroup(group.id)}
               onKeyDown={e => onTabKeyDown(e, index)}
               className={`flex-shrink-0 whitespace-nowrap px-3 sm:px-4 py-3 sm:py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                selected ? 'border-indigo-500 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'
+                selected ? 'border-primary-700 text-primary-700' : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
               }`}
             >
               {group.label}
-              <span aria-hidden="true" className="ml-2 px-2 py-0.5 rounded-full bg-slate-800 text-xs text-slate-300">
+              <span aria-hidden="true" className={`ml-2 px-2 py-0.5 rounded-full text-xs tabular ${selected ? 'bg-primary-50 text-primary-800' : 'bg-gray-100 text-gray-700'}`}>
                 {summaries[group.id].totalHires.toLocaleString()}
               </span>
             </button>
@@ -305,27 +307,27 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
         className="space-y-6"
       >
         {summary.totalHires === 0 ? (
-          <p className="text-slate-500 text-sm text-center py-12 bg-slate-900 border border-slate-800 rounded-2xl">
+          <p className="text-gray-600 text-sm text-center py-12 bg-white border border-gray-200 rounded-2xl">
             {EMPTY_GROUP_TEXT}
           </p>
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <StatCard icon={Users} label="Total successful hires" value={summary.totalHires} color="text-emerald-400" bg="bg-emerald-500/10" />
-              <StatCard icon={GraduationCap} label="Schools with hires" value={summary.schoolsWithHires} color="text-indigo-400" bg="bg-indigo-500/10" />
+              <StatCard icon={Users} label="Total successful hires" value={summary.totalHires} color="text-emerald-700" bg="bg-emerald-50" />
+              <StatCard icon={GraduationCap} label="Schools with hires" value={summary.schoolsWithHires} color="text-primary-700" bg="bg-primary-50" />
             </div>
 
             {summary.unverifiedHires > 0 && (
-              <div className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-sm text-amber-200">
+              <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
                 <p className="font-semibold">Hires from unverified schools: {summary.unverifiedHires}</p>
-                <p className="text-amber-300/80 mt-0.5">
+                <p className="text-amber-800 mt-0.5">
                   These are jobseekers whose school has not been verified yet. They are included in the total above but not in the ranking.
                 </p>
                 {canManageSchools && onOpenSchools && (
                   <button
                     type="button"
                     onClick={onOpenSchools}
-                    className="mt-2 py-2 sm:py-0 text-indigo-300 hover:text-indigo-200 underline underline-offset-2"
+                    className="link mt-2 py-2 sm:py-0 underline"
                   >
                     Review schools
                   </button>
@@ -333,37 +335,37 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
               </div>
             )}
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+            <div className="bg-white border border-gray-200 rounded-2xl shadow-card p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <h3 className="text-base font-semibold text-white">Schools ranked by hires</h3>
-                <div className="relative w-full sm:w-auto">
-                  <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <h3 className="text-base font-semibold text-gray-900">Schools ranked by hires</h3>
+                <div className="input-group w-full sm:w-64">
+                  <Search className="input-icon" aria-hidden="true" />
                   <input
                     type="search"
                     value={search}
                     onChange={e => setSearch(e.target.value)}
                     placeholder="Search schools"
                     aria-label="Search schools"
-                    className="w-full sm:w-auto pl-9 pr-3 py-2.5 sm:py-2 rounded-xl bg-slate-800 border border-slate-700 text-base sm:text-sm text-slate-200 placeholder-slate-500"
+                    className="input-field pl-10"
                   />
                 </div>
               </div>
 
               {ranked.length === 0 ? (
-                <p className="text-slate-500 text-sm text-center py-8">
+                <p className="text-gray-600 text-sm text-center py-8">
                   No hires from verified schools yet in this group.
                 </p>
               ) : visible.length === 0 ? (
-                <p className="text-slate-500 text-sm text-center py-8">No schools match your search.</p>
+                <p className="text-gray-600 text-sm text-center py-8">No schools match your search.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm text-left">
                     <caption className="sr-only">Schools ranked by successful hires, {activeLabel}</caption>
                     <thead>
-                      <tr className="text-xs uppercase text-slate-500 border-b border-slate-800">
-                        <th scope="col" className="py-2 pr-3 w-12 sm:w-16">Rank</th>
-                        <th scope="col" className="py-2 pr-3">School</th>
-                        <th scope="col" className="py-2 text-right">Hires</th>
+                      <tr className="text-xs font-semibold uppercase tracking-wide text-gray-600 bg-gray-50 border-b border-gray-200">
+                        <th scope="col" className="py-2.5 px-3 w-12 sm:w-16">Rank</th>
+                        <th scope="col" className="py-2.5 px-3">School</th>
+                        <th scope="col" className="py-2.5 px-3 text-right">Hires</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -372,32 +374,32 @@ export default function SchoolHiring({ canManageSchools = false, onOpenSchools }
                         const isOpen = Boolean(expanded[rowKey])
                         const detailId = `school-hiring-detail-${rowKey}`
                         return [
-                          <tr key={school.school_id} className="border-b border-slate-800/60">
-                            <td className="py-3 pr-3 font-bold text-slate-400">{school.rank}</td>
-                            <td className="py-3 pr-3">
+                          <tr key={school.school_id} className="border-b border-gray-200 hover:bg-gray-50 transition-colors">
+                            <td className="py-3 px-3 font-bold text-gray-700 tabular">{school.rank}</td>
+                            <td className="py-3 px-3">
                               <button
                                 type="button"
                                 aria-expanded={isOpen}
                                 aria-controls={detailId}
                                 onClick={() => toggleExpanded(rowKey)}
-                                className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 py-1 text-left text-slate-200 hover:text-white"
+                                className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 py-1 text-left text-gray-900 hover:text-primary-800 rounded-sm"
                               >
-                                {isOpen ? <ChevronDown className="w-4 h-4 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 flex-shrink-0" />}
+                                {isOpen ? <ChevronDown className="w-4 h-4 flex-shrink-0 text-gray-500" aria-hidden="true" /> : <ChevronRight className="w-4 h-4 flex-shrink-0 text-gray-500" aria-hidden="true" />}
                                 <span className="font-medium break-words">{school.school_name}</span>
-                                {school.school_city && <span className="text-slate-500">({school.school_city})</span>}
+                                {school.school_city && <span className="text-gray-600">({school.school_city})</span>}
                               </button>
                             </td>
-                            <td className="py-3 text-right text-slate-200">
+                            <td className="py-3 px-3 text-right text-gray-900 tabular">
                               <span className="font-semibold">{school.hires}</span>
                               {school.people !== school.hires && (
-                                <span className="block text-xs text-slate-500">{school.people} {school.people === 1 ? 'person' : 'people'}</span>
+                                <span className="block text-xs text-gray-600">{school.people} {school.people === 1 ? 'person' : 'people'}</span>
                               )}
                             </td>
                           </tr>,
                           isOpen && (
-                            <tr key={`${school.school_id}-detail`} className="border-b border-slate-800/60 bg-slate-950/40">
+                            <tr key={`${school.school_id}-detail`} className="border-b border-gray-200 bg-gray-50">
                               <td />
-                              <td id={detailId} colSpan={2} className="py-3 pr-3">
+                              <td id={detailId} colSpan={2} className="py-3 px-3">
                                 <Breakdown school={school} />
                               </td>
                             </tr>

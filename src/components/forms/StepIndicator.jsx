@@ -1,4 +1,4 @@
-import { CheckCircle } from 'lucide-react'
+import { Check } from 'lucide-react'
 
 const STEP_LABELS = [
   'Account',
@@ -11,50 +11,58 @@ const STEP_LABELS = [
 ]
 
 function StepIndicator({ currentStep, totalSteps = 7 }) {
+  const progress = totalSteps > 1 ? ((currentStep - 1) / (totalSteps - 1)) * 100 : 100
+
   return (
     <div className="mb-6 sm:mb-8">
-      {/* Step circles with labels */}
-      <div className="flex justify-between items-start gap-1 mb-4">
+      {/* Step markers with labels */}
+      <ol aria-label="Registration progress" className="flex justify-between items-start gap-1 mb-3">
         {Array.from({ length: totalSteps }, (_, i) => {
           const step = i + 1
           const isCompleted = step < currentStep
           const isCurrent = step === currentStep
 
           return (
-            <div key={step} className="flex flex-col items-center flex-1 min-w-0">
+            <li
+              key={step}
+              aria-current={isCurrent ? 'step' : undefined}
+              className="flex flex-col items-center flex-1 min-w-0"
+            >
               <div
+                aria-hidden="true"
                 className={`
-                  w-8 h-8 sm:w-10 sm:h-10 shrink-0 rounded-full flex items-center justify-center font-semibold text-xs sm:text-sm
-                  transition-all duration-300
-                  ${isCompleted ? 'bg-primary-600 text-white' : ''}
-                  ${isCurrent ? 'bg-primary-500 text-white ring-2 sm:ring-4 ring-primary-100' : ''}
-                  ${!isCompleted && !isCurrent ? 'bg-gray-200 text-gray-500' : ''}
+                  w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs sm:text-sm font-semibold tabular
+                  border-2 transition-colors duration-200 ease-out-quart
+                  ${isCompleted ? 'bg-primary-700 border-primary-700 text-white' : ''}
+                  ${isCurrent ? 'bg-white border-primary-700 text-primary-700' : ''}
+                  ${!isCompleted && !isCurrent ? 'bg-white border-gray-300 text-gray-500' : ''}
                 `}
               >
-                {isCompleted ? <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" /> : step}
+                {isCompleted ? <Check className="w-4 h-4" strokeWidth={2.5} /> : step}
               </div>
               <span className={`
-                mt-1 text-xs text-center sr-only sm:not-sr-only sm:block
-                ${isCurrent ? 'text-primary-700 font-semibold' : 'text-gray-500'}
+                mt-1.5 text-xs text-center sr-only sm:not-sr-only sm:block
+                ${isCurrent ? 'text-primary-800 font-semibold' : isCompleted ? 'text-gray-700' : 'text-gray-600'}
               `}>
                 {STEP_LABELS[i]}
+                {isCompleted && <span className="sr-only"> (completed)</span>}
               </span>
-            </div>
+            </li>
           )
         })}
-      </div>
+      </ol>
 
       {/* Progress bar */}
-      <div className="relative h-2 bg-gray-200 rounded-full overflow-hidden">
+      <div className="relative h-1.5 bg-gray-200 rounded-full overflow-hidden" aria-hidden="true">
         <div
-          className="absolute top-0 left-0 h-full bg-gradient-to-r from-primary-500 to-primary-600 rounded-full transition-all duration-500"
-          style={{ width: `${((currentStep - 1) / (totalSteps - 1)) * 100}%` }}
+          className="absolute top-0 left-0 h-full bg-primary-700 rounded-full transition-[width] duration-300 ease-out-quart"
+          style={{ width: `${progress}%` }}
         />
       </div>
 
       {/* Mobile step label */}
-      <p className="mt-2 text-sm text-center text-gray-500 sm:hidden">
-        Step {currentStep} of {totalSteps}: <span className="font-semibold text-primary-700">{STEP_LABELS[currentStep - 1]}</span>
+      <p className="mt-2 text-sm text-center text-gray-600 sm:hidden">
+        Step {currentStep} of {totalSteps}: <span className="font-semibold text-primary-800">{STEP_LABELS[currentStep - 1]}</span>
       </p>
     </div>
   )

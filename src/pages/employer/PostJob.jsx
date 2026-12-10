@@ -20,7 +20,6 @@ import {
     ChevronLeft,
     Sparkles,
     Search,
-    Calendar,
     Heart,
     Globe,
     Settings,
@@ -66,6 +65,26 @@ function findMunicipalityByName(province, municipalityName) {
         m.name === municipalityName || normalizeLocationName(m.name) === normalizeLocationName(municipalityName)
     ) || null
 }
+
+// Inline field error: text under a field, referenced by aria-describedby.
+const FieldError = ({ id, children }) => (
+    children ? (
+        <p id={id} className="field-error">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+            {children}
+        </p>
+    ) : null
+)
+
+// Single-choice pill (native radio, styled as a chip).
+const ChipRadio = ({ name, checked, onChange, children }) => (
+    <label
+        className={`chip relative cursor-pointer select-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-500 ${checked ? 'chip-active' : ''}`}
+    >
+        <input type="radio" name={name} className="sr-only" checked={checked} onChange={onChange} />
+        {children}
+    </label>
+)
 
 // Standardized skills by category — skills sourced from SKILL_VOCAB for consistency with the recommender
 const SKILL_CATEGORIES = {
@@ -646,7 +665,7 @@ const PostJobWizard = () => {
             }
 
             if (savedJobId) {
-                ;(async () => {
+                (async () => {
                     try {
                         const allRequirements = [...jobData.requiredSkills, ...finalPreferredSkills].filter(Boolean)
                         if (!allRequirements.length) return
@@ -688,16 +707,16 @@ const PostJobWizard = () => {
     // Verification check
     if (!isVerified()) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-white p-4">
+            <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="card max-w-md text-center">
-                    <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <AlertCircle className="w-8 h-8 text-yellow-600" />
+                    <div className="w-16 h-16 bg-amber-50 ring-1 ring-inset ring-amber-200 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <AlertCircle className="w-8 h-8 text-amber-700" aria-hidden="true" />
                     </div>
                     <h2 className="text-2xl font-bold text-gray-900 mb-2">Verification Required</h2>
                     {isKycBlocking(userData?.kyc_status) ? (
                         <KycStatusNotice
                             status={userData.kyc_status}
-                            className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6 text-yellow-900"
+                            className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 text-amber-900"
                         />
                     ) : (
                         <p className="text-gray-600 mb-6">
@@ -714,9 +733,9 @@ const PostJobWizard = () => {
 
     if (fetchingJob) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-white p-4">
-                <div className="card max-w-md text-center">
-                    <Loader2 className="w-8 h-8 text-primary-600 animate-spin mx-auto mb-4" />
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <div className="card max-w-md text-center" role="status">
+                    <Loader2 className="w-8 h-8 text-primary-700 animate-spin mx-auto mb-4" aria-hidden="true" />
                     <p className="text-gray-600">Loading job data...</p>
                 </div>
             </div>
@@ -725,10 +744,10 @@ const PostJobWizard = () => {
 
     if (success) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-white p-4">
-                <div className="card max-w-md text-center animate-fade-in">
-                    <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <CheckCircle className="w-8 h-8 text-green-600" />
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <div className="card max-w-md text-center animate-fade-in" role="status">
+                    <div className="w-16 h-16 bg-emerald-50 ring-1 ring-inset ring-emerald-200 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <CheckCircle className="w-8 h-8 text-emerald-700" aria-hidden="true" />
                     </div>
                     <h2 className="text-2xl font-bold text-gray-900 mb-2">
                         {isEditMode ? 'Job Updated Successfully!' : 'Job Posted Successfully!'}
@@ -746,23 +765,27 @@ const PostJobWizard = () => {
     }
 
     // Reusable tag input renderer
-    const renderTagInput = (field, input, setInput, placeholder, suggestions = []) => (
+    const renderTagInput = (field, input, setInput, placeholder, suggestions = [], errorId) => (
         <>
             <div className="flex gap-2">
                 <input
+                    id={`tag-input-${field}`}
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={tagKeyDown(field, input, setInput)}
                     className="input-field flex-1 min-w-0"
                     placeholder={placeholder}
+                    aria-invalid={errorId ? 'true' : undefined}
+                    aria-describedby={errorId}
                 />
                 <button
                     type="button"
                     onClick={() => addTag(field, input, setInput)}
-                    className="shrink-0 min-w-[48px] px-4 py-2 rounded-xl bg-primary-600 text-white hover:bg-primary-700 transition-colors"
+                    className="btn-primary shrink-0 px-3"
+                    aria-label="Add"
                 >
-                    <Plus className="w-5 h-5" />
+                    <Plus className="w-5 h-5" aria-hidden="true" />
                 </button>
             </div>
             {jobData[field].length > 0 && (
@@ -770,15 +793,16 @@ const PostJobWizard = () => {
                     {jobData[field].map(value => (
                         <span
                             key={value}
-                            className="inline-flex items-center gap-1 max-w-full pl-3 pr-1.5 py-1.5 bg-primary-100 text-primary-700 rounded-full text-sm font-medium break-words"
+                            className="inline-flex items-center gap-1 max-w-full pl-3 pr-1 py-1 bg-primary-50 text-primary-800 ring-1 ring-inset ring-primary-200 rounded-full text-sm font-medium break-words"
                         >
                             {value}
                             <button
                                 type="button"
                                 onClick={() => removeTag(field, value)}
-                                className="shrink-0 p-1.5 -my-1.5 rounded-full hover:text-primary-900"
+                                className="btn-icon-sm -my-1 w-7 h-7 rounded-full text-primary-700 hover:bg-primary-100 hover:text-primary-900"
+                                aria-label={`Remove ${value}`}
                             >
-                                <X className="w-4 h-4" />
+                                <X className="w-4 h-4" aria-hidden="true" />
                             </button>
                         </span>
                     ))}
@@ -798,7 +822,7 @@ const PostJobWizard = () => {
                                         updateJobData(field, [...jobData[field], s])
                                     }
                                 }}
-                                className="px-3 py-2 sm:py-1 bg-white border border-gray-200 rounded-full text-sm text-gray-600 hover:border-primary-400 hover:text-primary-600 transition-colors"
+                                className="chip"
                             >
                                 + {s}
                             </button>
@@ -809,7 +833,7 @@ const PostJobWizard = () => {
     )
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
+        <div className="min-h-screen py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-3xl mx-auto">
                 {/* Header */}
                 <div className="mb-6 sm:mb-8">
@@ -822,13 +846,13 @@ const PostJobWizard = () => {
                     <div className="flex items-center justify-between mb-3 sm:mb-4">
                         {steps.map((step, index) => (
                             <div key={step.number} className={`flex items-center ${index < steps.length - 1 ? 'flex-1 md:flex-none' : ''}`}>
-                                <div className={`
-                                    flex items-center justify-center shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full font-semibold transition-all duration-300
+                                <div aria-hidden="true" className={`
+                                    flex items-center justify-center shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full font-semibold transition-colors duration-200 ease-out-quart
                                     ${currentStep === step.number
-                                        ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30'
+                                        ? 'bg-primary-700 text-white ring-4 ring-primary-100'
                                         : currentStep > step.number
-                                            ? 'bg-green-500 text-white'
-                                            : 'bg-gray-200 text-gray-500'
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'bg-white text-gray-500 ring-1 ring-inset ring-gray-300'
                                     }
                                 `}>
                                     {currentStep > step.number ? (
@@ -838,9 +862,9 @@ const PostJobWizard = () => {
                                     )}
                                 </div>
                                 {index < steps.length - 1 && (
-                                    <div className={`
-                                        flex-1 md:flex-none md:w-16 h-1 mx-1.5 sm:mx-2 rounded-full transition-all duration-300
-                                        ${currentStep > step.number ? 'bg-green-500' : 'bg-gray-200'}
+                                    <div aria-hidden="true" className={`
+                                        flex-1 md:flex-none md:w-16 h-1 mx-1.5 sm:mx-2 rounded-full transition-colors duration-200 ease-out-quart
+                                        ${currentStep > step.number ? 'bg-emerald-600' : 'bg-gray-200'}
                                     `} />
                                 )}
                             </div>
@@ -848,8 +872,11 @@ const PostJobWizard = () => {
                     </div>
                     <div className="flex justify-center sm:justify-between text-sm sm:text-xs md:text-sm">
                         {steps.map(step => (
-                            <span key={step.number} className={`
-                                ${currentStep === step.number ? 'text-primary-600 font-semibold' : 'text-gray-500 sr-only sm:not-sr-only'}
+                            <span
+                                key={step.number}
+                                aria-current={currentStep === step.number ? 'step' : undefined}
+                                className={`
+                                ${currentStep === step.number ? 'text-primary-700 font-semibold' : 'text-gray-600 sr-only sm:not-sr-only'}
                             `}>
                                 {step.title}
                             </span>
@@ -860,9 +887,9 @@ const PostJobWizard = () => {
                 {/* Form Card */}
                 <div className="card">
                     {error && (
-                        <div className="flex items-center gap-3 p-4 mb-6 bg-red-50 border border-red-200 rounded-xl text-red-700">
-                            <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                            <p className="text-sm">{error}</p>
+                        <div className="alert-error mb-6" role="alert">
+                            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                            <p>{error}</p>
                         </div>
                     )}
 
@@ -870,103 +897,93 @@ const PostJobWizard = () => {
                     {currentStep === 1 && (
                         <div className="space-y-6 animate-fade-in">
                             <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-                                <Briefcase className="w-6 h-6 text-primary-600" />
+                                <Briefcase className="w-6 h-6 text-primary-700" aria-hidden="true" />
                                 Basic Information
                             </h2>
 
                             {/* Job Title */}
                             <div>
-                                <label className="label">Job / Position Title *</label>
+                                <label htmlFor="job-title" className="label">Job / Position Title *</label>
                                 <input
+                                    id="job-title"
                                     type="text"
                                     value={jobData.title}
                                     onChange={(e) => updateJobData('title', e.target.value)}
-                                    className={`input-field ${stepErrors.title ? 'border-red-500' : ''}`}
+                                    className="input-field"
                                     placeholder="e.g. Electrician, Plumber, Welder"
                                     maxLength={100}
+                                    aria-invalid={stepErrors.title ? 'true' : undefined}
+                                    aria-describedby={stepErrors.title ? 'job-title-error' : undefined}
                                 />
-                                {stepErrors.title && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.title}</p>
-                                )}
+                                <FieldError id="job-title-error">{stepErrors.title}</FieldError>
                             </div>
 
                             {/* Category */}
-                            <div>
-                                <label className="label">Job Category *</label>
-                                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                            <fieldset aria-describedby={stepErrors.category ? 'job-category-error' : undefined}>
+                                <legend className="label">Job Category *</legend>
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
                                     {Object.entries(SKILL_CATEGORIES).map(([key, cat]) => (
-                                        <button
-                                            key={key}
-                                            type="button"
-                                            onClick={() => updateJobData('category', key)}
-                                            className={`p-3 rounded-xl border-2 text-left transition-all ${jobData.category === key
-                                                ? 'border-primary-500 bg-primary-50'
-                                                : 'border-gray-200 hover:border-gray-300'
-                                                }`}
-                                        >
-                                            <p className="font-medium text-gray-900 text-sm">{cat.name}</p>
-                                        </button>
+                                        <label key={key} className="choice-card items-center gap-2.5 p-3">
+                                            <input
+                                                type="radio"
+                                                name="job-category"
+                                                value={key}
+                                                className="radio mt-0"
+                                                checked={jobData.category === key}
+                                                onChange={() => updateJobData('category', key)}
+                                                aria-invalid={stepErrors.category ? 'true' : undefined}
+                                            />
+                                            <span className="min-w-0 font-medium text-gray-900 text-sm">{cat.name}</span>
+                                        </label>
                                     ))}
                                 </div>
-                                {stepErrors.category && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.category}</p>
-                                )}
-                            </div>
+                                <FieldError id="job-category-error">{stepErrors.category}</FieldError>
+                            </fieldset>
 
                             {/* Nature of Work */}
-                            <div>
-                                <label className="label">Nature of Work *</label>
-                                <div className="flex flex-wrap gap-3">
+                            <fieldset aria-describedby={stepErrors.type ? 'job-type-error' : undefined}>
+                                <legend className="label">Nature of Work *</legend>
+                                <div className="flex flex-wrap gap-2">
                                     {EMPLOYMENT_TYPES.map(opt => (
-                                        <button
+                                        <ChipRadio
                                             key={opt.value}
-                                            type="button"
-                                            onClick={() => updateJobData('type', opt.value)}
-                                            className={`px-4 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.type === opt.value
-                                                ? 'border-primary-500 bg-primary-50 text-primary-700'
-                                                : 'border-gray-200 hover:border-gray-300 text-gray-600'
-                                                }`}
+                                            name="job-type"
+                                            checked={jobData.type === opt.value}
+                                            onChange={() => updateJobData('type', opt.value)}
                                         >
                                             {opt.label}
-                                        </button>
+                                        </ChipRadio>
                                     ))}
                                 </div>
-                                {stepErrors.type && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.type}</p>
-                                )}
-                            </div>
+                                <FieldError id="job-type-error">{stepErrors.type}</FieldError>
+                            </fieldset>
 
                             {/* Work Arrangement */}
-                            <div>
-                                <label className="label">Work Arrangement *</label>
-                                <div className="flex flex-wrap gap-3">
+                            <fieldset aria-describedby={stepErrors.workArrangement ? 'work-arrangement-error' : undefined}>
+                                <legend className="label">Work Arrangement *</legend>
+                                <div className="flex flex-wrap gap-2">
                                     {WORK_ARRANGEMENTS.map(opt => (
-                                        <button
+                                        <ChipRadio
                                             key={opt.value}
-                                            type="button"
-                                            onClick={() => updateJobData('workArrangement', opt.value)}
-                                            className={`px-4 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.workArrangement === opt.value
-                                                ? 'border-primary-500 bg-primary-50 text-primary-700'
-                                                : 'border-gray-200 hover:border-gray-300 text-gray-600'
-                                                }`}
+                                            name="work-arrangement"
+                                            checked={jobData.workArrangement === opt.value}
+                                            onChange={() => updateJobData('workArrangement', opt.value)}
                                         >
                                             {opt.label}
-                                        </button>
+                                        </ChipRadio>
                                     ))}
                                 </div>
-                                {stepErrors.workArrangement && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.workArrangement}</p>
-                                )}
-                            </div>
+                                <FieldError id="work-arrangement-error">{stepErrors.workArrangement}</FieldError>
+                            </fieldset>
 
                             {/* Place of Work Location */}
-                            <div className="space-y-3">
-                                <label className="label">
+                            <fieldset className="space-y-3">
+                                <legend className="label">
                                     Place of Work (Location)
                                     {['on-site', 'hybrid'].includes(jobData.workArrangement) && ' *'}
-                                </label>
+                                </legend>
                                 {jobData.workArrangement === 'remote' ? (
-                                    <p className="text-sm text-gray-500 italic">Not applicable for remote roles.</p>
+                                    <p className="text-sm text-gray-600 italic">Not applicable for remote roles.</p>
                                 ) : (
                                     <div className="space-y-3">
                                         <SearchableSelect
@@ -977,10 +994,8 @@ const PostJobWizard = () => {
                                             options={provinceOptions}
                                             icon={MapPin}
                                             required={['on-site', 'hybrid'].includes(jobData.workArrangement)}
+                                            error={stepErrors.workProvince}
                                         />
-                                        {stepErrors.workProvince && (
-                                            <p className="text-red-500 text-sm -mt-2">{stepErrors.workProvince}</p>
-                                        )}
                                         <SearchableSelect
                                             label="City / Municipality"
                                             name="workCity"
@@ -989,27 +1004,27 @@ const PostJobWizard = () => {
                                             options={cityOptions}
                                             icon={MapPin}
                                             required={['on-site', 'hybrid'].includes(jobData.workArrangement)}
+                                            error={stepErrors.workCity}
                                         />
-                                        {stepErrors.workCity && (
-                                            <p className="text-red-500 text-sm -mt-2">{stepErrors.workCity}</p>
-                                        )}
                                     </div>
                                 )}
-                            </div>
+                            </fieldset>
 
                             {/* Vacancies */}
                             <div>
-                                <label className="label">Number of Vacancies *</label>
+                                <label htmlFor="job-vacancies" className="label">Number of Vacancies *</label>
                                 <input
+                                    id="job-vacancies"
                                     type="number"
+                                    inputMode="numeric"
                                     min="1"
                                     value={jobData.vacancies}
                                     onChange={(e) => updateJobData('vacancies', e.target.value)}
-                                    className={`input-field w-32 ${stepErrors.vacancies ? 'border-red-500' : ''}`}
+                                    className="input-field w-32"
+                                    aria-invalid={stepErrors.vacancies ? 'true' : undefined}
+                                    aria-describedby={stepErrors.vacancies ? 'job-vacancies-error' : undefined}
                                 />
-                                {stepErrors.vacancies && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.vacancies}</p>
-                                )}
+                                <FieldError id="job-vacancies-error">{stepErrors.vacancies}</FieldError>
                             </div>
                         </div>
                     )}
@@ -1018,84 +1033,92 @@ const PostJobWizard = () => {
                     {currentStep === 2 && (
                         <div className="space-y-6 animate-fade-in">
                             <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-                                <FileText className="w-6 h-6 text-primary-600" />
+                                <FileText className="w-6 h-6 text-primary-700" aria-hidden="true" />
                                 Role Details & Compensation
                             </h2>
 
                             {/* Salary Range */}
-                            <div>
-                                <label className="label">Salary Range (PHP/month) *</label>
+                            <fieldset>
+                                <legend className="label">Salary Range (PHP/month) *</legend>
                                 <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
                                     <div className="flex-1 min-w-0">
-                                        <div className="relative">
-                                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">₱</span>
+                                        <div className="input-group">
+                                            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-medium text-gray-500" aria-hidden="true">₱</span>
                                             <input
                                                 type="number"
+                                                inputMode="numeric"
                                                 value={jobData.salaryMin}
                                                 onChange={(e) => updateJobData('salaryMin', e.target.value)}
-                                                className={`input-field pl-10 ${stepErrors.salaryMin ? 'border-red-500' : ''}`}
+                                                className="input-field pl-8"
                                                 placeholder="Minimum"
+                                                aria-label="Minimum salary (PHP per month)"
+                                                aria-invalid={stepErrors.salaryMin ? 'true' : undefined}
+                                                aria-describedby={stepErrors.salaryMin ? 'salary-min-error' : undefined}
                                             />
                                         </div>
-                                        {stepErrors.salaryMin && (
-                                            <p className="text-red-500 text-sm mt-1">{stepErrors.salaryMin}</p>
-                                        )}
+                                        <FieldError id="salary-min-error">{stepErrors.salaryMin}</FieldError>
                                     </div>
-                                    <span className="flex items-center self-center sm:self-auto text-sm sm:text-base text-gray-400">to</span>
+                                    <span className="flex items-center self-center sm:self-auto sm:h-11 text-sm sm:text-base text-gray-600" aria-hidden="true">to</span>
                                     <div className="flex-1 min-w-0">
-                                        <div className="relative">
-                                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">₱</span>
+                                        <div className="input-group">
+                                            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-medium text-gray-500" aria-hidden="true">₱</span>
                                             <input
                                                 type="number"
+                                                inputMode="numeric"
                                                 value={jobData.salaryMax}
                                                 onChange={(e) => updateJobData('salaryMax', e.target.value)}
-                                                className={`input-field pl-10 ${stepErrors.salaryMax ? 'border-red-500' : ''}`}
+                                                className="input-field pl-8"
                                                 placeholder="Maximum"
+                                                aria-label="Maximum salary (PHP per month)"
+                                                aria-invalid={stepErrors.salaryMax ? 'true' : undefined}
+                                                aria-describedby={stepErrors.salaryMax ? 'salary-max-error' : undefined}
                                             />
                                         </div>
-                                        {stepErrors.salaryMax && (
-                                            <p className="text-red-500 text-sm mt-1">{stepErrors.salaryMax}</p>
-                                        )}
+                                        <FieldError id="salary-max-error">{stepErrors.salaryMax}</FieldError>
                                     </div>
                                 </div>
-                            </div>
+                            </fieldset>
 
                             {/* Job Summary */}
                             <div>
-                                <label className="label">
+                                <label htmlFor="job-summary" className="label">
                                     Job Summary *
-                                    <span className="text-gray-400 font-normal ml-2">
+                                    <span className="label-optional ml-2">
                                         ({jobData.jobSummary.length}/50 min)
                                     </span>
                                 </label>
                                 <textarea
+                                    id="job-summary"
+                                    rows={4}
                                     value={jobData.jobSummary}
                                     onChange={(e) => updateJobData('jobSummary', e.target.value)}
-                                    className={`input-field min-h-[100px] ${stepErrors.jobSummary ? 'border-red-500' : ''}`}
+                                    className="input-field"
                                     placeholder="A short overview of the role and its impact on the company..."
+                                    aria-invalid={stepErrors.jobSummary ? 'true' : undefined}
+                                    aria-describedby={stepErrors.jobSummary ? 'job-summary-error' : undefined}
                                 />
-                                {stepErrors.jobSummary && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.jobSummary}</p>
-                                )}
+                                <FieldError id="job-summary-error">{stepErrors.jobSummary}</FieldError>
                             </div>
 
                             {/* Key Responsibilities */}
                             <div>
-                                <label className="label">Key Responsibilities *</label>
+                                <label htmlFor="job-responsibilities" className="label">Key Responsibilities *</label>
                                 <textarea
+                                    id="job-responsibilities"
+                                    rows={6}
                                     value={jobData.keyResponsibilities}
                                     onChange={(e) => updateJobData('keyResponsibilities', e.target.value)}
-                                    className={`input-field min-h-[140px] ${stepErrors.keyResponsibilities ? 'border-red-500' : ''}`}
+                                    className="input-field"
+                                    aria-invalid={stepErrors.keyResponsibilities ? 'true' : undefined}
+                                    aria-describedby={stepErrors.keyResponsibilities ? 'job-responsibilities-error' : undefined}
                                     placeholder={'List the main duties. One per line, e.g.:\n- Install and repair electrical wiring\n- Diagnose equipment issues\n- Ensure safety compliance'}
                                 />
-                                {stepErrors.keyResponsibilities && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.keyResponsibilities}</p>
-                                )}
+                                <FieldError id="job-responsibilities-error">{stepErrors.keyResponsibilities}</FieldError>
                             </div>
 
                             {/* Benefits */}
                             <div>
-                                <label className="label">Benefits & Perks (Optional)</label>
+                                <label htmlFor="tag-input-benefits" className="label">Benefits & Perks <span className="label-optional">(Optional)</span></label>
                                 {renderTagInput('benefits', benefitInput, setBenefitInput, 'Add a benefit and press Enter', COMMON_BENEFITS)}
                             </div>
                         </div>
@@ -1105,15 +1128,18 @@ const PostJobWizard = () => {
                     {currentStep === 3 && (
                         <div className="space-y-6 animate-fade-in">
                             <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-                                <GraduationCap className="w-6 h-6 text-primary-600" />
+                                <GraduationCap className="w-6 h-6 text-primary-700" aria-hidden="true" />
                                 Qualifications & Skills
                             </h2>
 
                             {/* Education Level */}
                             <div>
-                                <label className="label">Minimum Education Level *</label>
+                                <label htmlFor="education-level" className="label">Minimum Education Level *</label>
                                 <Select
+                                    id="education-level"
                                     icon={GraduationCap}
+                                    invalid={!!stepErrors.educationLevel}
+                                    ariaDescribedBy={stepErrors.educationLevel ? 'education-level-error' : undefined}
                                     options={EDUCATION_OPTIONS}
                                     value={jobData.educationLevel}
                                     onChange={(val) => {
@@ -1124,9 +1150,7 @@ const PostJobWizard = () => {
                                     }}
                                     placeholder="Select education level"
                                 />
-                                {stepErrors.educationLevel && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.educationLevel}</p>
-                                )}
+                                <FieldError id="education-level-error">{stepErrors.educationLevel}</FieldError>
                             </div>
 
                             {/* Course / Strand — shown only when education level is SHS, college, or postgraduate */}
@@ -1153,66 +1177,65 @@ const PostJobWizard = () => {
                             )}
 
                             {/* Experience Level */}
-                            <div>
-                                <label className="label">Work Experience Minimum Timeframe *</label>
-                                <div className="flex flex-wrap gap-3">
+                            <fieldset aria-describedby={stepErrors.experienceLevel ? 'experience-level-error' : undefined}>
+                                <legend className="label">Work Experience Minimum Timeframe *</legend>
+                                <div className="flex flex-wrap gap-2">
                                     {EXPERIENCE_LEVELS.map(level => (
-                                        <button
+                                        <ChipRadio
                                             key={level.value}
-                                            type="button"
-                                            onClick={() => updateJobData('experienceLevel', level.value)}
-                                            className={`px-4 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.experienceLevel === level.value
-                                                ? 'border-primary-500 bg-primary-50 text-primary-700'
-                                                : 'border-gray-200 hover:border-gray-300 text-gray-600'
-                                                }`}
+                                            name="experience-level"
+                                            checked={jobData.experienceLevel === level.value}
+                                            onChange={() => updateJobData('experienceLevel', level.value)}
                                         >
                                             {level.label}
-                                        </button>
+                                        </ChipRadio>
                                     ))}
                                 </div>
-                                {stepErrors.experienceLevel && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.experienceLevel}</p>
-                                )}
-                            </div>
+                                <FieldError id="experience-level-error">{stepErrors.experienceLevel}</FieldError>
+                            </fieldset>
 
                             {/* Required Skills (autocomplete) */}
                             <div>
-                                <label className="label">Required Skills *</label>
-                                <div className="relative">
-                                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                                <label htmlFor="required-skills" className="label">Required Skills *</label>
+                                <div className="input-group">
+                                    <Search className="input-icon" aria-hidden="true" />
                                     <input
+                                        id="required-skills"
                                         ref={skillInputRef}
                                         type="text"
+                                        autoComplete="off"
+                                        aria-autocomplete="list"
+                                        aria-expanded={showSuggestions}
+                                        aria-invalid={stepErrors.requiredSkills ? 'true' : undefined}
+                                        aria-describedby={stepErrors.requiredSkills ? 'required-skills-error' : undefined}
                                         value={skillInput}
                                         onChange={(e) => setSkillInput(e.target.value)}
                                         onKeyDown={handleSkillKeyDown}
                                         onFocus={() => skillInput && setShowSuggestions(true)}
-                                        className={`input-field pl-12 ${stepErrors.requiredSkills ? 'border-red-500' : ''}`}
+                                        className="input-field pl-10"
                                         placeholder="Type to search skills..."
                                     />
 
                                     {showSuggestions && (
                                         <div
                                             ref={suggestionsRef}
-                                            className="absolute z-50 w-full mt-2 bg-white border border-gray-200 rounded-xl shadow-xl max-h-60 overflow-y-auto overscroll-contain"
+                                            className="menu-panel absolute z-dropdown left-0 right-0 mt-1.5 max-h-60 overflow-y-auto overscroll-contain"
                                         >
                                             {skillSuggestions.map((skill, index) => (
                                                 <button
                                                     key={skill}
                                                     type="button"
                                                     onClick={() => addSkill(skill)}
-                                                    className={`w-full px-4 py-3 text-left hover:bg-primary-50 transition-colors ${index !== skillSuggestions.length - 1 ? 'border-b border-gray-100' : ''
-                                                        }`}
+                                                    data-index={index}
+                                                    className="menu-item"
                                                 >
-                                                    <span className="font-medium text-gray-700">{skill}</span>
+                                                    <span>{skill}</span>
                                                 </button>
                                             ))}
                                         </div>
                                     )}
                                 </div>
-                                {stepErrors.requiredSkills && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.requiredSkills}</p>
-                                )}
+                                <FieldError id="required-skills-error">{stepErrors.requiredSkills}</FieldError>
 
                                 {jobData.requiredSkills.length > 0 && (
                                     <div className="flex flex-wrap gap-2 mt-3">
@@ -1221,12 +1244,12 @@ const PostJobWizard = () => {
                                             return (
                                                 <span
                                                     key={skill}
-                                                    className="inline-flex items-center gap-1 max-w-full pl-3 pr-1.5 py-1.5 bg-primary-100 text-primary-700 rounded-full text-sm font-medium break-words"
+                                                    className="inline-flex items-center gap-1 max-w-full pl-3 pr-1 py-1 bg-primary-50 text-primary-800 ring-1 ring-inset ring-primary-200 rounded-full text-sm font-medium break-words"
                                                 >
                                                     {skill}
                                                     {supplyCount > 0 && (
                                                         <span
-                                                            className="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold leading-none"
+                                                            className="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-semibold leading-none"
                                                             title={`${supplyCount} jobseeker${supplyCount !== 1 ? 's' : ''} in San Carlos have this skill`}
                                                         >
                                                             {supplyCount}
@@ -1235,9 +1258,10 @@ const PostJobWizard = () => {
                                                     <button
                                                         type="button"
                                                         onClick={() => removeSkill(skill)}
-                                                        className="shrink-0 p-1.5 -my-1.5 rounded-full hover:text-primary-900"
+                                                        className="btn-icon-sm -my-1 w-7 h-7 rounded-full text-primary-700 hover:bg-primary-100 hover:text-primary-900"
+                                                        aria-label={`Remove ${skill}`}
                                                     >
-                                                        <X className="w-4 h-4" />
+                                                        <X className="w-4 h-4" aria-hidden="true" />
                                                     </button>
                                                 </span>
                                             )
@@ -1246,35 +1270,36 @@ const PostJobWizard = () => {
                                 )}
 
                                 {/* AI skill suggestions panel */}
-                                <div className="mt-4 p-4 bg-violet-50 border border-violet-200 rounded-xl">
-                                    <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
+                                <div className="mt-4 p-4 bg-primary-50 border border-primary-100 rounded-xl">
+                                    <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
                                         <div className="flex items-center gap-2">
-                                            <Brain className="w-4 h-4 text-violet-600" />
-                                            <span className="text-sm font-semibold text-violet-800">AI Skill Suggestions</span>
+                                            <Brain className="w-4 h-4 text-primary-700" aria-hidden="true" />
+                                            <span className="text-sm font-semibold text-primary-900">AI Skill Suggestions</span>
                                         </div>
                                         <button
                                             type="button"
                                             onClick={handleGenerateAiSuggestions}
                                             disabled={aiSuggestionsLoading}
-                                            className="flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors disabled:opacity-60 text-xs font-semibold shrink-0"
+                                            aria-busy={aiSuggestionsLoading}
+                                            className="btn-primary btn-sm w-full sm:w-auto shrink-0"
                                         >
                                             {aiSuggestionsLoading
-                                                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                : <Sparkles className="w-3.5 h-3.5" />}
+                                                ? <Loader2 className="w-4 h-4 animate-spin" />
+                                                : <Sparkles className="w-4 h-4" />}
                                             {aiSuggestionsLoading ? 'Analyzing...' : (aiSuggestionsGenerated ? 'Regenerate AI suggestions' : 'Generate AI skill suggestions')}
                                         </button>
                                     </div>
 
                                     {!aiSuggestionsGenerated && !aiSuggestionsLoading && (
-                                        <p className="text-xs text-violet-700">
+                                        <p className="text-xs text-primary-800">
                                             Click the button to let AI review your job title, category, and description for skill suggestions. Nothing will be added automatically — you choose what to include.
                                         </p>
                                     )}
 
                                     {aiSuggestionsLoading && (
-                                        <div className="mt-2 flex items-center gap-2 p-3 bg-white/70 border border-violet-200 rounded-lg animate-pulse">
-                                            <Loader2 className="w-4 h-4 text-violet-500 animate-spin flex-shrink-0" />
-                                            <p className="text-xs text-violet-700 font-medium">Analyzing your job details…</p>
+                                        <div className="mt-2 flex items-center gap-2 p-3 bg-white border border-primary-100 rounded-lg" role="status">
+                                            <Loader2 className="w-4 h-4 text-primary-700 animate-spin flex-shrink-0" aria-hidden="true" />
+                                            <p className="text-xs text-primary-800 font-medium">Analyzing your job details…</p>
                                         </div>
                                     )}
 
@@ -1284,10 +1309,10 @@ const PostJobWizard = () => {
                                                 <>
                                                     {aiRequiredSkillSuggestions.filter(s => !jobData.requiredSkills.includes(s)).length > 0 && (
                                                         <div>
-                                                            <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700 mb-1">
+                                                            <p className="text-[11px] uppercase tracking-wide font-semibold text-primary-800 mb-1">
                                                                 AI Suggested Required Skills
                                                             </p>
-                                                            <p className="text-xs text-violet-700/80 mb-2">
+                                                            <p className="text-xs text-primary-800 mb-2">
                                                                 Skills the AI identified as essential for this role. Review before adding.
                                                             </p>
                                                             <div className="flex flex-wrap gap-2">
@@ -1301,9 +1326,9 @@ const PostJobWizard = () => {
                                                                                 addSkill(skill)
                                                                                 setAiRequiredSkillSuggestions(prev => prev.filter(s => s !== skill))
                                                                             }}
-                                                                            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                                            className="chip"
                                                                         >
-                                                                            <span className="text-[11px] leading-none">+</span>
+                                                                            <span className="leading-none">+</span>
                                                                             <span>{skill}</span>
                                                                         </button>
                                                                     ))
@@ -1312,17 +1337,17 @@ const PostJobWizard = () => {
                                                         </div>
                                                     )}
                                                     {aiRequiredSkillSuggestions.filter(s => !jobData.requiredSkills.includes(s)).length === 0 && (
-                                                        <p className="text-xs text-violet-600 italic">
+                                                        <p className="text-xs text-primary-800 italic">
                                                             No new suggestions. Try adding more job description details and regenerate.
                                                         </p>
                                                     )}
                                                 </>
                                             ) : (
                                                 <div>
-                                                    <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700 mb-1">
+                                                    <p className="text-[11px] uppercase tracking-wide font-semibold text-primary-800 mb-1">
                                                         Suggested Skills From Job Description
                                                     </p>
-                                                    <p className="text-xs text-violet-700/80 mb-2">
+                                                    <p className="text-xs text-primary-800 mb-2">
                                                         AI suggestions were unavailable, so we used your job title, description, and vocabulary.
                                                     </p>
                                                     <div className="flex flex-wrap gap-2">
@@ -1336,16 +1361,16 @@ const PostJobWizard = () => {
                                                                         addSkill(skill)
                                                                         setAiRequiredSkillSuggestions(prev => prev.filter(s => s !== skill))
                                                                     }}
-                                                                    className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                                    className="chip"
                                                                 >
-                                                                    <span className="text-[11px] leading-none">+</span>
+                                                                    <span className="leading-none">+</span>
                                                                     <span>{skill}</span>
                                                                 </button>
                                                             ))
                                                         }
                                                     </div>
                                                     {aiRequiredSkillSuggestions.filter(s => !jobData.requiredSkills.includes(s)).length === 0 && (
-                                                        <p className="text-xs text-violet-600 italic">All suggestions have been added, or none were found.</p>
+                                                        <p className="text-xs text-primary-800 italic">All suggestions have been added, or none were found.</p>
                                                     )}
                                                 </div>
                                             )}
@@ -1361,12 +1386,12 @@ const PostJobWizard = () => {
                                     return (
                                         <div className="mt-4 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
                                             <div className="flex items-center gap-2 mb-2">
-                                                <TrendingUp className="w-4 h-4 text-emerald-600" />
-                                                <p className="text-sm font-medium text-emerald-800">
+                                                <TrendingUp className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                                                <p className="text-sm font-medium text-emerald-900">
                                                     Trending in San Carlos — add skills jobseekers already have
                                                 </p>
                                             </div>
-                                            <p className="text-xs text-emerald-700 mb-3">
+                                            <p className="text-xs text-emerald-800 mb-3">
                                                 These skills are commonly listed by local jobseekers. Using them maximises your applicant pool.
                                             </p>
                                             <div className="flex flex-wrap gap-2">
@@ -1377,12 +1402,12 @@ const PostJobWizard = () => {
                                                             key={d.requirement}
                                                             type="button"
                                                             onClick={() => addSkill(d.requirement)}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 bg-white border border-emerald-300 rounded-full text-xs font-medium text-emerald-700 hover:bg-emerald-100 hover:border-emerald-500 transition-colors"
+                                                            className="chip border-emerald-300 text-emerald-800 hover:border-emerald-500 hover:bg-emerald-50"
                                                             title={`Requested in ${d.demand_count} open job${d.demand_count !== 1 ? 's' : ''}`}
                                                         >
                                                             + {d.requirement}
                                                             {supplyCount > 0 && (
-                                                                <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold leading-none border border-emerald-300">
+                                                                <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-semibold leading-none">
                                                                     {supplyCount} seekers
                                                                 </span>
                                                             )}
@@ -1396,18 +1421,18 @@ const PostJobWizard = () => {
 
                             {/* Preferred Skills */}
                             <div>
-                                <label className="label">Preferred Skills (Optional)</label>
-                                <p className="text-xs text-gray-500 mb-2">Nice-to-have skills for AI bonus scoring.</p>
+                                <label htmlFor="tag-input-preferredSkills" className="label">Preferred Skills <span className="label-optional">(Optional)</span></label>
+                                <p className="field-hint mt-0 mb-2">Nice-to-have skills for AI bonus scoring.</p>
                                 {renderTagInput('preferredSkills', preferredSkillInput, setPreferredSkillInput, 'Add a preferred skill and press Enter')}
                                 {aiSuggestionsGenerated && aiSuggestionsSource === 'llm' && aiPreferredSkillSuggestions.filter(s => !jobData.preferredSkills.includes(s) && !jobData.requiredSkills.includes(s)).length > 0 && (
                                     <div className="mt-3">
                                         <div className="flex items-center gap-1.5 mb-1">
-                                            <Brain className="w-3.5 h-3.5 text-violet-600" />
-                                            <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700">
+                                            <Brain className="w-3.5 h-3.5 text-primary-700" aria-hidden="true" />
+                                            <p className="text-[11px] uppercase tracking-wide font-semibold text-primary-800">
                                                 AI Suggested Preferred Skills
                                             </p>
                                         </div>
-                                        <p className="text-xs text-violet-700/80 mb-2">
+                                        <p className="text-xs text-gray-600 mb-2">
                                             Bonus hard skills that can strengthen this posting without being strict requirements.
                                         </p>
                                         <div className="flex flex-wrap gap-2">
@@ -1421,9 +1446,9 @@ const PostJobWizard = () => {
                                                             updateJobData('preferredSkills', [...jobData.preferredSkills, skill])
                                                             setAiPreferredSkillSuggestions(prev => prev.filter(s => s !== skill))
                                                         }}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                        className="chip"
                                                     >
-                                                        <span className="text-[11px] leading-none">+</span>
+                                                        <span className="leading-none">+</span>
                                                         <span>{skill}</span>
                                                     </button>
                                                 ))
@@ -1434,12 +1459,12 @@ const PostJobWizard = () => {
                                 {aiSuggestionsGenerated && aiSoftSkillSuggestions.filter(s => !jobData.preferredSkills.includes(s) && !jobData.requiredSkills.includes(s)).length > 0 && (
                                     <div className="mt-3">
                                         <div className="flex items-center gap-1.5 mb-1">
-                                            <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-                                            <p className="text-[11px] uppercase tracking-wide font-semibold text-sky-700">
+                                            <Sparkles className="w-3.5 h-3.5 text-primary-700" aria-hidden="true" />
+                                            <p className="text-[11px] uppercase tracking-wide font-semibold text-primary-800">
                                                 Nice-to-have Skills
                                             </p>
                                         </div>
-                                        <p className="text-xs text-sky-700/80 mb-2">
+                                        <p className="text-xs text-gray-600 mb-2">
                                             Soft skills relevant to this role. Add any that apply.
                                         </p>
                                         <div className="flex flex-wrap gap-2">
@@ -1453,9 +1478,9 @@ const PostJobWizard = () => {
                                                             updateJobData('preferredSkills', [...jobData.preferredSkills, skill])
                                                             setAiSoftSkillSuggestions(prev => prev.filter(s => s !== skill))
                                                         }}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium border bg-white text-sky-700 border-sky-300 hover:bg-sky-100 transition-all"
+                                                        className="chip"
                                                     >
-                                                        <span className="text-[11px] leading-none">+</span>
+                                                        <span className="leading-none">+</span>
                                                         <span>{skill}</span>
                                                     </button>
                                                 ))
@@ -1467,23 +1492,23 @@ const PostJobWizard = () => {
 
                             {/* Required Languages */}
                             <div>
-                                <label className="label flex items-center gap-2">
-                                    <Languages className="w-4 h-4" />
+                                <label htmlFor="tag-input-requiredLanguages" className="label flex items-center gap-2">
+                                    <Languages className="w-4 h-4 text-gray-500" aria-hidden="true" />
                                     Required Languages / Dialects *
                                 </label>
-                                {renderTagInput('requiredLanguages', languageInput, setLanguageInput, 'e.g. English, Tagalog, Ilocano', COMMON_LANGUAGES)}
-                                {stepErrors.requiredLanguages && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.requiredLanguages}</p>
-                                )}
+                                {renderTagInput('requiredLanguages', languageInput, setLanguageInput, 'e.g. English, Tagalog, Ilocano', COMMON_LANGUAGES, stepErrors.requiredLanguages ? 'required-languages-error' : undefined)}
+                                <FieldError id="required-languages-error">{stepErrors.requiredLanguages}</FieldError>
                             </div>
 
                             {/* Licenses / Certifications */}
                             <div>
-                                <label className="label">Licenses, Certifications & Eligibility (Optional)</label>
+                                <label htmlFor="job-licenses" className="label">Licenses, Certifications & Eligibility <span className="label-optional">(Optional)</span></label>
                                 <textarea
+                                    id="job-licenses"
+                                    rows={3}
                                     value={jobData.licensesCertifications}
                                     onChange={(e) => updateJobData('licensesCertifications', e.target.value)}
-                                    className="input-field min-h-[80px]"
+                                    className="input-field"
                                     placeholder="e.g. Professional Driver's License, CPA, Civil Service Eligibility, TESDA NC II"
                                 />
                             </div>
@@ -1494,88 +1519,84 @@ const PostJobWizard = () => {
                     {currentStep === 4 && (
                         <div className="space-y-6 animate-fade-in">
                             <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-                                <Heart className="w-6 h-6 text-primary-600" />
+                                <Heart className="w-6 h-6 text-primary-700" aria-hidden="true" />
                                 Inclusive Hiring & Special Qualifications
                             </h2>
 
                             {/* Accepts PWD */}
-                            <div>
-                                <label className="label">Accepts Persons with Disabilities (PWD)? *</label>
-                                <div className="flex gap-3">
+                            <fieldset>
+                                <legend className="label">Accepts Persons with Disabilities (PWD)? *</legend>
+                                <div className="flex gap-2">
                                     {[{ v: true, l: 'Yes' }, { v: false, l: 'No' }].map(opt => (
-                                        <button
+                                        <ChipRadio
                                             key={String(opt.v)}
-                                            type="button"
-                                            onClick={() => updateJobData('acceptsPwd', opt.v)}
-                                            className={`px-6 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.acceptsPwd === opt.v
-                                                ? 'border-primary-500 bg-primary-50 text-primary-700'
-                                                : 'border-gray-200 hover:border-gray-300 text-gray-600'
-                                                }`}
+                                            name="accepts-pwd"
+                                            checked={jobData.acceptsPwd === opt.v}
+                                            onChange={() => updateJobData('acceptsPwd', opt.v)}
                                         >
-                                            {opt.l}
-                                        </button>
+                                            <span className="px-2">{opt.l}</span>
+                                        </ChipRadio>
                                     ))}
                                 </div>
 
                                 {jobData.acceptsPwd && (
-                                    <div className="mt-4 p-4 bg-primary-50/40 border border-primary-100 rounded-xl">
-                                        <p className="text-sm font-medium text-gray-700 mb-3">Accommodated disabilities: *</p>
+                                    <fieldset
+                                        className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-xl"
+                                        aria-describedby={stepErrors.pwdDisabilities ? 'pwd-disabilities-error' : undefined}
+                                    >
+                                        <legend className="sr-only">Accommodated disabilities</legend>
+                                        <p className="text-sm font-medium text-gray-800 mb-3" aria-hidden="true">Accommodated disabilities: *</p>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                                             {DISABILITY_OPTIONS.map(opt => (
                                                 <label
                                                     key={opt.value}
-                                                    className={`flex items-center gap-2 min-h-[44px] p-2 rounded-lg border cursor-pointer transition-all ${jobData.pwdDisabilities.includes(opt.value)
-                                                        ? 'border-primary-500 bg-white'
-                                                        : 'border-gray-200 bg-white hover:border-gray-300'
-                                                        }`}
+                                                    className="choice-card items-center gap-2.5 min-h-[44px] px-3 py-2"
                                                 >
                                                     <input
                                                         type="checkbox"
                                                         checked={jobData.pwdDisabilities.includes(opt.value)}
                                                         onChange={() => toggleDisability(opt.value)}
-                                                        className="w-5 h-5 sm:w-4 sm:h-4 shrink-0 accent-primary-600"
+                                                        className="checkbox mt-0"
+                                                        aria-invalid={stepErrors.pwdDisabilities ? 'true' : undefined}
                                                     />
-                                                    <span className="min-w-0 break-words text-sm text-gray-700">{opt.label}</span>
+                                                    <span className="min-w-0 break-words text-sm text-gray-800">{opt.label}</span>
                                                 </label>
                                             ))}
                                         </div>
-                                        {stepErrors.pwdDisabilities && (
-                                            <p className="text-red-500 text-sm mt-2">{stepErrors.pwdDisabilities}</p>
-                                        )}
-                                    </div>
+                                        <FieldError id="pwd-disabilities-error">{stepErrors.pwdDisabilities}</FieldError>
+                                    </fieldset>
                                 )}
-                            </div>
+                            </fieldset>
 
                             {/* Accepts OFWs */}
-                            <div>
-                                <label className="label flex items-center gap-2">
-                                    <Globe className="w-4 h-4" />
+                            <fieldset>
+                                <legend className="label flex items-center gap-2">
+                                    <Globe className="w-4 h-4 text-gray-500" aria-hidden="true" />
                                     Accepts Returning OFWs? *
-                                </label>
-                                <div className="flex gap-3">
+                                </legend>
+                                <div className="flex gap-2">
                                     {[{ v: true, l: 'Yes' }, { v: false, l: 'No' }].map(opt => (
-                                        <button
+                                        <ChipRadio
                                             key={String(opt.v)}
-                                            type="button"
-                                            onClick={() => updateJobData('acceptsOfw', opt.v)}
-                                            className={`px-6 py-2.5 sm:py-2 rounded-full border-2 transition-all ${jobData.acceptsOfw === opt.v
-                                                ? 'border-primary-500 bg-primary-50 text-primary-700'
-                                                : 'border-gray-200 hover:border-gray-300 text-gray-600'
-                                                }`}
+                                            name="accepts-ofw"
+                                            checked={jobData.acceptsOfw === opt.v}
+                                            onChange={() => updateJobData('acceptsOfw', opt.v)}
                                         >
-                                            {opt.l}
-                                        </button>
+                                            <span className="px-2">{opt.l}</span>
+                                        </ChipRadio>
                                     ))}
                                 </div>
-                            </div>
+                            </fieldset>
 
                             {/* Other Qualifications */}
                             <div>
-                                <label className="label">Other Qualifications (Optional)</label>
+                                <label htmlFor="job-other-qualifications" className="label">Other Qualifications <span className="label-optional">(Optional)</span></label>
                                 <textarea
+                                    id="job-other-qualifications"
+                                    rows={3}
                                     value={jobData.otherQualifications}
                                     onChange={(e) => updateJobData('otherQualifications', e.target.value)}
-                                    className="input-field min-h-[80px]"
+                                    className="input-field"
                                     placeholder="Any other physical or geographical requirements not covered above."
                                 />
                             </div>
@@ -1586,111 +1607,105 @@ const PostJobWizard = () => {
                     {currentStep === 5 && (
                         <div className="space-y-6 animate-fade-in">
                             <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-                                <Settings className="w-6 h-6 text-primary-600" />
+                                <Settings className="w-6 h-6 text-primary-700" aria-hidden="true" />
                                 Posting Settings
                             </h2>
 
                             {/* Deadline */}
                             <div>
-                                <label className="label">Application Deadline / Valid Until (Optional)</label>
-                                <div className="relative">
-                                    <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input
-                                        type="date"
-                                        value={jobData.deadline}
-                                        onChange={(e) => updateJobData('deadline', e.target.value)}
-                                        className={`input-field pl-12 ${stepErrors.deadline ? 'border-red-500' : ''}`}
-                                    />
-                                </div>
-                                <p className="text-xs text-gray-500 mt-1">If empty, the posting runs until manually closed.</p>
-                                {stepErrors.deadline && (
-                                    <p className="text-red-500 text-sm mt-1">{stepErrors.deadline}</p>
-                                )}
+                                <label htmlFor="job-deadline" className="label">Application Deadline / Valid Until <span className="label-optional">(Optional)</span></label>
+                                <input
+                                    id="job-deadline"
+                                    type="date"
+                                    value={jobData.deadline}
+                                    onChange={(e) => updateJobData('deadline', e.target.value)}
+                                    className="input-field sm:max-w-xs"
+                                    aria-invalid={stepErrors.deadline ? 'true' : undefined}
+                                    aria-describedby={stepErrors.deadline ? 'job-deadline-hint job-deadline-error' : 'job-deadline-hint'}
+                                />
+                                <p id="job-deadline-hint" className="field-hint">If empty, the posting runs until manually closed.</p>
+                                <FieldError id="job-deadline-error">{stepErrors.deadline}</FieldError>
                             </div>
 
                             {/* Filter Mode */}
-                            <div>
-                                <label className="label">Applicant Matching Mode *</label>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <button
-                                        type="button"
-                                        onClick={() => updateJobData('filterMode', 'strict')}
-                                        className={`p-4 rounded-xl border-2 text-left transition-all ${jobData.filterMode === 'strict'
-                                            ? 'border-primary-500 bg-primary-50 shadow-lg shadow-primary-500/10'
-                                            : 'border-gray-200 hover:border-gray-300'
-                                            }`}
-                                    >
-                                        <div className="flex items-center gap-3 mb-2">
-                                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${jobData.filterMode === 'strict' ? 'bg-primary-500 text-white' : 'bg-gray-200 text-gray-500'
-                                                }`}>
-                                                <CheckCircle className="w-4 h-4" />
-                                            </div>
-                                            <p className="font-semibold text-gray-900">Strict Matching</p>
-                                        </div>
-                                        <p className="text-sm text-gray-500 ml-11">
-                                            Only candidates who meet <strong>all</strong> requirements can apply. Best for specialized roles.
-                                        </p>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => updateJobData('filterMode', 'flexible')}
-                                        className={`p-4 rounded-xl border-2 text-left transition-all ${jobData.filterMode === 'flexible'
-                                            ? 'border-accent-500 bg-accent-50 shadow-lg shadow-accent-500/10'
-                                            : 'border-gray-200 hover:border-gray-300'
-                                            }`}
-                                    >
-                                        <div className="flex items-center gap-3 mb-2">
-                                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${jobData.filterMode === 'flexible' ? 'bg-accent-500 text-white' : 'bg-gray-200 text-gray-500'
-                                                }`}>
-                                                <Users className="w-4 h-4" />
-                                            </div>
-                                            <p className="font-semibold text-gray-900">Flexible Matching</p>
-                                        </div>
-                                        <p className="text-sm text-gray-500 ml-11">
-                                            Candidates can apply and <strong>justify skill gaps</strong>. Best for entry-level or trainable roles.
-                                        </p>
-                                    </button>
+                            <fieldset>
+                                <legend className="label">Applicant Matching Mode *</legend>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+                                    <label className="choice-card">
+                                        <input
+                                            type="radio"
+                                            name="filter-mode"
+                                            value="strict"
+                                            className="radio"
+                                            checked={jobData.filterMode === 'strict'}
+                                            onChange={() => updateJobData('filterMode', 'strict')}
+                                        />
+                                        <span className="min-w-0">
+                                            <span className="flex items-center gap-2 font-semibold text-gray-900">
+                                                <CheckCircle className="w-4 h-4 text-primary-700" aria-hidden="true" />
+                                                Strict Matching
+                                            </span>
+                                            <span className="block mt-1 text-sm text-gray-600">
+                                                Only candidates who meet <strong>all</strong> requirements can apply. Best for specialized roles.
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <label className="choice-card">
+                                        <input
+                                            type="radio"
+                                            name="filter-mode"
+                                            value="flexible"
+                                            className="radio"
+                                            checked={jobData.filterMode === 'flexible'}
+                                            onChange={() => updateJobData('filterMode', 'flexible')}
+                                        />
+                                        <span className="min-w-0">
+                                            <span className="flex items-center gap-2 font-semibold text-gray-900">
+                                                <Users className="w-4 h-4 text-primary-700" aria-hidden="true" />
+                                                Flexible Matching
+                                            </span>
+                                            <span className="block mt-1 text-sm text-gray-600">
+                                                Candidates can apply and <strong>justify skill gaps</strong>. Best for entry-level or trainable roles.
+                                            </span>
+                                        </span>
+                                    </label>
                                 </div>
                                 {jobData.filterMode === 'flexible' && (
-                                    <div className="flex items-start gap-2 mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                                        <Info className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                                        <p className="text-sm text-amber-700">
-                                            Applicants without exact skill matches will need to provide a written justification explaining why they're suitable.
+                                    <div className="alert-warning mt-3">
+                                        <Info className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                                        <p>
+                                            Applicants without exact skill matches will need to provide a written justification explaining why they&apos;re suitable.
                                         </p>
                                     </div>
                                 )}
-                            </div>
+                            </fieldset>
 
                             {/* AI Matching */}
-                            <div className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-xl">
+                            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
                                 <div className="flex items-center justify-between gap-3">
                                     <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-10 h-10 shrink-0 bg-green-500 rounded-xl flex items-center justify-center">
+                                        <div className="w-10 h-10 shrink-0 bg-emerald-600 rounded-xl flex items-center justify-center" aria-hidden="true">
                                             <Sparkles className="w-5 h-5 text-white" />
                                         </div>
                                         <div className="min-w-0">
-                                            <p className="font-semibold text-gray-900">Enable AI Matching</p>
-                                            <p className="text-sm text-gray-600">Automatically notify qualified candidates</p>
+                                            <label htmlFor="ai-matching-enabled" className="block font-semibold text-gray-900 cursor-pointer">Enable AI Matching</label>
+                                            <p id="ai-matching-hint" className="text-sm text-gray-700">Automatically notify qualified candidates</p>
                                         </div>
                                     </div>
 
-                                    <button
-                                        type="button"
-                                        onClick={() => updateJobData('aiMatchingEnabled', !jobData.aiMatchingEnabled)}
-                                        className={`relative shrink-0 w-14 h-8 rounded-full transition-all duration-300 ${jobData.aiMatchingEnabled
-                                            ? 'bg-green-500 shadow-lg shadow-green-500/30'
-                                            : 'bg-gray-300'
-                                            }`}
-                                    >
-                                        <span className={`
-                                            absolute top-1 w-6 h-6 bg-white rounded-full shadow-md transition-all duration-300
-                                            ${jobData.aiMatchingEnabled ? 'left-7' : 'left-1'}
-                                        `} />
-                                    </button>
+                                    <input
+                                        id="ai-matching-enabled"
+                                        type="checkbox"
+                                        role="switch"
+                                        className="switch"
+                                        checked={!!jobData.aiMatchingEnabled}
+                                        onChange={() => updateJobData('aiMatchingEnabled', !jobData.aiMatchingEnabled)}
+                                        aria-describedby="ai-matching-hint"
+                                    />
                                 </div>
                                 {jobData.aiMatchingEnabled && (
-                                    <div className="mt-3 flex items-start gap-2 text-sm text-green-700">
-                                        <Zap className="w-4 h-4 mt-0.5 shrink-0" />
+                                    <div className="mt-3 flex items-start gap-2 text-sm text-emerald-800">
+                                        <Zap className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
                                         <span>Job seekers with matching skills will be notified and prioritized.</span>
                                     </div>
                                 )}
@@ -1699,7 +1714,7 @@ const PostJobWizard = () => {
                             {/* Review Summary */}
                             <div className="pt-6 border-t border-gray-100">
                                 <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-4">
-                                    <CheckCircle className="w-5 h-5 text-primary-600" />
+                                    <CheckCircle className="w-5 h-5 text-primary-700" aria-hidden="true" />
                                     Review Your Job Posting
                                 </h3>
 
@@ -1709,13 +1724,13 @@ const PostJobWizard = () => {
                                         <div className="flex flex-wrap gap-2 mt-2">
                                             {jobData.category && <span className="badge badge-info capitalize">{jobData.category}</span>}
                                             <span className="badge badge-success">{EMPLOYMENT_TYPES.find(t => t.value === jobData.type)?.label}</span>
-                                            <span className="badge">{WORK_ARRANGEMENTS.find(a => a.value === jobData.workArrangement)?.label}</span>
+                                            <span className="badge badge-neutral">{WORK_ARRANGEMENTS.find(a => a.value === jobData.workArrangement)?.label}</span>
                                         </div>
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                                         <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                                            <MapPin className="w-5 h-5 shrink-0 text-gray-400" />
+                                            <MapPin className="w-5 h-5 shrink-0 text-gray-500" aria-hidden="true" />
                                             <span className="min-w-0 break-words text-gray-700">
                                                 {jobData.workArrangement === 'remote'
                                                     ? 'Remote'
@@ -1726,17 +1741,17 @@ const PostJobWizard = () => {
                                             </span>
                                         </div>
                                         <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                                            <span className="w-5 h-5 flex items-center justify-center text-sm font-bold text-gray-400">₱</span>
+                                            <span className="w-5 h-5 flex items-center justify-center text-sm font-bold text-gray-500" aria-hidden="true">₱</span>
                                             <span className="text-gray-700">
                                                 ₱{Number(jobData.salaryMin || 0).toLocaleString()} - ₱{Number(jobData.salaryMax || 0).toLocaleString()}/mo
                                             </span>
                                         </div>
                                         <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                                            <Clock className="w-5 h-5 text-gray-400" />
+                                            <Clock className="w-5 h-5 text-gray-500" aria-hidden="true" />
                                             <span className="text-gray-700">{EXPERIENCE_LEVELS.find(e => e.value === jobData.experienceLevel)?.label}</span>
                                         </div>
                                         <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                                            <Users className="w-5 h-5 text-gray-400" />
+                                            <Users className="w-5 h-5 text-gray-500" aria-hidden="true" />
                                             <span className="text-gray-700">{jobData.vacancies} Vacancy(ies)</span>
                                         </div>
                                     </div>
@@ -1760,7 +1775,7 @@ const PostJobWizard = () => {
                                             <h4 className="font-semibold text-gray-700 mb-2">Required Skills</h4>
                                             <div className="flex flex-wrap gap-2">
                                                 {jobData.requiredSkills.map(skill => (
-                                                    <span key={skill} className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm font-medium">
+                                                    <span key={skill} className="px-3 py-1 bg-primary-50 text-primary-800 ring-1 ring-inset ring-primary-200 rounded-full text-sm font-medium">
                                                         {skill}
                                                     </span>
                                                 ))}
@@ -1783,7 +1798,7 @@ const PostJobWizard = () => {
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                                         <div className="p-3 bg-gray-50 rounded-lg">
-                                            <p className="text-xs text-gray-500 uppercase tracking-wide">Accepts PWD</p>
+                                            <p className="text-xs text-gray-600 uppercase tracking-wide">Accepts PWD</p>
                                             <p className="text-gray-700 font-medium">
                                                 {jobData.acceptsPwd
                                                     ? `Yes (${jobData.pwdDisabilities.join(', ') || '—'})`
@@ -1791,7 +1806,7 @@ const PostJobWizard = () => {
                                             </p>
                                         </div>
                                         <div className="p-3 bg-gray-50 rounded-lg">
-                                            <p className="text-xs text-gray-500 uppercase tracking-wide">Accepts Returning OFWs</p>
+                                            <p className="text-xs text-gray-600 uppercase tracking-wide">Accepts Returning OFWs</p>
                                             <p className="text-gray-700 font-medium">{jobData.acceptsOfw ? 'Yes' : 'No'}</p>
                                         </div>
                                     </div>
@@ -1806,9 +1821,9 @@ const PostJobWizard = () => {
                             <button
                                 type="button"
                                 onClick={handlePrevStep}
-                                className="flex items-center gap-2 shrink-0 px-3 sm:px-6 py-3 text-gray-600 hover:text-gray-900 transition-colors"
+                                className="btn-secondary shrink-0"
                             >
-                                <ChevronLeft className="w-5 h-5" />
+                                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                                 Back
                             </button>
                         ) : (
@@ -1819,17 +1834,18 @@ const PostJobWizard = () => {
                             <button
                                 type="button"
                                 onClick={handleNextStep}
-                                className="btn-primary flex items-center justify-center gap-2 min-w-0"
+                                className="btn-primary min-w-0"
                             >
                                 Continue
-                                <ChevronRight className="w-5 h-5" />
+                                <ChevronRight className="w-5 h-5" aria-hidden="true" />
                             </button>
                         ) : (
                             <button
                                 type="button"
                                 onClick={publishJob}
                                 disabled={loading}
-                                className="btn-primary flex items-center justify-center gap-2 min-w-0"
+                                aria-busy={loading}
+                                className="btn-primary min-w-0"
                             >
                                 {loading ? (
                                     <>

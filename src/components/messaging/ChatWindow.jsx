@@ -46,33 +46,34 @@ const ChatWindow = ({ conversation, currentUserId, onBack }) => {
             <div className="border-b border-gray-200 bg-white px-3 sm:px-4 py-3 flex items-center gap-3 flex-shrink-0">
                 {onBack && (
                     <button
+                        type="button"
                         onClick={onBack}
                         aria-label="Back to conversations"
-                        className="md:hidden min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                        className="btn-icon md:hidden -ml-2"
                     >
-                        <ArrowLeft className="w-5 h-5" />
+                        <ArrowLeft className="w-5 h-5" aria-hidden="true" />
                     </button>
                 )}
-                <div className="w-10 h-10 bg-gradient-to-br from-primary-400 to-primary-600 rounded-full flex items-center justify-center text-white font-semibold flex-shrink-0">
+                <div className="w-10 h-10 bg-primary-700 rounded-full flex items-center justify-center text-white font-semibold flex-shrink-0" aria-hidden="true">
                     {otherUser?.name?.charAt(0).toUpperCase() || '?'}
                 </div>
                 <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-gray-900 truncate">{otherUser?.name || 'User'}</h3>
-                    <p className="text-xs text-gray-500 capitalize">{otherUser?.role || ''}</p>
+                    <p className="text-xs text-gray-600 capitalize">{otherUser?.role || ''}</p>
                 </div>
                 {conversation.job_title && (
-                    <div className="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
-                        <Briefcase className="w-3 h-3" />
+                    <div className="badge badge-neutral hidden sm:inline-flex min-w-0">
+                        <Briefcase className="w-3 h-3 flex-shrink-0" aria-hidden="true" />
                         <span className="truncate max-w-[150px]">{conversation.job_title}</span>
                     </div>
                 )}
             </div>
 
             {/* Messages area */}
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 bg-gray-50 space-y-1">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 bg-gray-50 space-y-1" role="log" aria-live="polite" aria-label="Messages">
                 {messages.length === 0 && (
                     <div className="flex items-center justify-center h-full">
-                        <p className="text-gray-400 text-sm">No messages yet. Say hello!</p>
+                        <p className="text-gray-600 text-sm">No messages yet. Say hello!</p>
                     </div>
                 )}
                 {messages.map((msg) => (

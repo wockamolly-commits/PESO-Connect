@@ -82,11 +82,11 @@ const SavedJobs = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
+        <div className="min-h-screen py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-5xl mx-auto">
                 <div className="mb-6 sm:mb-8">
                     <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Saved Jobs</h1>
-                    <p className="text-gray-600">Jobs you've bookmarked for later</p>
+                    <p className="text-gray-600">Jobs you&apos;ve bookmarked for later</p>
                 </div>
 
                 {loading ? (
@@ -101,7 +101,7 @@ const SavedJobs = () => {
                 ) : savedJobs.length === 0 ? (
                     <div className="card text-center py-10 sm:py-12">
                         <Bookmark className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                        <p className="text-gray-600 mb-4">You haven't saved any jobs yet</p>
+                        <p className="text-gray-600 mb-4">You haven&apos;t saved any jobs yet</p>
                         <Link to="/jobs" className="btn-primary inline-flex items-center gap-2">
                             <Briefcase className="w-5 h-5" />
                             Browse Jobs
@@ -118,16 +118,16 @@ const SavedJobs = () => {
                                         <Link to={`/jobs/${job.id}`} className="flex-1 min-w-0 flex items-start gap-3 sm:gap-4">
                                             <EmployerAvatar
                                                 job={job}
-                                                className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-lg shadow-lg flex-shrink-0"
-                                                fallbackClassName="bg-gradient-to-br from-primary-500 to-primary-700 text-white"
+                                                className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
+                                                fallbackClassName="bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100"
                                                 textClassName="font-bold"
                                             />
                                             <div className="min-w-0">
-                                                <h3 className="text-base sm:text-lg font-semibold break-words text-gray-900 hover:text-primary-600 transition-colors">
+                                                <h3 className="text-base sm:text-lg font-semibold break-words text-gray-900 hover:text-primary-700 transition-colors">
                                                     {job.title}
                                                 </h3>
                                                 <p className="text-sm text-gray-600">{getEmployerDisplayName(job)}</p>
-                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500 mt-1">
+                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600 mt-1">
                                                     <span className="flex items-center gap-1">
                                                         <MapPin className="w-3.5 h-3.5" />
                                                         {job.location}
@@ -143,18 +143,20 @@ const SavedJobs = () => {
 
                                         <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-shrink-0">
                                             {job.status !== 'open' && (
-                                                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">
+                                                <span className="badge badge-error">
                                                     Closed
                                                 </span>
                                             )}
-                                            <span className="text-xs text-gray-400 mr-auto md:mr-0">
+                                            <span className="text-xs text-gray-500 mr-auto md:mr-0">
                                                 Saved {formatDate(saved.created_at)}
                                             </span>
                                             <button
                                                 onClick={() => removeSavedJob(saved.id)}
                                                 disabled={removingId === saved.id}
-                                                className="p-3 sm:p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                                aria-busy={removingId === saved.id}
+                                                className="btn-icon hover:bg-danger-50 hover:text-danger-700"
                                                 title="Remove from saved"
+                                                aria-label="Remove from saved"
                                             >
                                                 {removingId === saved.id
                                                     ? <Loader2 className="w-4 h-4 animate-spin" />
