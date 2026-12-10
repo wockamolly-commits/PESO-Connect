@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MapPin, Plus, X, Globe, Languages } from 'lucide-react'
+import { MapPin, Plus, X, Globe, Languages, AlertCircle } from 'lucide-react'
 import { FloatingLabelInput } from '../forms/FloatingLabelInput'
 import { SearchableSelect } from '../forms/SearchableSelect'
 import { AnimatedSection } from '../forms/AnimatedSection'
@@ -14,6 +14,23 @@ const JOB_TYPE_OPTIONS = [
 const PROFICIENCY_LEVELS = ['Beginner', 'Conversational', 'Proficient', 'Fluent', 'Native']
 
 const EMPTY_LANGUAGE = { language: '', proficiency: '' }
+
+// Segmented single-choice buttons.
+const segmentClass = (selected) => `min-h-[2.75rem] px-3 py-2.5 rounded-control border text-center text-[0.9375rem] transition-[border-color,background-color,color,box-shadow] duration-150 ${
+  selected
+    ? 'border-primary-600 bg-primary-50 text-primary-800 font-semibold ring-1 ring-primary-600'
+    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-50'
+}`
+
+function FieldError({ id, children }) {
+  if (!children) return null
+  return (
+    <p id={id} className="field-error">
+      <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+      {children}
+    </p>
+  )
+}
 
 function Step6JobPreferences({ formData, handleChange, setFormData, errors = {} }) {
   const [showOverseas, setShowOverseas] = useState(
@@ -78,31 +95,30 @@ function Step6JobPreferences({ formData, handleChange, setFormData, errors = {} 
 
   return (
     <div className="space-y-6">
-      <h3 className="text-lg font-semibold text-gray-800">Job Preferences</h3>
+      <h3 className="text-lg font-semibold text-gray-900">Job Preferences</h3>
 
-      <div>
-        <label className="label">Preferred Job Type <span className="text-red-500">*</span></label>
-        <div className="grid grid-cols-2 gap-3">
+      <fieldset aria-describedby={errors.preferred_job_type ? 'step6-job-type-error' : undefined}>
+        <legend className="label">Preferred Job Type <span className="text-danger-600">*</span></legend>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
           {JOB_TYPE_OPTIONS.map(type => {
             const isSelected = (formData.preferred_job_type || []).includes(type.id)
             return (
-              <button key={type.id} type="button" onClick={() => handleJobTypeToggle(type.id)}
-                className={`p-4 rounded-xl border-2 text-left transition-all duration-200 flex items-center gap-3 ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'}`}>
-                <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${isSelected ? 'border-primary-500 bg-primary-500' : 'border-gray-300'}`}>
-                  {isSelected && <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>}
-                </div>
-                <span className={isSelected ? 'text-primary-700 font-medium' : 'text-gray-600'}>{type.label}</span>
-              </button>
+              <label key={type.id} className="choice-card items-center p-3 sm:p-4">
+                <input type="checkbox" checked={isSelected} onChange={() => handleJobTypeToggle(type.id)}
+                  aria-invalid={errors.preferred_job_type ? 'true' : undefined}
+                  className="checkbox mt-0" />
+                <span className={isSelected ? 'text-primary-800 font-semibold' : 'text-gray-800 font-medium'}>{type.label}</span>
+              </label>
             )
           })}
         </div>
-        {errors.preferred_job_type && <p className="mt-1 text-sm text-red-500">{errors.preferred_job_type}</p>}
-      </div>
+        <FieldError id="step6-job-type-error">{errors.preferred_job_type}</FieldError>
+      </fieldset>
 
       <div>
-        <label className="label">Preferred Occupation <span className="text-red-500">*</span></label>
-        <p className="text-sm text-gray-500 mb-2">Enter up to 3 job titles you're interested in.</p>
-        <div className="space-y-3">
+        <p className="label">Preferred Occupation <span className="text-danger-600">*</span></p>
+        <p className="text-sm text-gray-600 mb-3">Enter up to 3 job titles you&apos;re interested in.</p>
+        <div className="space-y-4">
           {[0, 1, 2].map(i => (
             <FloatingLabelInput key={i} label={`Occupation ${i + 1}${i === 0 ? ' *' : ''}`} name={`occupation_${i}`}
               value={occupations[i] || ''} onChange={(e) => updateOccupation(i, e.target.value)}
@@ -112,8 +128,8 @@ function Step6JobPreferences({ formData, handleChange, setFormData, errors = {} 
       </div>
 
       <div>
-        <label className="label flex items-center gap-2"><MapPin className="w-4 h-4" /> Preferred Work Location (Local)</label>
-        <div className="space-y-3">
+        <p className="label flex items-center gap-2"><MapPin className="w-4 h-4 text-gray-500" aria-hidden="true" /> Preferred Work Location (Local)</p>
+        <div className="space-y-4">
           {[0, 1, 2].map(i => (
             <FloatingLabelInput key={i} label={`City/Municipality ${i + 1}`} name={`local_loc_${i}`}
               value={localLocations[i] || ''} onChange={(e) => updateLocalLocation(i, e.target.value)} />
@@ -121,16 +137,16 @@ function Step6JobPreferences({ formData, handleChange, setFormData, errors = {} 
         </div>
       </div>
 
-      <button type="button" onClick={() => setShowOverseas(!showOverseas)}
-        className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
-        <Globe className="w-4 h-4" />
+      <button type="button" onClick={() => setShowOverseas(!showOverseas)} aria-expanded={showOverseas}
+        className="btn-ghost btn-sm -ml-3">
+        <Globe className="w-4 h-4" aria-hidden="true" />
         {showOverseas ? 'Hide Overseas Locations' : 'Add Overseas Locations'}
       </button>
 
       <AnimatedSection show={showOverseas}>
         <div className="mt-4">
-          <label className="label flex items-center gap-2"><Globe className="w-4 h-4" /> Preferred Work Location (Overseas)</label>
-          <div className="space-y-3">
+          <p className="label flex items-center gap-2"><Globe className="w-4 h-4 text-gray-500" aria-hidden="true" /> Preferred Work Location (Overseas)</p>
+          <div className="space-y-4">
             {[0, 1, 2].map(i => (
               <FloatingLabelInput key={i} label={`Country ${i + 1}`} name={`overseas_loc_${i}`}
                 value={overseasLocations[i] || ''} onChange={(e) => updateOverseasLocation(i, e.target.value)} />
@@ -138,20 +154,20 @@ function Step6JobPreferences({ formData, handleChange, setFormData, errors = {} 
           </div>
         </div>
       </AnimatedSection>
-      {errors.locations && <p className="mt-1 text-sm text-red-500">{errors.locations}</p>}
+      <FieldError>{errors.locations}</FieldError>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <FloatingLabelInput label="Expected Salary (Min ₱)" name="expected_salary_min" value={formData.expected_salary_min} onChange={handleChange} type="number" inputMode="numeric" min="0" />
         <FloatingLabelInput label="Expected Salary (Max ₱)" name="expected_salary_max" value={formData.expected_salary_max} onChange={handleChange} type="number" inputMode="numeric" min="0" />
       </div>
-      {errors.salary && <p className="text-sm text-red-500">{errors.salary}</p>}
+      <FieldError>{errors.salary}</FieldError>
 
       <div>
-        <label className="label">Willing to Relocate</label>
-        <div className="grid grid-cols-2 gap-3">
+        <p id="step6-relocate-label" className="label">Willing to Relocate</p>
+        <div role="group" aria-labelledby="step6-relocate-label" className="grid grid-cols-2 gap-3">
           {['yes', 'no'].map(val => (
-            <button key={val} type="button" onClick={() => handleChange({ target: { name: 'willing_to_relocate', value: val } })}
-              className={`p-3 rounded-xl border-2 text-center transition-all duration-200 ${formData.willing_to_relocate === val ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
+            <button key={val} type="button" aria-pressed={formData.willing_to_relocate === val} onClick={() => handleChange({ target: { name: 'willing_to_relocate', value: val } })}
+              className={segmentClass(formData.willing_to_relocate === val)}>
               {val === 'yes' ? 'Yes' : 'No'}
             </button>
           ))}
@@ -159,25 +175,26 @@ function Step6JobPreferences({ formData, handleChange, setFormData, errors = {} 
       </div>
 
       <div className="pt-4 border-t border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-800 mb-2 flex items-center gap-2">
-          <Languages className="w-5 h-5" /> Language Proficiency
+        <h3 className="text-lg font-semibold text-gray-900 mb-2 flex items-center gap-2">
+          <Languages className="w-5 h-5 text-gray-500" aria-hidden="true" /> Language Proficiency
         </h3>
-        <p className="text-sm text-gray-500 mb-4">Optional — add languages you speak.</p>
+        <p className="text-sm text-gray-600 mb-4">Optional — add languages you speak.</p>
 
         {languages.map((lang, index) => (
-          <div key={index} className="flex items-start gap-3 mb-3 animate-scale-in">
-            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div key={index} className="flex items-start gap-2 sm:gap-3 mb-3 animate-scale-in">
+            <div className="flex-1 min-w-0 grid grid-cols-1 md:grid-cols-2 gap-3">
               <FloatingLabelInput label="Language" name={`lang_name_${index}`} value={lang.language} onChange={(e) => updateLanguage(index, 'language', e.target.value)} required />
               <SearchableSelect label="Proficiency Level" name={`lang_prof_${index}`} value={lang.proficiency} onChange={(e) => updateLanguage(index, 'proficiency', e.target.value)} options={PROFICIENCY_LEVELS} required />
             </div>
-            <button type="button" onClick={() => removeLanguage(index)} className="mt-3 p-1 text-gray-400 hover:text-red-500 transition-colors">
-              <X className="w-5 h-5" />
+            <button type="button" onClick={() => removeLanguage(index)} aria-label={`Remove language ${index + 1}`}
+              className="btn-icon mt-0.5 hover:bg-danger-50 hover:text-danger-700">
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         ))}
 
-        <button type="button" onClick={addLanguage} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
-          <Plus className="w-4 h-4" /> Add Language
+        <button type="button" onClick={addLanguage} className="btn-ghost btn-sm -ml-3">
+          <Plus className="w-4 h-4" aria-hidden="true" /> Add Language
         </button>
       </div>
     </div>

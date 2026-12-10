@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Shield, Building2, User, Trash2, Loader2, AlertTriangle, RefreshCw, ArrowDownAZ, ArrowUpZA } from 'lucide-react'
+import { Shield, Building2, User, Trash2, Loader2, AlertTriangle, RefreshCw, ArrowDownAZ, ArrowUpZA, Search } from 'lucide-react'
+import Select from '../common/Select'
 import PendingReverificationBadge from '../common/PendingReverificationBadge'
 import { DeleteUserModal } from './DeleteUserModal'
 
@@ -20,10 +21,10 @@ const STATUS_OPTIONS = [
 ]
 
 const STATUS_STYLES = {
-    verified: { label: 'Verified', dot: 'bg-emerald-400', text: 'text-emerald-400' },
-    pending: { label: 'Pending', dot: 'bg-amber-400', text: 'text-amber-400' },
-    expired: { label: 'Expired', dot: 'bg-orange-400', text: 'text-orange-400' },
-    rejected: { label: 'Rejected', dot: 'bg-red-400', text: 'text-red-400' },
+    verified: { label: 'Verified', dot: 'bg-emerald-500', text: 'badge-success' },
+    pending: { label: 'Pending', dot: 'bg-amber-500', text: 'badge-warning' },
+    expired: { label: 'Expired', dot: 'bg-orange-500', text: 'bg-orange-50 text-orange-800 ring-orange-600/25' },
+    rejected: { label: 'Rejected', dot: 'bg-danger-500', text: 'badge-error' },
 }
 
 const isEmployer = (user) => user.role === 'employer'
@@ -47,9 +48,6 @@ export const getUserDisplayName = (user) => {
     if (isJobseeker(user)) return user.display_name || user.full_name || user.name || '—'
     return user.name || '—'
 }
-
-const selectClassName =
-    'px-3 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all'
 
 const UserManagementSection = ({
     allUsers = [],
@@ -103,53 +101,48 @@ const UserManagementSection = ({
     return (
         <div className="animate-fade-in">
             <div className="mb-6">
-                <h2 className="text-2xl font-bold text-white mb-1">User Management</h2>
-                <p className="text-slate-400 text-sm">All registered users on the platform</p>
+                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1">User Management</h2>
+                <p className="text-gray-600 text-sm">All registered users on the platform</p>
             </div>
 
             {/* Search, filters, sort. Searching and filtering run on the server
                 across every user, not only the rows already loaded. */}
             <div className="flex flex-col gap-3 lg:flex-row mb-4">
-                <div className="relative flex-1">
-                    <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
-                    </svg>
+                <div className="input-group flex-1">
+                    <Search className="input-icon" aria-hidden="true" />
                     <input
-                        type="text"
+                        type="search"
+                        aria-label="Search users"
                         placeholder="Search users by name, company or email..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery?.(e.target.value)}
-                        className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm"
+                        className="input-field pl-10"
                     />
                 </div>
-                <div className="flex flex-wrap gap-3">
-                    <select
-                        aria-label="Filter by role"
+                <div className="flex flex-wrap items-center gap-3">
+                    <Select
+                        ariaLabel="Filter by role"
+                        size="sm"
+                        className="flex-1 sm:flex-none min-w-[150px]"
                         value={roleFilter}
-                        onChange={(e) => { const role = e.target.value; setFilters?.(prev => ({ ...prev, role })) }}
-                        className={selectClassName}
-                    >
-                        {roleOptions.map(option => (
-                            <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                    </select>
-                    <select
-                        aria-label="Filter by status"
+                        onChange={(role) => { setFilters?.(prev => ({ ...prev, role })) }}
+                        options={roleOptions}
+                    />
+                    <Select
+                        ariaLabel="Filter by status"
+                        size="sm"
+                        className="flex-1 sm:flex-none min-w-[150px]"
                         value={statusFilter}
-                        onChange={(e) => { const verificationStatus = e.target.value; setFilters?.(prev => ({ ...prev, verificationStatus })) }}
-                        className={selectClassName}
-                    >
-                        {STATUS_OPTIONS.map(option => (
-                            <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                    </select>
+                        onChange={(verificationStatus) => { setFilters?.(prev => ({ ...prev, verificationStatus })) }}
+                        options={STATUS_OPTIONS}
+                    />
                     {setSortOrder && (
                         <button
                             type="button"
                             onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                            className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-800 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/50 transition-all whitespace-nowrap"
+                            className="btn-secondary btn-sm flex-1 sm:flex-none"
                         >
-                            {sortOrder === 'asc' ? <ArrowDownAZ className="w-4 h-4" /> : <ArrowUpZA className="w-4 h-4" />}
+                            {sortOrder === 'asc' ? <ArrowDownAZ className="w-4 h-4" aria-hidden="true" /> : <ArrowUpZA className="w-4 h-4" aria-hidden="true" />}
                             {sortOrder === 'asc' ? 'Oldest first' : 'Newest first'}
                         </button>
                     )}
@@ -157,54 +150,54 @@ const UserManagementSection = ({
             </div>
 
             {/* Result count */}
-            <div className="flex items-center justify-between mb-3 min-h-[1.25rem]">
-                <p className="text-sm text-slate-400" aria-live="polite">
+            <div className="flex items-center justify-between gap-3 mb-3 min-h-[1.25rem]">
+                <p className="text-sm text-gray-600" aria-live="polite">
                     {loadError
                         ? ''
                         : showInitialLoading
                             ? 'Loading users…'
                             : (
                                 <>
-                                    Showing <span className="font-semibold text-slate-200">{allUsers.length}</span> of{' '}
-                                    <span className="font-semibold text-slate-200">{totalCount}</span>{' '}
+                                    Showing <span className="font-semibold text-gray-900">{allUsers.length}</span> of{' '}
+                                    <span className="font-semibold text-gray-900">{totalCount}</span>{' '}
                                     {hasActiveCriteria ? 'matching ' : ''}{totalCount === 1 ? 'user' : 'users'}
                                 </>
                             )}
                 </p>
                 {isFetching && !showInitialLoading && (
-                    <Loader2 className="w-4 h-4 animate-spin text-slate-500" aria-label="Refreshing" />
+                    <Loader2 className="w-4 h-4 animate-spin text-gray-500" aria-label="Refreshing" />
                 )}
             </div>
 
             {/* Users table */}
-            <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl overflow-hidden">
+            <div className="bg-white border border-gray-200 rounded-2xl shadow-card overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full">
+                    <table className={`w-full ${!loadError && allUsers.length > 0 ? 'min-w-[640px]' : ''}`}>
                         <thead>
-                            <tr className="border-b border-slate-800">
-                                <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">User</th>
-                                <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">Role</th>
-                                <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">Status</th>
-                                <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">Joined</th>
+                            <tr className="bg-gray-50 border-b border-gray-200">
+                                <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">User</th>
+                                <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">Role</th>
+                                <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">Status</th>
+                                <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">Joined</th>
                                 {canDeleteUsers && (
-                                    <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">Actions</th>
+                                    <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">Actions</th>
                                 )}
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-800/50">
+                        <tbody className="divide-y divide-gray-200">
                             {loadError ? (
                                 <tr>
                                     <td colSpan={columnCount} className="text-center py-14 px-5">
-                                        <AlertTriangle className="w-8 h-8 text-amber-400 mx-auto mb-3" />
-                                        <p className="text-slate-300 font-semibold mb-1">Could not load users</p>
-                                        <p className="text-slate-500 text-sm mb-4">{loadError}</p>
+                                        <AlertTriangle className="w-8 h-8 text-amber-600 mx-auto mb-3" aria-hidden="true" />
+                                        <p className="text-gray-900 font-semibold mb-1">Could not load users</p>
+                                        <p className="text-gray-600 text-sm mb-4">{loadError}</p>
                                         {onRetry && (
                                             <button
                                                 type="button"
                                                 onClick={onRetry}
-                                                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors"
+                                                className="btn-primary btn-sm"
                                             >
-                                                <RefreshCw className="w-4 h-4" /> Retry
+                                                <RefreshCw className="w-4 h-4" aria-hidden="true" /> Retry
                                             </button>
                                         )}
                                     </td>
@@ -212,16 +205,16 @@ const UserManagementSection = ({
                             ) : showInitialLoading ? (
                                 <tr>
                                     <td colSpan={columnCount} className="text-center py-16">
-                                        <Loader2 className="w-6 h-6 animate-spin text-indigo-400 mx-auto" />
+                                        <Loader2 className="w-6 h-6 animate-spin text-primary-700 mx-auto" aria-label="Loading users" />
                                     </td>
                                 </tr>
                             ) : allUsers.length === 0 ? (
                                 <tr>
                                     <td colSpan={columnCount} className="text-center py-14 px-5">
-                                        <p className="text-slate-300 font-semibold mb-1">
+                                        <p className="text-gray-900 font-semibold mb-1">
                                             {hasActiveCriteria ? 'No users match your search or filters' : 'No users to show'}
                                         </p>
-                                        <p className="text-slate-500 text-sm">
+                                        <p className="text-gray-600 text-sm">
                                             {hasActiveCriteria
                                                 ? 'Try a different search term or clear the filters.'
                                                 : 'There are no registered users in your access scope yet.'}
@@ -230,7 +223,7 @@ const UserManagementSection = ({
                                             <button
                                                 type="button"
                                                 onClick={clearCriteria}
-                                                className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-slate-300 text-sm font-medium transition-colors"
+                                                className="btn-secondary btn-sm mt-4"
                                             >
                                                 Clear search and filters
                                             </button>
@@ -241,45 +234,45 @@ const UserManagementSection = ({
                                 const status = getUserStatus(user)
                                 const statusStyle = STATUS_STYLES[status] || {
                                     label: status.charAt(0).toUpperCase() + status.slice(1),
-                                    dot: 'bg-slate-400',
-                                    text: 'text-slate-400',
+                                    dot: 'bg-gray-400',
+                                    text: 'badge-neutral',
                                 }
 
                                 return (
-                                    <tr key={user.id} className="hover:bg-slate-800/30 transition-colors">
+                                    <tr key={user.id} className="hover:bg-gray-50 transition-colors">
                                         <td className="px-5 py-4">
                                             <div className="flex items-center gap-3">
                                                 <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                                                    user.role === 'admin' ? 'bg-indigo-500/15'
-                                                    : user.role === 'employer' ? 'bg-violet-500/15'
-                                                    : 'bg-blue-500/15'
+                                                    user.role === 'admin' ? 'bg-primary-100'
+                                                    : user.role === 'employer' ? 'bg-accent-50'
+                                                    : 'bg-primary-50'
                                                 }`}>
                                                     {user.role === 'admin'
-                                                        ? <Shield className="w-4 h-4 text-indigo-400" />
+                                                        ? <Shield className="w-4 h-4 text-primary-800" aria-hidden="true" />
                                                         : user.role === 'employer'
-                                                            ? <Building2 className="w-4 h-4 text-violet-400" />
-                                                            : <User className="w-4 h-4 text-blue-400" />
+                                                            ? <Building2 className="w-4 h-4 text-accent-800" aria-hidden="true" />
+                                                            : <User className="w-4 h-4 text-primary-700" aria-hidden="true" />
                                                     }
                                                 </div>
-                                                <div>
-                                                    <p className="text-sm font-medium text-slate-200">{getUserDisplayName(user)}</p>
-                                                    <p className="text-xs text-slate-500">{user.email}</p>
+                                                <div className="min-w-0 max-w-[260px]">
+                                                    <p className="text-sm font-medium text-gray-900 break-words">{getUserDisplayName(user)}</p>
+                                                    <p className="text-xs text-gray-600 break-all">{user.email}</p>
                                                 </div>
                                             </div>
                                         </td>
                                         <td className="px-5 py-4">
-                                            <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize ${
-                                                user.role === 'admin' ? 'bg-indigo-500/15 text-indigo-400'
-                                                : user.role === 'employer' ? 'bg-violet-500/15 text-violet-400'
-                                                : 'bg-blue-500/15 text-blue-400'
+                                            <span className={`badge capitalize whitespace-nowrap ${
+                                                user.role === 'admin' ? 'bg-primary-100 text-primary-900 ring-primary-700/20'
+                                                : user.role === 'employer' ? 'bg-accent-50 text-accent-900 ring-accent-600/30'
+                                                : 'badge-info'
                                             }`}>
                                                 {user.subtype || user.role}
                                             </span>
                                         </td>
                                         <td className="px-5 py-4">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <span className={`flex items-center gap-1.5 text-xs font-medium ${statusStyle.text}`}>
-                                                    <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
+                                                <span className={`badge ${statusStyle.text}`}>
+                                                    <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
                                                     {statusStyle.label}
                                                 </span>
                                                 {status === 'verified' && user.profile_modified_since_verification && (
@@ -287,16 +280,18 @@ const UserManagementSection = ({
                                                 )}
                                             </div>
                                         </td>
-                                        <td className="px-5 py-4 text-xs text-slate-500">
+                                        <td className="px-5 py-4 text-sm text-gray-600 tabular whitespace-nowrap">
                                             {user.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}
                                         </td>
                                         {canDeleteUsers && (
                                             <td className="px-5 py-4">
                                                 {showDeleteButton(user) && (
                                                     <button
+                                                        type="button"
                                                         onClick={() => setPendingDelete(user)}
-                                                        className="p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                                        className="btn-icon-sm hover:text-danger-700 hover:bg-danger-50"
                                                         title="Delete user"
+                                                        aria-label={`Delete ${getUserDisplayName(user)}`}
                                                     >
                                                         <Trash2 className="w-4 h-4" />
                                                     </button>
@@ -317,7 +312,8 @@ const UserManagementSection = ({
                         type="button"
                         onClick={onLoadMore}
                         disabled={isLoadingMore}
-                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition-colors disabled:opacity-60"
+                        aria-busy={isLoadingMore}
+                        className="btn-secondary w-full sm:w-auto"
                     >
                         {isLoadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
                         {isLoadingMore ? 'Loading…' : `Load more (${Math.max(0, totalCount - allUsers.length)} remaining)`}

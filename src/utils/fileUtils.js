@@ -52,3 +52,42 @@ export const compressAndEncode = (file) => {
         img.src = url
     })
 }
+
+/**
+ * Downscale an image (File or Blob) so its long side is at most maxDim and
+ * re-encode it as JPEG. Drawing to a canvas drops EXIF/GPS metadata.
+ * Resolves with a JPEG Blob.
+ */
+export const resizeImageToJpeg = (source, { maxDim = 1600, quality = 0.85 } = {}) => {
+    return new Promise((resolve, reject) => {
+        const img = new Image()
+        const url = URL.createObjectURL(source)
+
+        img.onload = () => {
+            URL.revokeObjectURL(url)
+            let { width, height } = img
+            const scale = Math.min(1, maxDim / Math.max(width, height))
+            width = Math.max(1, Math.round(width * scale))
+            height = Math.max(1, Math.round(height * scale))
+
+            const canvas = document.createElement('canvas')
+            canvas.width = width
+            canvas.height = height
+            const ctx = canvas.getContext('2d')
+            if (!ctx) return reject(new Error('Image processing is not available in this browser.'))
+            ctx.drawImage(img, 0, 0, width, height)
+            canvas.toBlob(
+                (blob) => (blob ? resolve(blob) : reject(new Error('Failed to encode image.'))),
+                'image/jpeg',
+                quality,
+            )
+        }
+
+        img.onerror = () => {
+            URL.revokeObjectURL(url)
+            reject(new Error('Could not read that image. Please choose a JPEG or PNG file.'))
+        }
+
+        img.src = url
+    })
+}

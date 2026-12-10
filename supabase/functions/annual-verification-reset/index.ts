@@ -1,43 +1,39 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { bearerToken, isServiceKey, serverKey } from '../_shared/serverKey.ts'
 
 /**
- * Annual Verification Reset Edge Function
+ * Verification Reset Edge Function
  *
- * Intended to run on January 1 each year (Asia/Manila time) via a cron trigger
- * or manual invocation. Resets verification for all jobseekers and employers
- * whose verified_for_year is earlier than the current year.
- *
+ * Calls the database helper `reset_expired_verifications()` (service role only,
+ * migration 202612100003), which applies the KYC renewal rules atomically
+ * (Asia/Manila calendar):
+ *   - KYC-verified users whose ID has expired -> unverified, KYC required;
+ *   - legacy users (verified before KYC, never KYC-verified) -> unverified,
+ *     KYC required, once Feb 1 of the year after their verified year begins;
+ *   - KYC-verified users with a valid ID -> verified year rolled forward.
  * Homeowners and admins are never affected.
  *
- * The function calls the database helper `reset_expired_verifications()` which
- * handles the actual row updates atomically.
+ * The function is idempotent and is now SAFE TO RUN DAILY — and it should run
+ * daily, because ID expiry dates and the Jan 31 legacy deadline do not fall on
+ * Jan 1. All cron expressions are UTC (pg_cron does not evaluate Asia/Manila).
+ * Asia/Manila is UTC+08:00 with no DST, so a few minutes after midnight PHT is:
  *
- * Schedule this with Supabase cron or an external scheduler. All cron
- * expressions below are interpreted in UTC — Supabase's pg_cron does NOT
- * evaluate cron in Asia/Manila, so the UTC offset must be baked in.
+ *   5 16 * * *   (16:05 UTC daily == 00:05 PHT)
  *
- * Asia/Manila is UTC+08:00 with no DST, so midnight PHT is 16:00 UTC the
- * previous day. The correct expression is:
- *
- *   0 16 31 12 *   (16:00 UTC on Dec 31 == 00:00 PHT on Jan 1)
- *
- * Do NOT use `0 0 1 1 *` — that fires at 00:00 UTC (08:00 PHT) on Jan 1,
- * so users in Manila would already be into the new year for 8 hours
- * before verification flips. The function itself is idempotent (it keys
- * off EXTRACT(YEAR FROM now()) at Asia/Manila inside the SQL helper),
- * but scheduling at the right wall-clock moment keeps the audit log
- * honest.
+ * The returned count is the number of users whose verification was removed.
  */
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 
 Deno.serve(async (req: Request) => {
   try {
-    // Optional: verify authorization header for manual invocations
-    const authHeader = req.headers.get('Authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return new Response(JSON.stringify({ error: 'Missing authorization' }), {
+    // Only the server key (cron job / manual run by an operator). verify_jwt is
+    // false in config.toml: the platform JWT check rejects the new sb_secret_
+    // keys, so the token is compared here (constant time, _shared/serverKey.ts).
+    const token = bearerToken(req.headers.get('Authorization'))
+    if (!isServiceKey(token, (k) => Deno.env.get(k))) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json' },
       })
@@ -57,7 +53,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const affectedCount = data as number
-    console.log(`Annual verification reset complete. ${affectedCount} user(s) expired.`)
+    console.log(`Verification reset complete. ${affectedCount} user(s) expired.`)
 
     return new Response(
       JSON.stringify({

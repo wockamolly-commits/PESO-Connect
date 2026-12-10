@@ -4,6 +4,7 @@ import { compressAndEncode } from '../utils/fileUtils'
 import { getProfileTable, getStatusField, ROLES, SUBTYPES } from '../utils/roles'
 import { stripCertificatePayloads } from '../utils/certificateUtils'
 import { isVerificationExpired } from '../utils/verificationUtils'
+import { retryPendingRegistrationEmail } from '../services/emailService'
 
 const AuthContext = createContext({})
 
@@ -91,8 +92,20 @@ export const AuthProvider = ({ children }) => {
     const BASE_FIELDS = new Set([
         'id', 'email', 'role', 'subtype', 'name',
         'surname', 'first_name', 'middle_name', 'suffix',
-        'is_verified', 'registration_complete', 'registration_step',
+        'is_verified', 'kyc_status', 'kyc_verified_at', 'kyc_id_expires_on',
+        'registration_complete', 'registration_step',
         'profile_photo', 'created_at', 'updated_at',
+    ])
+
+    // Verification state is written only by the server (RPCs / edge functions);
+    // a DB guard rejects client writes, so never send these.
+    // email / role: users.email mirrors auth.users (DB guard) and users.role is
+    // set at signup or by the service role only.
+    const SERVER_OWNED_FIELDS = new Set([
+        'email', 'role',
+        'is_verified', 'kyc_status', 'kyc_verified_at', 'kyc_id_expires_on',
+        'verified_for_year', 'verification_expires_at', 'verification_expired_at',
+        'jobseeker_status', 'employer_status',
     ])
 
     const fetchUserData = async (userId, { force = false } = {}) => {
@@ -232,7 +245,7 @@ export const AuthProvider = ({ children }) => {
             display_name: '',
             registration_complete: false,
             registration_step: 1,
-            is_verified: role === ROLES.USER && subtype === SUBTYPES.HOMEOWNER,
+            is_verified: false,
             skills: [],
             credentials_url: '',
         }
@@ -278,6 +291,7 @@ export const AuthProvider = ({ children }) => {
         const base = {}
         const profile = {}
         Object.entries(data).forEach(([key, val]) => {
+            if (SERVER_OWNED_FIELDS.has(key)) return
             if (BASE_FIELDS.has(key)) base[key] = val
             else profile[key] = val
         })
@@ -371,11 +385,24 @@ export const AuthProvider = ({ children }) => {
     }
 
     const upsertProfileWithCompatibility = async (profileTable, profileData) => {
+        // Update the existing row first and insert only when there is none.
+        // A plain upsert (INSERT ... ON CONFLICT) makes Postgres check CHECK
+        // constraints against the proposed INSERT row, so a partial payload
+        // (e.g. the final consent step, which carries no name) fails
+        // jobseeker_profiles_completed_name_present even though the stored row
+        // already has the name.
         const attemptUpsert = async (payload) => {
-            const { error } = await supabase
+            const { data, error: updateError } = await supabase
                 .from(profileTable)
-                .upsert(payload, { onConflict: 'id' })
-            return error
+                .update(payload)
+                .eq('id', payload.id)
+                .select('id')
+            if (updateError) return updateError
+            if (Array.isArray(data) && data.length > 0) return null
+            const { error: insertError } = await supabase
+                .from(profileTable)
+                .insert(payload)
+            return insertError
         }
 
         // Pre-convert known array fields so the first attempt succeeds
@@ -480,11 +507,19 @@ export const AuthProvider = ({ children }) => {
         const role = userData?.role || currentUser?.user_metadata?.role
         const subtype = userData?.subtype || currentUser?.user_metadata?.subtype
 
-        // Build users update — homeowners get is_verified synced to true
-        const usersUpdate = { ...base, registration_complete: true, registration_step: null, updated_at: now }
+        // Homeowners are auto-verified by the server (the RPC does not need
+        // registration_complete). Run it BEFORE marking registration complete so a
+        // failure leaves the user in registration, able to retry, instead of
+        // complete-but-unverified and stuck behind requireVerified.
+        let homeownerVerified = false
         if (subtype === SUBTYPES.HOMEOWNER) {
-            usersUpdate.is_verified = true
+            const { error: verifyError } = await supabase.rpc('verify_homeowner_self')
+            if (verifyError) throw verifyError
+            homeownerVerified = true
         }
+
+        // Verification columns are server-controlled; never written from the client.
+        const usersUpdate = { ...base, registration_complete: true, registration_step: null, updated_at: now }
         const { error } = await supabase
             .from('users')
             .update(usersUpdate)
@@ -501,19 +536,20 @@ export const AuthProvider = ({ children }) => {
                 registration_step: null,
                 updated_at: now,
             }
-            // Homeowners are always auto-verified on registration completion
-            if (subtype === SUBTYPES.HOMEOWNER) {
-                profileUpsert.is_verified = true
-            }
             await upsertProfileWithCompatibility(profileTable, profileUpsert)
         }
 
         setUserData(prev => {
             const next = { ...prev, ...finalData, registration_complete: true, registration_step: null }
-            if (subtype === SUBTYPES.HOMEOWNER) next.is_verified = true
+            if (homeownerVerified) next.is_verified = true
             try { localStorage.setItem(`peso-profile-${currentUser.uid}`, JSON.stringify(sanitizeLocalProfileSnapshot(next))) } catch {}
             return next
         })
+
+        if (homeownerVerified) {
+            // Pull the server-set kyc_status / verification metadata into the merged cache.
+            await fetchUserData(currentUser.uid, { force: true })
+        }
     }
 
     // Register new user — legacy function kept for backward compatibility
@@ -586,6 +622,7 @@ export const AuthProvider = ({ children }) => {
     // expired-state panel even before the DB cron has flipped is_verified.
     const isVerified = () =>
         userData?.is_verified === true && !isVerificationExpired(userData)
+    const getKycStatus = () => userData?.kyc_status ?? 'none'
     const isEmailVerified = () => !!(currentUser?.email_confirmed_at || currentUser?.confirmed_at)
     const hasRole = (role) => userData?.role === role
     const isAdmin = () => userData?.role === ROLES.ADMIN
@@ -650,6 +687,13 @@ export const AuthProvider = ({ children }) => {
                     localStorage.clear()
                     window.location.href = '/login'
                     return
+                } else if (result.registration_complete === true) {
+                    // The registration email is refused until the auth email is
+                    // confirmed; send it now if an earlier attempt was refused.
+                    // Fire-and-forget: never blocks login or render.
+                    try {
+                        Promise.resolve(retryPendingRegistrationEmail(user.id)).catch(() => {})
+                    } catch { /* ignore */ }
                 }
             } else {
                 setCurrentUser(null)
@@ -703,6 +747,7 @@ export const AuthProvider = ({ children }) => {
         sendPasswordResetOtp,
         verifyPasswordResetOtp,
         isVerified,
+        getKycStatus,
         isEmailVerified,
         hasRole,
         isAdmin,

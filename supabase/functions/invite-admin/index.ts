@@ -14,6 +14,7 @@
 //      the moment the invitee completes account setup
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { serverKey } from '../_shared/serverKey.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -26,7 +27,7 @@ const jsonResponse = (body: unknown, init: ResponseInit = {}) =>
 const handleCorsPreflightRequest = () => new Response('ok', { headers: corsHeaders })
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 
 // Permissions that can never be delegated to a sub-admin, regardless of what the caller sends.
 const SUPER_ADMIN_ONLY_PERMISSIONS = ['manage_admins', 'manage_system_settings']
@@ -37,6 +38,7 @@ const ALL_DELEGATABLE_PERMISSIONS = [
   'view_jobseekers', 'approve_jobseekers', 'reject_jobseekers', 'view_users',
   'export_jobseekers', 'reverify_profiles', 'reverify_jobseeker_profiles',
   'reverify_employer_profiles', 'view_skill_insights', 'delete_users',
+  'view_school_hiring', 'manage_schools', 'review_kyc',
 ]
 
 Deno.serve(async (req) => {
@@ -124,13 +126,16 @@ Deno.serve(async (req) => {
 
     // ----------------------------------------------------------------
     // Send the invite — the invitee receives an email with a magic link.
-    // We pass role='admin' in user_metadata so the handle_new_user()
-    // DB trigger creates the public.users row with the correct role.
+    // handle_new_user() never makes an admin from user_metadata (the browser
+    // can set that metadata at signup), so the invite asks for a plain
+    // user/jobseeker row and the invitee is promoted to admin with the service
+    // role right after (202612100004). The explicit pair also works with the
+    // trigger from before 0004, so this function can be deployed first.
     // ----------------------------------------------------------------
     const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
       normalizedEmail,
       {
-        data: { role: 'admin', needs_password_setup: true },
+        data: { role: 'user', subtype: 'jobseeker', needs_password_setup: true },
         redirectTo: `${Deno.env.get('APP_URL') ?? ''}/admin`,
       }
     )
@@ -150,6 +155,25 @@ Deno.serve(async (req) => {
     const invitedUserId = inviteData?.user?.id
     if (!invitedUserId) {
       return jsonResponse({ error: 'Invite sent but could not retrieve user ID.' }, { status: 500 })
+    }
+
+    // ----------------------------------------------------------------
+    // Promote the invited user. Only the service role (this client) or a
+    // system function may change users.role (KYC guard trigger).
+    // ----------------------------------------------------------------
+    const { data: promoted, error: promoteError } = await adminClient
+      .from('users')
+      .update({ role: 'admin', subtype: null, updated_at: new Date().toISOString() })
+      .eq('id', invitedUserId)
+      .select('id')
+      .maybeSingle()
+
+    if (promoteError || !promoted) {
+      console.error('[invite-admin] promoting the invited user failed:', promoteError?.code ?? 'no users row')
+      // Do not leave a half-created account behind: it would be a plain user.
+      const { error: cleanupError } = await adminClient.auth.admin.deleteUser(invitedUserId)
+      if (cleanupError) console.error('[invite-admin] cleanup of the invited user failed:', cleanupError.message)
+      return jsonResponse({ error: 'Invite failed: the admin account could not be set up.' }, { status: 500 })
     }
 
     // ----------------------------------------------------------------

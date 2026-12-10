@@ -5,10 +5,12 @@ import {
     getVisibleAdminSections,
     getPermissionLabel,
     formatPermissionList,
+    normalizeSection,
     ALL_PERMISSIONS,
     SUPER_ADMIN_ONLY_PERMISSIONS,
     SECTION_PERMISSIONS,
 } from './adminPermissions'
+import * as adminPermissions from './adminPermissions'
 
 const superAdminRow = {
     admin_level: 'admin',
@@ -129,7 +131,8 @@ describe('getVisibleAdminSections', () => {
     it('returns only sections the sub-admin can access', () => {
         const visible = getVisibleAdminSections(subAdminReadOnly)
         expect(visible).toContain('overview')
-        expect(visible).toContain('employers')
+        expect(visible).not.toContain('employers')
+        expect(visible).not.toContain('kyc')
         expect(visible).toContain('jobseekers')
         expect(visible).not.toContain('admin_management')
         expect(visible).not.toContain('users')
@@ -254,5 +257,85 @@ describe('granular overview permissions', () => {
     it('overview section appears for sub-admin with jobseeker overview permission', () => {
         const jsOverview = { admin_level: 'sub-admin', permissions: ['view_jobseeker_overview'] }
         expect(getVisibleAdminSections(jsOverview)).toContain('overview')
+    })
+})
+
+describe('KYC review permission', () => {
+    it('is in the full permission list and gates the kyc section', () => {
+        expect(ALL_PERMISSIONS).toContain('review_kyc')
+        expect(SECTION_PERMISSIONS.kyc).toBe('review_kyc')
+    })
+
+    it('the old employers section is gone; jobseekers stays on view_jobseekers', () => {
+        expect(SECTION_PERMISSIONS).not.toHaveProperty('employers')
+        expect(SECTION_PERMISSIONS.jobseekers).toBe('view_jobseekers')
+    })
+
+    it('getVisibleAdminSections includes kyc only with review_kyc', () => {
+        const withKyc = { admin_level: 'sub-admin', permissions: ['review_kyc'] }
+        const withoutKyc = { admin_level: 'sub-admin', permissions: ['view_employers', 'approve_employers', 'view_jobseekers'] }
+        expect(getVisibleAdminSections(withKyc)).toContain('kyc')
+        expect(getVisibleAdminSections(withoutKyc)).not.toContain('kyc')
+        expect(getVisibleAdminSections(superAdminRow)).toContain('kyc')
+        expect(hasAdminPermission(superAdminRow, 'review_kyc')).toBe(true)
+    })
+
+    it('has a human label', () => {
+        expect(getPermissionLabel('review_kyc')).toBe('Review identity verification (KYC)')
+    })
+})
+
+describe('normalizeSection', () => {
+    it('maps employers to kyc', () => {
+        expect(normalizeSection('employers')).toBe('kyc')
+    })
+
+    it('maps school_hiring to schools and leaves other ids alone', () => {
+        expect(normalizeSection('school_hiring')).toBe('schools')
+        expect(normalizeSection('jobseekers')).toBe('jobseekers')
+        expect(normalizeSection('kyc')).toBe('kyc')
+    })
+})
+
+describe('school permissions', () => {
+    it('are in the full permission list and both open the single Schools section', () => {
+        expect(ALL_PERMISSIONS).toContain('view_school_hiring')
+        expect(ALL_PERMISSIONS).toContain('manage_schools')
+        expect(SECTION_PERMISSIONS).not.toHaveProperty('school_hiring')
+        expect(SECTION_PERMISSIONS.schools).toEqual(['view_school_hiring', 'manage_schools'])
+    })
+
+    it('a sub-admin with only manage_schools sees the Schools section', () => {
+        const row = { admin_level: 'sub-admin', permissions: ['manage_schools'] }
+        const visible = getVisibleAdminSections(row)
+        expect(visible).toContain('schools')
+        expect(visible).not.toContain('school_hiring')
+    })
+
+    it('a sub-admin with only view_school_hiring sees the Schools section', () => {
+        const row = { admin_level: 'sub-admin', permissions: ['view_school_hiring'] }
+        expect(getVisibleAdminSections(row)).toContain('schools')
+    })
+
+    it('a sub-admin without the school permissions does not see the Schools section', () => {
+        const visible = getVisibleAdminSections(subAdminReadOnly)
+        expect(visible).not.toContain('schools')
+        expect(visible).not.toContain('school_hiring')
+    })
+
+    it('a sub-admin granted every permission sees one Schools section, but not admin management', () => {
+        const visible = getVisibleAdminSections(subAdminWithAll)
+        expect(visible.filter((id) => id === 'schools')).toHaveLength(1)
+        expect(visible).not.toContain('school_hiring')
+        expect(visible).not.toContain('admin_management')
+    })
+
+    it('gate School Hiring by permission alone: there is no separate on/off switch', () => {
+        expect(adminPermissions).not.toHaveProperty('SCHOOL_HIRING_ENABLED')
+    })
+
+    it('have human labels', () => {
+        expect(getPermissionLabel('view_school_hiring')).toBe('View school hiring analytics')
+        expect(getPermissionLabel('manage_schools')).toBe('Manage schools')
     })
 })

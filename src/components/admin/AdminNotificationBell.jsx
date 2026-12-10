@@ -13,19 +13,21 @@ import {
 } from 'lucide-react'
 
 const CATEGORY_CONFIG = {
-    user_verification_pending: { icon: Users, color: 'text-amber-400', bg: 'bg-amber-500/15' },
-    job_posting_approval: { icon: Building2, color: 'text-blue-400', bg: 'bg-blue-500/15' },
-    system_alert: { icon: AlertTriangle, color: 'text-red-400', bg: 'bg-red-500/15' },
-    user_report: { icon: Flag, color: 'text-orange-400', bg: 'bg-orange-500/15' },
-    application_flagged: { icon: ShieldAlert, color: 'text-rose-400', bg: 'bg-rose-500/15' },
-    admin_account_event: { icon: UserCog, color: 'text-indigo-400', bg: 'bg-indigo-500/15' },
+    user_verification_pending: { icon: Users, color: 'text-amber-700', bg: 'bg-amber-50' },
+    job_posting_approval: { icon: Building2, color: 'text-primary-700', bg: 'bg-primary-50' },
+    system_alert: { icon: AlertTriangle, color: 'text-danger-700', bg: 'bg-danger-50' },
+    user_report: { icon: Flag, color: 'text-orange-700', bg: 'bg-orange-50' },
+    application_flagged: { icon: ShieldAlert, color: 'text-rose-700', bg: 'bg-rose-50' },
+    admin_account_event: { icon: UserCog, color: 'text-primary-700', bg: 'bg-primary-50' },
 }
 
-const PRIORITY_BORDER = {
-    critical: 'border-l-red-500',
-    high: 'border-l-amber-500',
-    medium: 'border-l-slate-600',
-    low: 'border-l-slate-700',
+// Priority is shown as a ring on the category icon (plus screen-reader text)
+// rather than a coloured side stripe.
+const PRIORITY_STYLE = {
+    critical: { ring: 'ring-2 ring-danger-500', label: 'Critical priority' },
+    high: { ring: 'ring-2 ring-amber-500', label: 'High priority' },
+    medium: { ring: '', label: '' },
+    low: { ring: '', label: '' },
 }
 
 function timeAgo(dateString) {
@@ -54,15 +56,24 @@ const AdminNotificationBell = ({
     const dropdownRef = useRef(null)
     const navigate = useNavigate()
 
-    // Close on outside click
+    // Close on outside click or Escape
     useEffect(() => {
         const handleClickOutside = (e) => {
             if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
                 setOpen(false)
             }
         }
-        if (open) document.addEventListener('mousedown', handleClickOutside)
-        return () => document.removeEventListener('mousedown', handleClickOutside)
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') setOpen(false)
+        }
+        if (open) {
+            document.addEventListener('mousedown', handleClickOutside)
+            document.addEventListener('keydown', handleKeyDown)
+        }
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside)
+            document.removeEventListener('keydown', handleKeyDown)
+        }
     }, [open])
 
     const handleClick = async (notification) => {
@@ -85,24 +96,25 @@ const AdminNotificationBell = ({
 
     const getIcon = (type) => {
         const config = CATEGORY_CONFIG[type]
-        if (!config) return <Bell className="w-4 h-4 text-slate-400" />
+        if (!config) return <Bell className="w-4 h-4 text-gray-500" aria-hidden="true" />
         const Icon = config.icon
-        return <Icon className={`w-4 h-4 ${config.color}`} />
+        return <Icon className={`w-4 h-4 ${config.color}`} aria-hidden="true" />
     }
 
     return (
         <div className="relative" ref={dropdownRef}>
             {/* Bell button */}
             <button
+                type="button"
                 onClick={() => setOpen(!open)}
-                className="relative p-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors"
+                className={`btn-icon ${open ? 'bg-gray-100 text-gray-900' : ''}`}
                 aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
                 aria-expanded={open}
                 aria-haspopup="true"
             >
-                <Bell className="w-5 h-5" />
+                <Bell className="w-5 h-5" aria-hidden="true" />
                 {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold leading-none">
+                    <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 bg-danger-600 text-white text-[10px] rounded-full ring-2 ring-white flex items-center justify-center font-bold leading-none tabular" aria-hidden="true">
                         {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                 )}
@@ -111,66 +123,69 @@ const AdminNotificationBell = ({
             {/* Dropdown */}
             {open && (
                 <div
-                    className="absolute right-0 mt-2 w-96 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-50 overflow-hidden animate-fade-in"
+                    className="menu-panel p-0 fixed inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 mt-2 sm:w-96 z-dropdown overflow-hidden"
                     role="menu"
                     aria-label="Admin notifications"
                 >
                     {/* Header */}
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
-                        <h3 className="text-sm font-semibold text-white">Notifications</h3>
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-gray-200">
+                        <h3 className="text-sm font-semibold text-gray-900">Notifications</h3>
                         {unreadCount > 0 && (
                             <button
+                                type="button"
                                 onClick={() => { onMarkAllAsRead(); }}
-                                className="flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 font-medium transition-colors"
+                                className="btn-ghost btn-sm -mr-2"
                             >
-                                <CheckCheck className="w-3.5 h-3.5" />
+                                <CheckCheck className="w-4 h-4" aria-hidden="true" />
                                 Mark all as read
                             </button>
                         )}
                     </div>
 
                     {/* List */}
-                    <div className="max-h-[420px] overflow-y-auto">
+                    <div className="max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto overscroll-contain">
                         {loading ? (
                             <div className="flex items-center justify-center py-12">
-                                <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
+                                <Loader2 className="w-5 h-5 animate-spin text-primary-700" aria-label="Loading notifications" />
                             </div>
                         ) : notifications.length === 0 ? (
                             <div className="py-12 text-center">
-                                <Bell className="w-8 h-8 text-slate-700 mx-auto mb-2" />
-                                <p className="text-sm text-slate-500">No notifications yet</p>
+                                <Bell className="w-8 h-8 text-gray-400 mx-auto mb-2" aria-hidden="true" />
+                                <p className="text-sm text-gray-600">No notifications yet</p>
                             </div>
                         ) : (
                             notifications.map(n => {
                                 const config = CATEGORY_CONFIG[n.type]
-                                const borderClass = PRIORITY_BORDER[n.priority] || PRIORITY_BORDER.medium
+                                const priority = PRIORITY_STYLE[n.priority] || PRIORITY_STYLE.medium
                                 return (
                                     <button
                                         key={n.id}
+                                        type="button"
                                         onClick={() => handleClick(n)}
                                         role="menuitem"
-                                        className={`w-full text-left px-4 py-3 flex gap-3 border-l-2 transition-colors ${borderClass} ${
+                                        className={`w-full text-left px-4 py-3 flex gap-3 border-b border-gray-100 last:border-b-0 transition-colors duration-100 focus-visible:outline-none focus-visible:bg-gray-100 ${
                                             !n.is_read
-                                                ? 'bg-indigo-500/5 hover:bg-indigo-500/10'
-                                                : 'hover:bg-slate-800/60'
+                                                ? 'bg-primary-50/60 hover:bg-primary-50'
+                                                : 'hover:bg-gray-50'
                                         }`}
                                     >
-                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${config?.bg || 'bg-slate-800'}`}>
+                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${config?.bg || 'bg-gray-100'} ${priority.ring}`}>
                                             {getIcon(n.type)}
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <p className={`text-sm leading-tight ${!n.is_read ? 'font-semibold text-slate-200' : 'text-slate-400'}`}>
+                                            {priority.label && <span className="sr-only">{priority.label}: </span>}
+                                            <p className={`text-sm leading-tight ${!n.is_read ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
                                                 {n.title}
                                             </p>
-                                            <p className="text-xs text-slate-500 truncate mt-0.5">
+                                            <p className="text-xs text-gray-600 truncate mt-0.5">
                                                 {n.message}
                                             </p>
-                                            <p className="text-[10px] text-slate-600 mt-1">
+                                            <p className="text-xs text-gray-500 mt-1">
                                                 {timeAgo(n.created_at)}
                                             </p>
                                         </div>
                                         {!n.is_read && (
-                                            <div className="w-2 h-2 bg-indigo-500 rounded-full mt-1.5 flex-shrink-0" />
+                                            <div className="w-2 h-2 bg-primary-600 rounded-full mt-1.5 flex-shrink-0" aria-hidden="true" />
                                         )}
                                     </button>
                                 )

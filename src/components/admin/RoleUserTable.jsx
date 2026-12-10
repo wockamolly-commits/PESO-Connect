@@ -31,10 +31,10 @@ const RoleUserTable = ({
     }
 
     const getStatusColor = (status) => {
-        if (status === 'verified' || status === 'approved') return { dot: 'bg-emerald-400', text: 'text-emerald-400' }
-        if (status === 'pending') return { dot: 'bg-amber-400', text: 'text-amber-400' }
-        if (status === 'expired') return { dot: 'bg-orange-400', text: 'text-orange-400' }
-        return { dot: 'bg-red-400', text: 'text-red-400' }
+        if (status === 'verified' || status === 'approved') return { dot: 'bg-emerald-500', text: 'badge-success' }
+        if (status === 'pending') return { dot: 'bg-amber-500', text: 'badge-warning' }
+        if (status === 'expired') return { dot: 'bg-orange-500', text: 'bg-orange-50 text-orange-800 ring-orange-600/25' }
+        return { dot: 'bg-danger-500', text: 'badge-error' }
     }
 
     const getName = (u) => {
@@ -58,26 +58,26 @@ const RoleUserTable = ({
 
     return (
         <>
-            <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl overflow-hidden">
+            <div className="bg-white border border-gray-200 rounded-2xl shadow-card overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full">
+                    <table className="w-full min-w-[640px]">
                         <thead>
-                            <tr className="border-b border-slate-800">
-                                <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">
+                            <tr className="bg-gray-50 border-b border-gray-200">
+                                <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">
                                     {isEmployer ? 'Company' : 'Name'}
                                 </th>
-                                <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">Email</th>
-                                <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">Status</th>
-                                <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">Joined</th>
+                                <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">Email</th>
+                                <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">Status</th>
+                                <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">Joined</th>
                                 {canDelete && (
-                                    <th className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold px-5 py-4">Actions</th>
+                                    <th scope="col" className="text-left text-xs uppercase tracking-wide text-gray-600 font-semibold px-5 py-3">Actions</th>
                                 )}
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-800/50">
+                        <tbody className="divide-y divide-gray-200">
                             {filteredUsers.length === 0 ? (
                                 <tr>
-                                    <td colSpan={canDelete ? 5 : 4} className="text-center py-16 text-slate-500">
+                                    <td colSpan={canDelete ? 5 : 4} className="text-center py-16 text-gray-600">
                                         No {isEmployer ? 'employers' : 'jobseekers'} found.
                                     </td>
                                 </tr>
@@ -86,27 +86,27 @@ const RoleUserTable = ({
                                     const status = getStatusField(user)
                                     const colors = getStatusColor(status)
                                     return (
-                                        <tr key={user.id} className="hover:bg-slate-800/30 transition-colors">
+                                        <tr key={user.id} className="hover:bg-gray-50 transition-colors">
                                             <td className="px-5 py-4">
                                                 <div className="flex items-center gap-3">
                                                     <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                                                        isEmployer ? 'bg-violet-500/15' : 'bg-blue-500/15'
+                                                        isEmployer ? 'bg-accent-50' : 'bg-primary-50'
                                                     }`}>
                                                         {isEmployer
-                                                            ? <Building2 className="w-4 h-4 text-violet-400" />
-                                                            : <User className="w-4 h-4 text-blue-400" />
+                                                            ? <Building2 className="w-4 h-4 text-accent-800" aria-hidden="true" />
+                                                            : <User className="w-4 h-4 text-primary-700" aria-hidden="true" />
                                                         }
                                                     </div>
-                                                    <p className="text-sm font-medium text-slate-200 truncate max-w-[220px]">
+                                                    <p className="text-sm font-medium text-gray-900 truncate max-w-[180px] sm:max-w-[220px]">
                                                         {getName(user)}
                                                     </p>
                                                 </div>
                                             </td>
-                                            <td className="px-5 py-4 text-sm text-slate-400">{user.email}</td>
+                                            <td className="px-5 py-4 text-sm text-gray-700 break-all">{user.email}</td>
                                             <td className="px-5 py-4">
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <span className={`flex items-center gap-1.5 text-xs font-medium ${colors.text}`}>
-                                                        <span className={`w-1.5 h-1.5 rounded-full ${colors.dot}`} />
+                                                    <span className={`badge ${colors.text}`}>
+                                                        <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${colors.dot}`} />
                                                         {getStatusLabel(status)}
                                                     </span>
                                                     {(status === 'verified' || status === 'approved') && user.profile_modified_since_verification && (
@@ -114,15 +114,17 @@ const RoleUserTable = ({
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="px-5 py-4 text-xs text-slate-500">
+                                            <td className="px-5 py-4 text-sm text-gray-600 tabular">
                                                 {user.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}
                                             </td>
                                             {canDelete && (
                                                 <td className="px-5 py-4">
                                                     <button
                                                         onClick={() => setPendingDelete(user)}
-                                                        className="p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                                        type="button"
+                                                        className="btn-icon-sm hover:text-danger-700 hover:bg-danger-50"
                                                         title="Delete user"
+                                                        aria-label={`Delete ${getName(user)}`}
                                                     >
                                                         <Trash2 className="w-4 h-4" />
                                                     </button>

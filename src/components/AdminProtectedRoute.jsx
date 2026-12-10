@@ -33,10 +33,10 @@ const AdminProtectedRoute = ({ children }) => {
 
     if (loading) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-slate-950">
+            <div className="min-h-screen min-h-dvh flex items-center justify-center bg-gray-50" role="status" aria-live="polite">
                 <div className="text-center">
-                    <Loader2 className="w-10 h-10 animate-spin text-indigo-400 mx-auto mb-3" />
-                    <p className="text-slate-400 text-sm font-medium">Loading admin panel...</p>
+                    <Loader2 className="w-10 h-10 animate-spin text-primary-700 mx-auto mb-3" aria-hidden="true" />
+                    <p className="text-gray-600 text-sm font-medium">Loading admin panel...</p>
                 </div>
             </div>
         )
@@ -58,14 +58,14 @@ const AdminProtectedRoute = ({ children }) => {
     // Show a clear error rather than a silent blank screen.
     if (userData && !adminAccess) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-slate-950 p-6">
-                <div className="max-w-sm text-center">
-                    <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <Shield className="w-8 h-8 text-red-400" />
+            <div className="min-h-screen min-h-dvh flex items-center justify-center bg-gray-50 p-6">
+                <div className="card max-w-sm text-center">
+                    <div className="w-16 h-16 bg-danger-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <Shield className="w-8 h-8 text-danger-600" aria-hidden="true" />
                     </div>
-                    <h2 className="text-xl font-bold text-white mb-2">No Access Record</h2>
-                    <p className="text-slate-400 text-sm">
-                        Your admin account exists but has no <code className="text-slate-300">admin_access</code> row.
+                    <h2 className="text-xl font-bold text-gray-900 mb-2">No Access Record</h2>
+                    <p className="text-gray-600 text-sm">
+                        Your admin account exists but has no <code className="text-gray-800">admin_access</code> row.
                         Ask a super-admin to set up your permissions.
                     </p>
                 </div>

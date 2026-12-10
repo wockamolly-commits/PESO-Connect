@@ -47,11 +47,11 @@ export const validators = {
         if (/[^a-zA-Z\d]/.test(password)) score++
 
         const levels = [
-            { label: 'Very Weak', color: 'bg-red-500', textColor: 'text-red-600' },
-            { label: 'Weak', color: 'bg-orange-500', textColor: 'text-orange-600' },
-            { label: 'Fair', color: 'bg-yellow-500', textColor: 'text-yellow-600' },
-            { label: 'Good', color: 'bg-blue-500', textColor: 'text-blue-600' },
-            { label: 'Strong', color: 'bg-green-500', textColor: 'text-green-600' },
+            { label: 'Very Weak', color: 'bg-danger-500', textColor: 'text-danger-700' },
+            { label: 'Weak', color: 'bg-danger-400', textColor: 'text-danger-700' },
+            { label: 'Fair', color: 'bg-amber-500', textColor: 'text-amber-700' },
+            { label: 'Good', color: 'bg-primary-500', textColor: 'text-primary-700' },
+            { label: 'Strong', color: 'bg-emerald-600', textColor: 'text-emerald-700' },
         ]
 
         return { score, ...levels[Math.min(score, levels.length) - 1] || levels[0] }

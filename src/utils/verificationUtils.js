@@ -15,8 +15,8 @@
 
 /**
  * Returns the verification metadata for the current year in Asia/Manila time.
- * Used when approving an employer or jobseeker so that the expiry year is stored
- * alongside is_verified = true.
+ * Display/reference only: the server (kyc__apply) now sets verification metadata,
+ * so client code must not write these values.
  *
  * @returns {{ verified_for_year: number, verification_expires_at: string }}
  */
@@ -38,16 +38,23 @@ export const getVerificationMetadata = () => {
  * Only applies to roles subject to annual verification (employer, jobseeker).
  * Always returns false for homeowners and admins.
  *
- * @param {{ role: string, subtype?: string, verified_for_year?: number | null }} user
+ * @param {{ role: string, subtype?: string, verified_for_year?: number | null, verification_expires_at?: string | null }} user
  * @returns {boolean}
  */
 export const isVerificationExpired = (user) => {
     if (!user) return false
-    const { role, subtype, verified_for_year } = user
+    const { role, subtype, verified_for_year, verification_expires_at } = user
     // Homeowners and admins are never subject to annual expiry
     if (role === 'admin') return false
     if (role === 'user' && subtype === 'homeowner') return false
     if (role === 'individual') return false
+
+    // The server-set expiry wins (e.g. legacy users keep access until their
+    // grace deadline); the calendar-year rule is only the fallback.
+    if (verification_expires_at) {
+        const expiresMs = new Date(verification_expires_at).getTime()
+        if (!Number.isNaN(expiresMs)) return Date.now() >= expiresMs
+    }
 
     if (verified_for_year == null) return false
 

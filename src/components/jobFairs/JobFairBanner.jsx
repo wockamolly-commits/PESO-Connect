@@ -21,20 +21,20 @@ export default function JobFairBanner({ src, title, variant = 'card' }) {
     const imageUnavailable = !src || failed || isTemporaryFacebookCdnUrl(src)
     const isDetail = variant === 'detail'
     const wrapperClasses = isDetail
-        ? 'w-full h-56 sm:h-72'
+        ? 'w-full h-48 sm:h-72'
         : 'w-full h-36'
     const iconClasses = isDetail
-        ? 'w-16 h-16 text-white/25'
-        : 'w-10 h-10 text-white/40'
+        ? 'w-16 h-16 text-primary-300'
+        : 'w-10 h-10 text-primary-300'
 
     if (imageUnavailable) {
         return (
             <div
-                className={`${wrapperClasses} bg-gradient-to-br from-primary-600 to-primary-800 flex items-center justify-center`}
+                className={`${wrapperClasses} bg-primary-50 flex items-center justify-center`}
                 role="img"
                 aria-label={`${title} banner placeholder`}
             >
-                <CalendarDays className={iconClasses} />
+                <CalendarDays className={iconClasses} aria-hidden="true" />
             </div>
         )
     }

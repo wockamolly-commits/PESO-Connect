@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { AlertCircle, ImagePlus, Loader2, X } from 'lucide-react'
+import { AlertCircle, ImagePlus, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '../../config/supabase'
 import JobFairBanner from '../jobFairs/JobFairBanner'
 import { createEvent, updateEvent } from '../../services/jobFairService'
+import Modal from '../common/Modal'
 
 const BANNER_BUCKET = 'job-fair-banners'
 const BANNER_ACCEPT = 'image/png,image/jpeg,image/webp'
@@ -187,218 +188,232 @@ export function JobFairFormModal({ event, onClose, onSaved }) {
         }
     }
 
+    const busy = saving || uploadingBanner
+
     return (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-                {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 sticky top-0 bg-white">
-                    <h2 className="text-lg font-semibold text-gray-900">
-                        {isEdit ? 'Edit Job Fair Event' : 'New Job Fair Event'}
-                    </h2>
-                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-                        <X className="w-5 h-5" />
+        <Modal
+            open
+            onClose={onClose}
+            title={isEdit ? 'Edit Job Fair Event' : 'New Job Fair Event'}
+            size="xl"
+            dismissible={!busy}
+            closeOnBackdrop={false}
+            footer={
+                <>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="btn-secondary"
+                    >
+                        Cancel
                     </button>
+                    <button
+                        type="submit"
+                        form="job-fair-form"
+                        disabled={saving}
+                        aria-busy={saving}
+                        className="btn-primary"
+                    >
+                        {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                        {isEdit ? 'Save Changes' : 'Create Event'}
+                    </button>
+                </>
+            }
+        >
+            <form id="job-fair-form" onSubmit={handleSubmit} className="space-y-5">
+                {/* Title */}
+                <div>
+                    <label htmlFor="job-fair-title" className="label">
+                        Title <span className="text-danger-600" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="job-fair-title"
+                        type="text"
+                        value={form.title}
+                        onChange={e => set('title', e.target.value)}
+                        className="input-field"
+                        placeholder="e.g. Mega Job Fair 2026"
+                        aria-required="true"
+                    />
                 </div>
 
-                <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-                    {/* Title */}
+                {/* Description */}
+                <div>
+                    <label htmlFor="job-fair-description" className="label">Description</label>
+                    <textarea
+                        id="job-fair-description"
+                        value={form.description}
+                        onChange={e => set('description', e.target.value)}
+                        rows={4}
+                        className="textarea"
+                        placeholder="Describe the event..."
+                    />
+                </div>
+
+                {/* Dates */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Title <span className="text-red-500">*</span>
+                        <label htmlFor="job-fair-event-date" className="label">
+                            Event Date <span className="text-danger-600" aria-hidden="true">*</span>
                         </label>
                         <input
+                            id="job-fair-event-date"
+                            type="datetime-local"
+                            value={form.event_date}
+                            onChange={e => set('event_date', e.target.value)}
+                            className="input-field"
+                            aria-required="true"
+                        />
+                    </div>
+                    <div>
+                        <label htmlFor="job-fair-end-date" className="label">End Date</label>
+                        <input
+                            id="job-fair-end-date"
+                            type="datetime-local"
+                            value={form.end_date}
+                            onChange={e => set('end_date', e.target.value)}
+                            className="input-field"
+                        />
+                    </div>
+                </div>
+
+                {/* Registration deadline + location */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label htmlFor="job-fair-deadline" className="label">Registration Deadline</label>
+                        <input
+                            id="job-fair-deadline"
+                            type="datetime-local"
+                            value={form.registration_deadline}
+                            onChange={e => set('registration_deadline', e.target.value)}
+                            className="input-field"
+                        />
+                    </div>
+                    <div>
+                        <label htmlFor="job-fair-location" className="label">Location</label>
+                        <input
+                            id="job-fair-location"
                             type="text"
-                            value={form.title}
-                            onChange={e => set('title', e.target.value)}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                            placeholder="e.g. Mega Job Fair 2026"
+                            value={form.location}
+                            onChange={e => set('location', e.target.value)}
+                            className="input-field"
+                            placeholder="e.g. San Carlos City Coliseum"
                         />
                     </div>
+                </div>
 
-                    {/* Description */}
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                        <textarea
-                            value={form.description}
-                            onChange={e => set('description', e.target.value)}
-                            rows={4}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
-                            placeholder="Describe the event..."
-                        />
+                {/* Companies */}
+                <div>
+                    <label htmlFor="job-fair-companies" className="label">
+                        Participating Companies
+                    </label>
+                    <input
+                        id="job-fair-companies"
+                        type="text"
+                        value={form.companies}
+                        onChange={e => set('companies', e.target.value)}
+                        className="input-field"
+                        placeholder="ACME Corp, TechCo, GreenBuild (comma-separated)"
+                    />
+                </div>
+
+                {/* Google Form URL */}
+                <div>
+                    <label htmlFor="job-fair-form-url" className="label">Google Form URL</label>
+                    <input
+                        id="job-fair-form-url"
+                        type="url"
+                        value={form.google_form_url}
+                        onChange={e => set('google_form_url', e.target.value)}
+                        className="input-field"
+                        placeholder="https://forms.google.com/..."
+                    />
+                </div>
+
+                {/* Banner image */}
+                <div>
+                    <p className="label">Banner Image</p>
+                    <div className="mb-3 overflow-hidden rounded-xl border border-gray-200">
+                        <JobFairBanner src={form.banner_url} title={form.title || 'Job fair'} />
                     </div>
-
-                    {/* Dates */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                                Event Date <span className="text-red-500">*</span>
-                            </label>
-                            <input
-                                type="datetime-local"
-                                value={form.event_date}
-                                onChange={e => set('event_date', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
-                            <input
-                                type="datetime-local"
-                                value={form.end_date}
-                                onChange={e => set('end_date', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                            />
-                        </div>
-                    </div>
-
-                    {/* Registration deadline + location */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Registration Deadline</label>
-                            <input
-                                type="datetime-local"
-                                value={form.registration_deadline}
-                                onChange={e => set('registration_deadline', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
-                            <input
-                                type="text"
-                                value={form.location}
-                                onChange={e => set('location', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                placeholder="e.g. San Carlos City Coliseum"
-                            />
-                        </div>
-                    </div>
-
-                    {/* Companies */}
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Participating Companies
-                        </label>
-                        <input
-                            type="text"
-                            value={form.companies}
-                            onChange={e => set('companies', e.target.value)}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                            placeholder="ACME Corp, TechCo, GreenBuild (comma-separated)"
-                        />
-                    </div>
-
-                    {/* Google Form URL */}
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Google Form URL</label>
-                        <input
-                            type="url"
-                            value={form.google_form_url}
-                            onChange={e => set('google_form_url', e.target.value)}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                            placeholder="https://forms.google.com/..."
-                        />
-                    </div>
-
-                    {/* Banner image */}
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Banner Image</label>
-                        <div className="mb-3 overflow-hidden rounded-lg border border-gray-200">
-                            <JobFairBanner src={form.banner_url} title={form.title || 'Job fair'} />
-                        </div>
-                        {bannerError && (
-                            <div className="mb-3 flex items-center gap-2 text-sm text-red-600">
-                                <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                                <span>{bannerError}</span>
-                            </div>
-                        )}
-                        {isTemporaryFacebookCdnUrl(form.banner_url) && (
-                            <div className="mb-3 flex items-center gap-2 text-sm text-amber-700">
-                                <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                                <span>Facebook image links expire. Upload the image file here or use a permanent image URL.</span>
-                            </div>
-                        )}
-                        <input
-                            ref={fileInputRef}
-                            id="job-fair-banner-upload"
-                            type="file"
-                            accept={BANNER_ACCEPT}
-                            onChange={handleBannerUpload}
-                            className="hidden"
-                            disabled={uploadingBanner || saving}
-                        />
-                        <label
-                            htmlFor="job-fair-banner-upload"
-                            className={`mb-3 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-3 text-sm text-gray-600 transition-colors hover:border-primary-400 hover:bg-primary-50 ${
-                                uploadingBanner || saving ? 'pointer-events-none opacity-60' : ''
-                            }`}
-                        >
-                            {uploadingBanner ? (
-                                <Loader2 className="h-4 w-4 animate-spin text-primary-500" />
-                            ) : (
-                                <ImagePlus className="h-4 w-4 text-gray-400" />
-                            )}
-                            {uploadingBanner ? 'Uploading banner...' : 'Upload PNG, JPG, or WebP'}
-                        </label>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Banner Image URL</label>
-                        <input
-                            type="url"
-                            value={form.banner_url}
-                            onChange={e => {
-                                setBannerError('')
-                                set('banner_url', e.target.value)
-                            }}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                            placeholder="https://..."
-                        />
-                        <p className="mt-1 text-xs text-gray-400">
-                            Use the uploader for event photos. The URL field is only for permanent public image links.
+                    {bannerError && (
+                        <p id="job-fair-banner-error" className="field-error mb-3" role="alert">
+                            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                            <span>{bannerError}</span>
                         </p>
-                    </div>
+                    )}
+                    {isTemporaryFacebookCdnUrl(form.banner_url) && (
+                        <div className="alert-warning mb-3">
+                            <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                            <span>Facebook image links expire. Upload the image file here or use a permanent image URL.</span>
+                        </div>
+                    )}
+                    <input
+                        ref={fileInputRef}
+                        id="job-fair-banner-upload"
+                        type="file"
+                        accept={BANNER_ACCEPT}
+                        onChange={handleBannerUpload}
+                        className="peer sr-only"
+                        disabled={uploadingBanner || saving}
+                        aria-describedby={bannerError ? 'job-fair-banner-error' : undefined}
+                    />
+                    <label
+                        htmlFor="job-fair-banner-upload"
+                        className={`mb-4 flex min-h-[2.75rem] cursor-pointer items-center justify-center gap-2 rounded-control border border-dashed border-gray-300 bg-white px-3 py-3 text-sm font-medium text-gray-700 transition-colors duration-150 hover:border-primary-400 hover:bg-primary-50 hover:text-primary-800 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 ${
+                            uploadingBanner || saving ? 'pointer-events-none opacity-60' : ''
+                        }`}
+                    >
+                        {uploadingBanner ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-primary-700" aria-hidden="true" />
+                        ) : (
+                            <ImagePlus className="h-4 w-4 text-gray-500" aria-hidden="true" />
+                        )}
+                        {uploadingBanner ? 'Uploading banner...' : 'Upload PNG, JPG, or WebP'}
+                    </label>
+                    <label htmlFor="job-fair-banner-url" className="label">Banner Image URL</label>
+                    <input
+                        id="job-fair-banner-url"
+                        type="url"
+                        value={form.banner_url}
+                        onChange={e => {
+                            setBannerError('')
+                            set('banner_url', e.target.value)
+                        }}
+                        className="input-field"
+                        placeholder="https://..."
+                        aria-describedby="job-fair-banner-url-hint"
+                    />
+                    <p id="job-fair-banner-url-hint" className="field-hint">
+                        Use the uploader for event photos. The URL field is only for permanent public image links.
+                    </p>
+                </div>
 
-                    {/* Toggles */}
-                    <div className="flex flex-col sm:flex-row gap-4 pt-2">
-                        <label className="flex items-center gap-3 cursor-pointer">
-                            <div
-                                onClick={() => set('is_registration_open', !form.is_registration_open)}
-                                className={`w-10 h-6 rounded-full transition-colors relative cursor-pointer ${form.is_registration_open ? 'bg-green-500' : 'bg-gray-300'}`}
-                            >
-                                <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${form.is_registration_open ? 'translate-x-5' : 'translate-x-1'}`} />
-                            </div>
-                            <span className="text-sm text-gray-700">Registration Open</span>
-                        </label>
-                        <label className="flex items-center gap-3 cursor-pointer">
-                            <div
-                                onClick={() => set('is_highlighted', !form.is_highlighted)}
-                                className={`w-10 h-6 rounded-full transition-colors relative cursor-pointer ${form.is_highlighted ? 'bg-amber-400' : 'bg-gray-300'}`}
-                            >
-                                <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${form.is_highlighted ? 'translate-x-5' : 'translate-x-1'}`} />
-                            </div>
-                            <span className="text-sm text-gray-700">Featured / Highlighted</span>
-                        </label>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex justify-end gap-3 pt-2 border-t border-gray-100 mt-4">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={saving}
-                            className="btn-primary px-5 py-2 text-sm inline-flex items-center gap-2"
-                        >
-                            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                            {isEdit ? 'Save Changes' : 'Create Event'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+                {/* Toggles */}
+                <div className="flex flex-col sm:flex-row sm:gap-8">
+                    <label className="choice items-center">
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            className="switch"
+                            checked={form.is_registration_open}
+                            onChange={e => set('is_registration_open', e.target.checked)}
+                        />
+                        <span>Registration Open</span>
+                    </label>
+                    <label className="choice items-center">
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            className="switch"
+                            checked={form.is_highlighted}
+                            onChange={e => set('is_highlighted', e.target.checked)}
+                        />
+                        <span>Featured / Highlighted</span>
+                    </label>
+                </div>
+            </form>
+        </Modal>
     )
 }
 

@@ -94,8 +94,8 @@ const AdminManagementSection = ({ adminAccess }) => {
 
     if (loading) {
         return (
-            <div className="animate-fade-in flex items-center justify-center py-24">
-                <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+            <div className="animate-fade-in flex items-center justify-center py-24" role="status" aria-label="Loading admins">
+                <Loader2 className="w-6 h-6 animate-spin text-primary-700" aria-hidden="true" />
             </div>
         )
     }
@@ -103,26 +103,27 @@ const AdminManagementSection = ({ adminAccess }) => {
     return (
         <div className="animate-fade-in">
             <div className="mb-6">
-                <h2 className="text-2xl font-bold text-white mb-1">Admin Management</h2>
-                <p className="text-slate-400 text-sm">Manage admin access levels and permissions</p>
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 mb-1">Admin Management</h2>
+                <p className="text-gray-600 text-sm">Manage admin access levels and permissions</p>
             </div>
 
             {/* Invite sub-admin (super-admin only) */}
             {canManage && (
-                <div className="mb-6 flex items-center justify-between">
-                    <div>
+                <div className="mb-6 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
                         {inviteSuccess && (
-                            <div className="flex items-center gap-2 text-sm text-emerald-400">
-                                <CheckCircle className="w-4 h-4 flex-shrink-0" />
-                                {inviteSuccess}
+                            <div className="alert-success break-words" role="status">
+                                <CheckCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                                <p className="min-w-0">{inviteSuccess}</p>
                             </div>
                         )}
                     </div>
                     <button
+                        type="button"
                         onClick={() => setShowInviteModal(true)}
-                        className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors font-medium text-sm"
+                        className="btn-primary w-full sm:w-auto flex-shrink-0"
                     >
-                        <Plus className="w-4 h-4" />
+                        <Plus className="w-4 h-4" aria-hidden="true" />
                         Invite Sub-Admin
                     </button>
                 </div>
@@ -144,74 +145,89 @@ const AdminManagementSection = ({ adminAccess }) => {
                     const level = access?.admin_level || 'no access record'
                     const grantedPerms = access?.permissions || []
                     const isPinned = level === 'admin'
+                    const toggleExpanded = () => {
+                        if (isExpanded) setFeedback(prev => ({ ...prev, [user.id]: null }))
+                        setExpandedId(isExpanded ? null : user.id)
+                    }
+                    const panelId = `admin-access-${user.id}`
 
                     return (
                         <div key={user.id} className="relative">
                             {isPinned && (
-                                <div className="absolute -left-2 -top-2 z-10 animate-bounce-subtle">
-                                    <div className="bg-emerald-500 p-1.5 rounded-lg shadow-lg shadow-emerald-500/20 border border-emerald-400">
-                                        <Pin className="w-4 h-4 text-white fill-current" />
+                                <div className="absolute -left-2 -top-2 z-10" title="Super-admin">
+                                    <div className="bg-emerald-600 p-1.5 rounded-lg shadow-xs ring-2 ring-white">
+                                        <Pin className="w-4 h-4 text-white fill-current" aria-hidden="true" />
                                     </div>
                                 </div>
                             )}
-                            <div className={`bg-slate-900/80 border rounded-2xl overflow-hidden transition-all duration-300 ${
-                                isPinned ? 'border-emerald-500/30 ring-1 ring-emerald-500/20 shadow-lg shadow-emerald-500/5' : 'border-slate-800'
+                            <div className={`bg-white border rounded-2xl shadow-card overflow-hidden ${
+                                isPinned ? 'border-emerald-300' : 'border-gray-200'
                             }`}>
                                 <div
-                                    className="flex items-center justify-between p-5 cursor-pointer"
-                                    onClick={() => {
-                                        if (isExpanded) setFeedback(prev => ({ ...prev, [user.id]: null }))
-                                        setExpandedId(isExpanded ? null : user.id)
-                                    }}
+                                    className="flex items-center justify-between gap-3 p-4 sm:p-5 cursor-pointer transition-colors duration-150 hover:bg-gray-50"
+                                    onClick={toggleExpanded}
                                 >
-                                    <div className="flex items-center gap-4">
+                                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                                            isPinned ? 'bg-emerald-500/15' : 'bg-indigo-500/15'
+                                            isPinned ? 'bg-emerald-50' : 'bg-primary-50'
                                         }`}>
-                                            <Shield className={`w-5 h-5 ${isPinned ? 'text-emerald-400' : 'text-indigo-400'}`} />
+                                            <Shield className={`w-5 h-5 ${isPinned ? 'text-emerald-700' : 'text-primary-700'}`} aria-hidden="true" />
                                         </div>
-                                        <div>
-                                            <p className="text-sm font-medium text-slate-200">{user.name || user.email}</p>
-                                            <p className="text-xs text-slate-500">{user.email}</p>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-medium text-gray-900 truncate">{user.name || user.email}</p>
+                                            <p className="text-sm text-gray-600 truncate">{user.email}</p>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-3">
+                                    <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
                                         {canManage && user.id !== currentUser?.id && level === 'sub-admin' && (
                                             <button
+                                                type="button"
                                                 onClick={(e) => { e.stopPropagation(); setPendingDelete(user) }}
-                                                className="p-1.5 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                                                className="btn-icon-sm hover:text-danger-700 hover:bg-danger-50"
                                                 title="Delete sub-admin"
+                                                aria-label={`Delete sub-admin ${user.name || user.email}`}
                                             >
-                                                <Trash2 className="w-4 h-4" />
+                                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                                             </button>
                                         )}
-                                        <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                                        <span className={`badge whitespace-nowrap ${
                                             level === 'admin'
-                                                ? 'bg-emerald-500/15 text-emerald-400'
+                                                ? 'badge-success'
                                                 : level === 'sub-admin'
-                                                    ? 'bg-amber-500/15 text-amber-400'
-                                                    : 'bg-slate-700 text-slate-400'
+                                                    ? 'badge-warning'
+                                                    : 'badge-neutral'
                                         }`}>
                                             {level}
                                         </span>
-                                        {isExpanded
-                                            ? <ChevronUp className="w-5 h-5 text-slate-600" />
-                                            : <ChevronDown className="w-5 h-5 text-slate-600" />
-                                        }
+                                        <button
+                                            type="button"
+                                            onClick={(e) => { e.stopPropagation(); toggleExpanded() }}
+                                            className="btn-icon-sm"
+                                            aria-expanded={isExpanded}
+                                            aria-controls={isExpanded ? panelId : undefined}
+                                            aria-label={`${isExpanded ? 'Hide' : 'Show'} access for ${user.name || user.email}`}
+                                        >
+                                            {isExpanded
+                                                ? <ChevronUp className="w-5 h-5" aria-hidden="true" />
+                                                : <ChevronDown className="w-5 h-5" aria-hidden="true" />
+                                            }
+                                        </button>
                                     </div>
                                 </div>
 
                                 {isExpanded && (
-                                    <AdminAccessEditor
-                                        key={user.id}
-                                        user={user}
-                                        access={access}
-                                        canManage={canManage && user.id !== currentUser?.id}
-                                        isSelf={user.id === currentUser?.id}
-                                        saving={saving === user.id}
-                                        feedback={feedback[user.id]}
-                                        onSave={handleSaveAccess}
-                                    />
+                                    <div id={panelId}>
+                                        <AdminAccessEditor
+                                            key={user.id}
+                                            user={user}
+                                            access={access}
+                                            canManage={canManage && user.id !== currentUser?.id}
+                                            isSelf={user.id === currentUser?.id}
+                                            saving={saving === user.id}
+                                            feedback={feedback[user.id]}
+                                            onSave={handleSaveAccess}
+                                        />
+                                    </div>
                                 )}
                             </div>
                         </div>
@@ -220,8 +236,8 @@ const AdminManagementSection = ({ adminAccess }) => {
 
                 {adminUsers.length === 0 && (
                     <div className="text-center py-16">
-                        <UserCog className="w-12 h-12 text-slate-700 mx-auto mb-3" />
-                        <p className="text-slate-500 font-medium">No admin users found.</p>
+                        <UserCog className="w-12 h-12 text-gray-400 mx-auto mb-3" aria-hidden="true" />
+                        <p className="text-gray-600 font-medium">No admin users found.</p>
                     </div>
                 )}
             </div>
@@ -253,28 +269,27 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
     const isReadOnly = !canManage
 
     return (
-        <div className="px-5 pb-5 border-t border-slate-800 pt-5 animate-fade-in">
+        <div className="px-4 sm:px-5 pb-5 border-t border-gray-200 pt-5 animate-fade-in">
             {isSelf && (
-                <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/25 rounded-lg">
-                    <p className="text-xs text-amber-400">You cannot modify your own access record.</p>
+                <div className="alert-warning mb-4">
+                    <AlertTriangle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                    <p>You cannot modify your own access record.</p>
                 </div>
             )}
             {/* Admin level */}
-            <div className="mb-4">
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Admin Level</p>
+            <div className="mb-5">
+                <p className="label" id={`admin-level-label-${user.id}`}>Admin Level</p>
                 {isReadOnly ? (
-                    <span className="text-sm text-slate-300 capitalize">{adminLevel}</span>
+                    <span className="text-sm text-gray-800 capitalize">{adminLevel}</span>
                 ) : (
-                    <div className="flex gap-3">
+                    <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`admin-level-label-${user.id}`}>
                         {['admin', 'sub-admin'].map(lvl => (
                             <button
                                 key={lvl}
+                                type="button"
                                 onClick={() => setAdminLevel(lvl)}
-                                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                    adminLevel === lvl
-                                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
-                                        : 'bg-slate-800 text-slate-400 border border-slate-700 hover:text-slate-200'
-                                }`}
+                                aria-pressed={adminLevel === lvl}
+                                className="chip"
                             >
                                 {lvl}
                             </button>
@@ -285,30 +300,28 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
 
             {/* Permissions */}
             <div className="mb-5">
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                <p className="label">
                     {adminLevel === 'admin' ? 'All permissions granted (super-admin)' : 'Granted Permissions'}
                 </p>
                 {adminLevel === 'admin' ? (
-                    <p className="text-xs text-slate-500">Super-admins receive all permissions implicitly.</p>
+                    <p className="text-sm text-gray-600">Super-admins receive all permissions implicitly.</p>
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {DELEGATABLE_PERMISSIONS.map(perm => (
                             <label
                                 key={perm}
-                                className={`flex items-center gap-3 p-2.5 rounded-lg border transition-colors ${
-                                    isReadOnly
-                                        ? 'border-slate-800 cursor-default'
-                                        : 'border-slate-700/50 hover:border-slate-600 cursor-pointer'
-                                } ${selectedPerms.includes(perm) ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-slate-800/40'}`}
+                                className={`choice-card items-center gap-3 p-3 min-h-[2.75rem] ${
+                                    isReadOnly ? 'cursor-default hover:border-gray-300' : ''
+                                }`}
                             >
                                 <input
                                     type="checkbox"
                                     checked={selectedPerms.includes(perm)}
                                     onChange={() => !isReadOnly && togglePerm(perm)}
                                     disabled={isReadOnly}
-                                    className="w-4 h-4 accent-indigo-500 flex-shrink-0"
+                                    className="checkbox mt-0"
                                 />
-                                <span className="text-xs text-slate-300">{getPermissionLabel(perm)}</span>
+                                <span className="text-sm text-gray-800">{getPermissionLabel(perm)}</span>
                             </label>
                         ))}
                     </div>
@@ -317,11 +330,11 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
 
             {/* Excessive permissions warning */}
             {!isReadOnly && adminLevel === 'sub-admin' && selectedPerms.length >= Math.ceil(DELEGATABLE_PERMISSIONS.length * 0.8) && (
-                <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-start gap-2.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                <div className="alert-warning mb-4">
+                    <AlertTriangle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
                     <div>
-                        <p className="text-xs text-amber-400 font-medium">High permission count</p>
-                        <p className="text-xs text-amber-400/70 mt-0.5">
+                        <p className="font-semibold">High permission count</p>
+                        <p className="mt-0.5">
                             This sub-admin has {selectedPerms.length} of {DELEGATABLE_PERMISSIONS.length} permissions — near-full access.
                             Consider promoting to super-admin if they need complete control, or reduce permissions to match their actual scope.
                         </p>
@@ -331,8 +344,8 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
 
             {/* Super-admin-only notice */}
             {!isReadOnly && adminLevel === 'sub-admin' && (
-                <div className="mb-4 p-3 bg-slate-800/60 border border-slate-700 rounded-lg">
-                    <p className="text-xs text-slate-400">
+                <div className="mb-4 p-3 bg-gray-50 border border-gray-200 rounded-xl">
+                    <p className="text-sm text-gray-700">
                         The following permissions are always super-admin only and cannot be delegated:
                         {' '}{SUPER_ADMIN_ONLY_PERMISSIONS.map(getPermissionLabel).join(', ')}.
                     </p>
@@ -341,17 +354,19 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
 
             {/* Save */}
             {!isReadOnly && (
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                     <button
+                        type="button"
                         onClick={() => onSave(user.id, adminLevel, selectedPerms)}
                         disabled={saving}
-                        className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors font-medium text-sm disabled:opacity-50"
+                        aria-busy={saving}
+                        className="btn-primary w-full min-[400px]:w-auto"
                     >
-                        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                        {saving ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Save className="w-4 h-4" aria-hidden="true" />}
                         Save Changes
                     </button>
                     {feedback && (
-                        <span className={`text-xs font-medium ${feedback === 'Saved' ? 'text-emerald-400' : 'text-red-400'}`}>
+                        <span role="status" className={`text-sm font-medium ${feedback === 'Saved' ? 'text-emerald-700' : 'text-danger-700'}`}>
                             {feedback}
                         </span>
                     )}
@@ -359,7 +374,7 @@ const AdminAccessEditor = ({ user, access, canManage, isSelf, saving, feedback, 
             )}
 
             {isReadOnly && (
-                <p className="text-xs text-slate-500">Only super-admins can modify access records.</p>
+                <p className="text-sm text-gray-600">Only super-admins can modify access records.</p>
             )}
         </div>
     )

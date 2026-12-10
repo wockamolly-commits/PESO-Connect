@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Briefcase, Users, ArrowRight, ArrowLeft, Home, Search } from 'lucide-react'
+import { Briefcase, Users, ArrowRight, ArrowLeft, Home, Search, AlertTriangle } from 'lucide-react'
+
+// Role tiles: the whole tile is the button.
+const ROLE_TILE = 'choice-card flex-col items-center gap-0 text-center w-full p-3 sm:p-4 hover:border-primary-300 hover:bg-primary-50/40 active:bg-primary-50'
+const ROLE_ICON = 'w-11 h-11 rounded-xl flex items-center justify-center mx-auto mb-2 bg-primary-50 text-primary-700'
 
 const Register = () => {
     const [selectedPrimary, setSelectedPrimary] = useState(null)
@@ -15,16 +19,16 @@ const Register = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4 py-12">
+        <div className="min-h-screen flex items-center justify-center px-4 py-8 sm:py-12">
             <div className="w-full max-w-2xl">
                 {/* Logo and Header */}
-                <div className="text-center mb-8 animate-fade-in">
+                <div className="text-center mb-6 sm:mb-8 animate-fade-in">
                     <img
                         src="/peso-logo.png"
                         alt="PESO Connect"
-                        className="w-20 h-20 mx-auto mb-4"
+                        className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4"
                     />
-                    <h1 className="text-3xl font-bold gradient-text">Create Account</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">Create Account</h1>
                     <p className="text-gray-600 mt-2">Join PESO Connect today</p>
                 </div>
 
@@ -35,29 +39,29 @@ const Register = () => {
                         {/* Step 1: Primary Role Selection */}
                         {selectedPrimary === null && (
                             <div>
-                                <label className="label">How will you use PESO Connect?</label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <p id="register-primary-label" className="label">How will you use PESO Connect?</p>
+                                <div role="group" aria-labelledby="register-primary-label" className="grid grid-cols-2 gap-3">
                                     <button
                                         type="button"
                                         onClick={() => handlePrimarySelect('employer')}
-                                        className="p-4 rounded-xl border-2 text-center transition-all duration-300 border-gray-200 hover:border-primary-300 hover:shadow-lg bg-white"
+                                        className={ROLE_TILE}
                                     >
-                                        <div className="w-11 h-11 rounded-xl flex items-center justify-center mx-auto mb-2 bg-gray-100 text-gray-500">
+                                        <span className={ROLE_ICON} aria-hidden="true">
                                             <Briefcase className="w-5 h-5" />
-                                        </div>
-                                        <p className="font-semibold text-sm text-gray-700">Employer</p>
-                                        <p className="text-xs text-gray-500 mt-0.5">Hiring workers for your business</p>
+                                        </span>
+                                        <span className="block font-semibold text-sm sm:text-[0.9375rem] text-gray-900">Employer</span>
+                                        <span className="block text-xs sm:text-sm text-gray-600 mt-0.5">Hiring workers for your business</span>
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => handlePrimarySelect('user')}
-                                        className="p-4 rounded-xl border-2 text-center transition-all duration-300 border-gray-200 hover:border-primary-300 hover:shadow-lg bg-white"
+                                        className={ROLE_TILE}
                                     >
-                                        <div className="w-11 h-11 rounded-xl flex items-center justify-center mx-auto mb-2 bg-gray-100 text-gray-500">
+                                        <span className={ROLE_ICON} aria-hidden="true">
                                             <Users className="w-5 h-5" />
-                                        </div>
-                                        <p className="font-semibold text-sm text-gray-700">User</p>
-                                        <p className="text-xs text-gray-500 mt-0.5">Looking for jobs or hiring for home</p>
+                                        </span>
+                                        <span className="block font-semibold text-sm sm:text-[0.9375rem] text-gray-900">User</span>
+                                        <span className="block text-xs sm:text-sm text-gray-600 mt-0.5">Looking for jobs or hiring for home</span>
                                     </button>
                                 </div>
                             </div>
@@ -69,13 +73,13 @@ const Register = () => {
                                 <button
                                     type="button"
                                     onClick={handleBack}
-                                    className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-4 transition-colors"
+                                    className="btn-ghost btn-sm -ml-3 mb-2 sm:mb-4 text-gray-700 hover:text-gray-900 hover:bg-gray-100"
                                 >
-                                    <ArrowLeft className="w-4 h-4" />
+                                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                                     Back
                                 </button>
-                                <div className="bg-gradient-to-r from-primary-50 to-accent-50 border border-primary-200 rounded-xl p-6 text-center">
-                                    <Briefcase className="w-10 h-10 text-primary-600 mx-auto mb-3" />
+                                <div className="bg-primary-50/60 border border-primary-100 rounded-xl p-4 sm:p-6 text-center">
+                                    <Briefcase className="w-10 h-10 text-primary-700 mx-auto mb-3" aria-hidden="true" />
                                     <h3 className="font-semibold text-gray-900 mb-2">Employer Registration</h3>
                                     <p className="text-sm text-gray-600 mb-4">
                                         Employers undergo a comprehensive registration process that includes
@@ -84,9 +88,9 @@ const Register = () => {
                                     <button
                                         type="button"
                                         onClick={() => navigate('/register/employer')}
-                                        className="btn-primary flex items-center gap-2 mx-auto"
+                                        className="btn-primary mx-auto w-full sm:w-auto"
                                     >
-                                        Continue as Employer <ArrowRight className="w-5 h-5" />
+                                        Continue as Employer <ArrowRight className="w-5 h-5" aria-hidden="true" />
                                     </button>
                                 </div>
                             </div>
@@ -98,34 +102,34 @@ const Register = () => {
                                 <button
                                     type="button"
                                     onClick={handleBack}
-                                    className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-4 transition-colors"
+                                    className="btn-ghost btn-sm -ml-3 mb-2 sm:mb-4 text-gray-700 hover:text-gray-900 hover:bg-gray-100"
                                 >
-                                    <ArrowLeft className="w-4 h-4" />
+                                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                                     Back
                                 </button>
-                                <label className="label">What are you looking for?</label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <p id="register-user-label" className="label">What are you looking for?</p>
+                                <div role="group" aria-labelledby="register-user-label" className="grid grid-cols-2 gap-3">
                                     <button
                                         type="button"
                                         onClick={() => navigate('/register/jobseeker')}
-                                        className="p-4 rounded-xl border-2 text-center transition-all duration-300 border-gray-200 hover:border-primary-300 hover:shadow-lg bg-white"
+                                        className={ROLE_TILE}
                                     >
-                                        <div className="w-11 h-11 rounded-xl flex items-center justify-center mx-auto mb-2 bg-gray-100 text-gray-500">
+                                        <span className={ROLE_ICON} aria-hidden="true">
                                             <Search className="w-5 h-5" />
-                                        </div>
-                                        <p className="font-semibold text-sm text-gray-700">Jobseeker</p>
-                                        <p className="text-xs text-gray-500 mt-0.5">Looking for employment opportunities</p>
+                                        </span>
+                                        <span className="block font-semibold text-sm sm:text-[0.9375rem] text-gray-900">Jobseeker</span>
+                                        <span className="block text-xs sm:text-sm text-gray-600 mt-0.5">Looking for employment opportunities</span>
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => navigate('/register/homeowner')}
-                                        className="p-4 rounded-xl border-2 text-center transition-all duration-300 border-gray-200 hover:border-primary-300 hover:shadow-lg bg-white"
+                                        className={ROLE_TILE}
                                     >
-                                        <div className="w-11 h-11 rounded-xl flex items-center justify-center mx-auto mb-2 bg-gray-100 text-gray-500">
+                                        <span className={ROLE_ICON} aria-hidden="true">
                                             <Home className="w-5 h-5" />
-                                        </div>
-                                        <p className="font-semibold text-sm text-gray-700">Homeowner</p>
-                                        <p className="text-xs text-gray-500 mt-0.5">Find workers for household needs</p>
+                                        </span>
+                                        <span className="block font-semibold text-sm sm:text-[0.9375rem] text-gray-900">Homeowner</span>
+                                        <span className="block text-xs sm:text-sm text-gray-600 mt-0.5">Find workers for household needs</span>
                                     </button>
                                 </div>
                             </div>
@@ -136,7 +140,7 @@ const Register = () => {
                     <div className="mt-6 text-center">
                         <p className="text-gray-600">
                             Already have an account?{' '}
-                            <Link to="/login" className="text-primary-600 hover:text-primary-700 font-semibold">
+                            <Link to="/login" className="link inline-block py-2 font-semibold">
                                 Sign in here
                             </Link>
                         </p>
@@ -144,14 +148,15 @@ const Register = () => {
                 </div>
 
                 {/* Notice */}
-                <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-xl text-center animate-fade-in">
-                    <p className="text-yellow-800 text-sm">
+                <div className="alert-warning mt-6 animate-fade-in">
+                    <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+                    <p className="min-w-0">
                         <strong>Note:</strong> Your account will require verification by the PESO administrator before you can post jobs or submit applications.
                     </p>
                 </div>
 
                 {/* Footer */}
-                <p className="text-center text-gray-500 text-sm mt-8">
+                <p className="text-center text-gray-500 text-sm mt-6 sm:mt-8">
                     PESO Connect | San Carlos City, Negros Occidental
                 </p>
             </div>

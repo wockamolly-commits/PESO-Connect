@@ -16,12 +16,20 @@ const mockSelect = vi.fn()
 const mockInsert = vi.fn()
 const mockUpdateEq = vi.fn()
 const mockUpdate = vi.fn()
+// update().eq() is awaited directly (users) or followed by .select('id')
+// (profile rows: update first, insert only when no row was updated).
+const mockUpdateSelect = vi.fn()
+const updateEqResult = () => {
+    const p = Promise.resolve({ error: null })
+    p.select = mockUpdateSelect
+    return p
+}
 const mockFrom = vi.fn()
 
 mockSelect.mockReturnValue({ eq: mockEq })
 mockEq.mockReturnValue({ single: mockSingle, maybeSingle: mockSingle, eq: mockEq })
 mockInsert.mockResolvedValue({ error: null })
-mockUpdateEq.mockResolvedValue({ error: null })
+mockUpdateEq.mockImplementation(updateEqResult)
 mockUpdate.mockReturnValue({ eq: mockUpdateEq })
 mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate })
 
@@ -40,9 +48,10 @@ vi.mock('../config/supabase', () => ({
 }))
 
 // Mock email service (unchanged)
+const mockRetryRegEmail = vi.fn()
 vi.mock('../services/emailService', () => ({
-  sendJobseekerRegistrationEmail: vi.fn().mockResolvedValue(true),
-  sendEmployerRegistrationEmail: vi.fn().mockResolvedValue(true),
+  sendRegistrationReceivedEmail: vi.fn().mockResolvedValue(true),
+  retryPendingRegistrationEmail: (...args) => mockRetryRegEmail(...args),
 }))
 
 // Import AFTER mocks are defined
@@ -60,8 +69,9 @@ describe('AuthContext', () => {
     mockSelect.mockReturnValue({ eq: mockEq })
     mockEq.mockReturnValue({ single: mockSingle, maybeSingle: mockSingle, eq: mockEq })
     mockInsert.mockResolvedValue({ error: null })
-    mockUpdateEq.mockResolvedValue({ error: null })
+    mockUpdateEq.mockImplementation(updateEqResult)
     mockUpdate.mockReturnValue({ eq: mockUpdateEq })
+    mockUpdateSelect.mockResolvedValue({ data: [{ id: 'row' }], error: null })
     mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate })
 
     // Default: no user signed in
@@ -141,6 +151,49 @@ describe('AuthContext', () => {
       expect(mockSignOut).toHaveBeenCalled()
       expect(result.current.currentUser).toBeNull()
       expect(result.current.userData).toBeNull()
+    })
+  })
+
+  describe('pending registration email retry', () => {
+    const signInWith = (row) => {
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: { id: 'user-1', email: 'test@test.com' } })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'user-1', role: 'jobseeker', ...row }, error: null })
+    }
+
+    it('retries once when registration is complete', async () => {
+      mockRetryRegEmail.mockResolvedValue(true)
+      signInWith({ registration_complete: true })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      await waitFor(() => expect(mockRetryRegEmail).toHaveBeenCalledWith('user-1'))
+      expect(mockRetryRegEmail).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not retry while registration is incomplete', async () => {
+      signInWith({ registration_complete: false })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      expect(mockRetryRegEmail).not.toHaveBeenCalled()
+    })
+
+    it('login and render are unaffected when the retry throws or rejects', async () => {
+      mockRetryRegEmail.mockImplementationOnce(() => { throw new Error('boom') })
+      signInWith({ registration_complete: true })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      expect(result.current.currentUser).toBeTruthy()
+      expect(result.current.userData.role).toBe('jobseeker')
+    })
+
+    it('login is unaffected when the retry rejects', async () => {
+      mockRetryRegEmail.mockRejectedValue(new Error('boom'))
+      signInWith({ registration_complete: true })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      expect(result.current.currentUser).toBeTruthy()
     })
   })
 
@@ -243,4 +296,98 @@ describe('AuthContext', () => {
     })
   })
 
+
+  describe('homeowner registration completion', () => {
+    it('calls verify_homeowner_self and never writes is_verified', async () => {
+      const mockUser = { id: 'h1', email: 'h@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'h1', role: 'user', subtype: 'homeowner', is_verified: false }, error: null })
+      mockRpc.mockResolvedValue({ data: null, error: null })
+      const mockUpsert = vi.fn().mockResolvedValue({ error: null })
+      mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate, upsert: mockUpsert })
+
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      await waitFor(() => expect(result.current.userData?.subtype).toBe('homeowner'))
+
+      await act(async () => { await result.current.completeRegistration({}) })
+
+      expect(mockRpc).toHaveBeenCalledWith('verify_homeowner_self')
+      const written = [...mockUpdate.mock.calls, ...mockUpsert.mock.calls].map(c => c[0])
+      expect(JSON.stringify(written)).not.toContain('is_verified')
+    })
+
+    it('verifies before marking complete; an RPC failure leaves registration incomplete', async () => {
+      const mockUser = { id: 'h2', email: 'h2@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'h2', role: 'user', subtype: 'homeowner', is_verified: false }, error: null })
+      mockRpc.mockResolvedValue({ data: null, error: { message: 'not_a_homeowner' } })
+      const mockUpsert = vi.fn().mockResolvedValue({ error: null })
+      mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate, upsert: mockUpsert })
+
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.userData?.subtype).toBe('homeowner'))
+
+      await expect(act(async () => { await result.current.completeRegistration({}) })).rejects.toBeTruthy()
+
+      expect(mockUpdate).not.toHaveBeenCalled()
+      expect(mockUpsert).not.toHaveBeenCalled()
+    })
+
+    it('completes a jobseeker by updating the existing profile row, never upserting', async () => {
+      const mockUser = { id: 'js1', email: 'js@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'js1', role: 'user', subtype: 'jobseeker' }, error: null })
+      const mockUpsert = vi.fn().mockResolvedValue({ error: null })
+      mockFrom.mockReturnValue({ select: mockSelect, insert: mockInsert, update: mockUpdate, upsert: mockUpsert })
+
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.userData?.subtype).toBe('jobseeker'))
+
+      await act(async () => { await result.current.completeRegistration({ terms_accepted: true }) })
+
+      expect(mockUpsert).not.toHaveBeenCalled()
+      expect(mockUpdateSelect).toHaveBeenCalledWith('id')
+      const profileWrite = mockUpdate.mock.calls.map(c => c[0]).find(p => 'terms_accepted' in p)
+      expect(profileWrite).toMatchObject({ id: 'js1', terms_accepted: true, registration_complete: true })
+      expect(mockInsert).not.toHaveBeenCalledWith(expect.objectContaining({ terms_accepted: true }))
+    })
+
+    it('inserts the profile row when the update matched no row', async () => {
+      const mockUser = { id: 'js2', email: 'js2@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'js2', role: 'user', subtype: 'jobseeker' }, error: null })
+      mockUpdateSelect.mockResolvedValue({ data: [], error: null })
+
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.userData?.subtype).toBe('jobseeker'))
+
+      await act(async () => { await result.current.completeRegistration({ terms_accepted: true }) })
+
+      expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({ id: 'js2', terms_accepted: true, registration_complete: true }))
+    })
+
+    it('exposes getKycStatus from userData', async () => {
+      const mockUser = { id: 'j1', email: 'j@test.com' }
+      mockOnAuthStateChange.mockImplementation((callback) => {
+        callback('SIGNED_IN', { user: mockUser })
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      })
+      mockSingle.mockResolvedValue({ data: { id: 'j1', role: 'user', subtype: 'jobseeker', kyc_status: 'legacy' }, error: null })
+      const { result } = renderHook(() => useAuth(), { wrapper })
+      await waitFor(() => expect(result.current.getKycStatus()).toBe('legacy'))
+    })
+  })
 })

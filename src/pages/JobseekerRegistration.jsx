@@ -2,7 +2,8 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useAuth } from '../contexts/AuthContext'
-import { sendJobseekerRegistrationEmail } from '../services/emailService'
+import { sendRegistrationReceivedEmail } from '../services/emailService'
+import { resolveSchoolPair } from '../services/schoolService'
 import { validators } from '../utils/validation'
 import {
     Loader2, AlertCircle, ChevronRight, ChevronLeft, CheckCircle
@@ -36,7 +37,9 @@ const unwrapArrayValue = (val) => {
             try {
                 const parsed = JSON.parse(trimmed)
                 if (Array.isArray(parsed)) return parsed[0] || ''
-            } catch {}
+            } catch {
+                // Not JSON: fall through to the other formats.
+            }
         }
         if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
             return trimmed.slice(1, -1).split(',')[0]?.replace(/^"|"$/g, '') || ''
@@ -123,6 +126,7 @@ const JobseekerRegistration = () => {
         // Step 4: Education & Training
         currently_in_school: false,
         highest_education: '',
+        school_id: null,
         school_name: '',
         course_or_field: '',
         year_graduated: '',
@@ -236,6 +240,7 @@ const JobseekerRegistration = () => {
                 months_looking_for_work: userData.months_looking_for_work || '',
                 currently_in_school: userData.currently_in_school === true || userData.currently_in_school === 'true',
                 highest_education: userData.highest_education || '',
+                school_id: userData.school_id || null,
                 school_name: userData.school_name || '',
                 course_or_field: userData.course_or_field || '',
                 year_graduated: String(userData.year_graduated ?? '').trim(),
@@ -279,9 +284,24 @@ const JobseekerRegistration = () => {
                 const draftStep = parsed?.currentStep
 
                 if (draftFormData && typeof draftFormData === 'object') {
+                    // school_id and school_name are one value. A draft written before the
+                    // school list existed has a name but no school_id: its name must not be
+                    // paired with the school id saved on the server.
+                    const serverSchool = {
+                        school_id: restoredFormData.school_id ?? null,
+                        school_name: restoredFormData.school_name || ''
+                    }
                     restoredFormData = {
                         ...restoredFormData,
                         ...draftFormData
+                    }
+                    if (!Object.prototype.hasOwnProperty.call(draftFormData, 'school_id')) {
+                        if (serverSchool.school_id) {
+                            restoredFormData.school_id = serverSchool.school_id
+                            restoredFormData.school_name = serverSchool.school_name
+                        } else {
+                            restoredFormData.school_id = null
+                        }
                     }
                 }
 
@@ -296,6 +316,20 @@ const JobseekerRegistration = () => {
             ...restoredFormData
         }))
         setCurrentStep(restoredStep)
+
+        // The restored school may have been renamed or merged since it was stored: show the
+        // pair as it is now, unless the user has changed the school in the meantime.
+        if (restoredFormData.school_id) {
+            const held = { school_id: restoredFormData.school_id, school_name: restoredFormData.school_name || '' }
+            resolveSchoolPair(held).then((pair) => {
+                if (!pair || (pair.school_id === held.school_id && pair.school_name === held.school_name)) return
+                setFormData(prev => (
+                    prev.school_id === held.school_id && prev.school_name === held.school_name
+                        ? { ...prev, school_id: pair.school_id ?? null, school_name: pair.school_name }
+                        : prev
+                ))
+            }).catch(() => {})
+        }
     }, [authLoading, currentUser?.uid, userData])
 
     const handleBlur = useCallback((e) => {
@@ -483,6 +517,7 @@ const JobseekerRegistration = () => {
                 return {
                     currently_in_school: formData.currently_in_school,
                     highest_education: formData.highest_education,
+                    school_id: formData.school_id ?? null,
                     school_name: formData.school_name,
                     course_or_field: formData.course_or_field,
                     year_graduated: String(formData.year_graduated ?? '').trim(),
@@ -522,6 +557,24 @@ const JobseekerRegistration = () => {
         }
     }
 
+    // Step data as it must be written. For step 4 the school pair is resolved right before the
+    // write: the school may have been renamed or merged since the form picked it up, and the
+    // database drops a link whose official name no longer matches the saved name.
+    const getStepDataToSave = async (step) => {
+        const stepData = getStepData(step)
+        if (step !== 4) return stepData
+        const held = { school_id: stepData.school_id, school_name: stepData.school_name }
+        const pair = await resolveSchoolPair(held)
+        if (pair.school_id !== held.school_id || pair.school_name !== held.school_name) {
+            setFormData(prev => (
+                prev.school_id === formData.school_id && prev.school_name === formData.school_name
+                    ? { ...prev, school_id: pair.school_id ?? null, school_name: pair.school_name }
+                    : prev
+            ))
+        }
+        return { ...stepData, school_id: pair.school_id ?? null, school_name: pair.school_name }
+    }
+
     const nextStep = async () => {
         if (!validateStep()) return
 
@@ -553,7 +606,7 @@ const JobseekerRegistration = () => {
         setSaving(true)
         setError('')
         try {
-            const stepData = getStepData(currentStep)
+            const stepData = await getStepDataToSave(currentStep)
             await saveRegistrationStep(stepData, currentStep)
             setCurrentStep(prev => Math.min(prev + 1, TOTAL_STEPS))
         } catch (err) {
@@ -583,7 +636,6 @@ const JobseekerRegistration = () => {
                 peso_verification_consent: formData.peso_verification_consent,
                 info_accuracy_confirmation: formData.info_accuracy_confirmation,
                 dole_authorization: formData.dole_authorization,
-                jobseeker_status: 'pending',
                 rejection_reason: '',
             }
 
@@ -592,21 +644,13 @@ const JobseekerRegistration = () => {
             // Clear draft on successful submission
             localStorage.removeItem(getDraftStorageKey(currentUser.uid))
 
-            try {
-                await sendJobseekerRegistrationEmail({
-                    email: formData.email || userData?.email,
-                    full_name: formData.first_name && formData.surname
-                        ? `${formData.first_name} ${formData.surname}`
-                        : userData?.display_name || userData?.full_name
-                })
-            } catch (emailErr) {
-                console.error('Failed to send registration email:', emailErr)
-            }
+            // Emailed by the notifications webhook (recipient resolved server-side)
+            await sendRegistrationReceivedEmail(currentUser.uid)
 
             if (!currentUser?.email_confirmed_at && !currentUser?.confirmed_at) {
                 navigate('/verify-email', { state: { email: formData.email || userData?.email } })
             } else {
-                navigate('/dashboard')
+                navigate('/verify-identity')
             }
         } catch (err) {
             console.error('Registration error:', err)
@@ -651,16 +695,16 @@ const JobseekerRegistration = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4 py-12">
+        <div className="min-h-screen flex items-center justify-center p-4 py-8 sm:py-12">
             <div className="w-full max-w-3xl">
                 {/* Logo and Header */}
-                <div className="text-center mb-8 animate-fade-in">
+                <div className="text-center mb-6 sm:mb-8 animate-fade-in">
                     <img
                         src="/peso-logo.png"
                         alt="PESO Connect"
-                        className="w-20 h-20 mx-auto mb-4"
+                        className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-3 sm:mb-4"
                     />
-                    <h1 className="text-3xl font-bold gradient-text">Jobseeker Registration</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">Jobseeker Registration</h1>
                     <p className="text-gray-600 mt-2">Step {currentStep} of {TOTAL_STEPS}</p>
                 </div>
 
@@ -671,9 +715,9 @@ const JobseekerRegistration = () => {
                 <div className="card animate-slide-up">
                     <form onSubmit={handleSubmit}>
                         {error && (
-                            <div className="mb-6 flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700">
-                                <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                                <p className="text-sm">{error}</p>
+                            <div role="alert" className="alert-error mb-6">
+                                <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+                                <p className="min-w-0">{error}</p>
                             </div>
                         )}
 
@@ -690,14 +734,14 @@ const JobseekerRegistration = () => {
                         </AnimatePresence>
 
                         {/* Navigation Buttons */}
-                        <div className="flex items-center gap-3 mt-8">
+                        <div className="flex flex-wrap items-center gap-3 mt-6 sm:mt-8">
                             {currentStep > 1 && !(currentStep === 2 && accountCreated) && (
                                 <button
                                     type="button"
                                     onClick={prevStep}
-                                    className="btn-secondary flex items-center gap-2"
+                                    className="btn-secondary"
                                 >
-                                    <ChevronLeft className="w-5 h-5" />
+                                    <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                                     Previous
                                 </button>
                             )}
@@ -708,14 +752,14 @@ const JobseekerRegistration = () => {
                                     onClick={async () => {
                                         if (!validateStep()) return
                                         try {
-                                            const stepData = getStepData(currentStep)
+                                            const stepData = await getStepDataToSave(currentStep)
                                             await saveRegistrationStep(stepData, currentStep)
                                             navigate('/')
                                         } catch (err) {
                                             setError(err?.message ? ('Failed to save: ' + err.message) : 'Failed to save progress. Please try again.')
                                         }
                                     }}
-                                    className="text-sm text-gray-500 hover:text-primary-600 transition-colors"
+                                    className="btn-ghost order-last w-full sm:order-none sm:w-auto"
                                 >
                                     Save & Continue Later
                                 </button>
@@ -726,17 +770,18 @@ const JobseekerRegistration = () => {
                                     type="button"
                                     onClick={nextStep}
                                     disabled={loading || saving}
-                                    className="btn-primary flex-1 flex items-center justify-center gap-2"
+                                    aria-busy={loading || saving}
+                                    className="btn-primary flex-1 min-w-0"
                                 >
                                     {(loading || saving) ? (
                                         <>
-                                            <Loader2 className="w-5 h-5 animate-spin" />
+                                            <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                             {currentStep === 1 ? 'Creating account...' : 'Saving...'}
                                         </>
                                     ) : (
                                         <>
                                             Next
-                                            <ChevronRight className="w-5 h-5" />
+                                            <ChevronRight className="w-5 h-5" aria-hidden="true" />
                                         </>
                                     )}
                                 </button>
@@ -744,16 +789,17 @@ const JobseekerRegistration = () => {
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="btn-primary flex-1 flex items-center justify-center gap-2"
+                                    aria-busy={loading}
+                                    className="btn-primary flex-1 min-w-0"
                                 >
                                     {loading ? (
                                         <>
-                                            <Loader2 className="w-5 h-5 animate-spin" />
+                                            <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                             Completing registration...
                                         </>
                                     ) : (
                                         <>
-                                            <CheckCircle className="w-5 h-5" />
+                                            <CheckCircle className="w-5 h-5" aria-hidden="true" />
                                             Complete Registration
                                         </>
                                     )}
@@ -765,7 +811,7 @@ const JobseekerRegistration = () => {
                     <div className="mt-6 text-center">
                         <p className="text-gray-600">
                             Already have an account?{' '}
-                            <Link to="/login" className="text-primary-600 hover:text-primary-700 font-semibold">
+                            <Link to="/login" className="link font-semibold">
                                 Sign in here
                             </Link>
                         </p>

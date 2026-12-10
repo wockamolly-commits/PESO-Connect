@@ -1,5 +1,5 @@
 import {
-    Building2, User, FileText, Shield, Maximize2,
+    Building2, User, FileText, Shield,
     ChevronDown, ChevronUp, CheckCircle, XCircle, Loader2, Trash2
 } from 'lucide-react'
 import PendingReverificationBadge from '../common/PendingReverificationBadge'
@@ -13,7 +13,6 @@ const EmployerCard = ({
     actionLoading,
     onApprove,
     onReject,
-    onViewDocument,
     canApprove = true,
     canReject = true,
     canDelete = false,
@@ -43,61 +42,71 @@ const EmployerCard = ({
     const addressDisplay = composedAddress || employer.business_address || ''
 
     return (
-        <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-2xl overflow-hidden hover:border-slate-700 transition-colors">
+        <div className="bg-white border border-gray-200 rounded-2xl shadow-card overflow-hidden hover:border-gray-300 transition-colors">
             {/* Summary row */}
             <div
-                className="flex items-center justify-between p-5 cursor-pointer"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 cursor-pointer hover:bg-gray-50 rounded-2xl transition-colors"
                 onClick={() => setExpandedId(isExpanded ? null : employer.id)}
+                role="button"
+                tabIndex={0}
+                aria-expanded={isExpanded}
+                onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        setExpandedId(isExpanded ? null : employer.id)
+                    }
+                }}
             >
-                <div className="flex items-center gap-4 flex-1 min-w-0">
-                    <div className="w-11 h-11 bg-slate-800 rounded-xl flex items-center justify-center flex-shrink-0 border border-slate-700">
-                        <Building2 className="w-5 h-5 text-indigo-400" />
+                <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0 w-full">
+                    <div className="w-11 h-11 bg-primary-50 rounded-xl flex items-center justify-center flex-shrink-0 border border-primary-100">
+                        <Building2 className="w-5 h-5 text-primary-700" aria-hidden="true" />
                     </div>
                     <div className="min-w-0">
-                        <h3 className="font-semibold text-slate-100 truncate">
+                        <h3 className="font-semibold text-gray-900 truncate">
                             {employer.company_name || employer.name || 'Unnamed Business'}
                         </h3>
-                        <p className="text-sm text-slate-500 truncate">
+                        <p className="text-sm text-gray-600 truncate">
                             {employer.representative_name || employer.name} &bull; {employer.email}
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center gap-3 flex-shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3 sm:flex-shrink-0">
                     {employer.profile_modified_since_verification && employer.is_verified && (
                         <PendingReverificationBadge />
                     )}
-                    <span className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold ${
+                    <span className={`badge ${
                         status === 'pending'
-                            ? 'bg-amber-500/15 text-amber-400'
+                            ? 'badge-warning'
                             : status === 'approved'
-                                ? 'bg-emerald-500/15 text-emerald-400'
+                                ? 'badge-success'
                                 : status === 'expired'
-                                    ? 'bg-orange-500/15 text-orange-400'
-                                    : 'bg-red-500/15 text-red-400'
+                                    ? 'bg-orange-50 text-orange-800 ring-orange-600/25'
+                                    : 'badge-error'
                     }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${
+                        <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${
                             status === 'pending'
-                                ? 'bg-amber-400' : status === 'approved'
-                                    ? 'bg-emerald-400' : status === 'expired'
-                                        ? 'bg-orange-400' : 'bg-red-400'
+                                ? 'bg-amber-500' : status === 'approved'
+                                    ? 'bg-emerald-500' : status === 'expired'
+                                        ? 'bg-orange-500' : 'bg-danger-500'
                         }`} />
                         {status === 'expired' ? 'Expired' : status.charAt(0).toUpperCase() + status.slice(1)}
                     </span>
                     {isExpanded
-                        ? <ChevronUp className="w-5 h-5 text-slate-600" />
-                        : <ChevronDown className="w-5 h-5 text-slate-600" />
+                        ? <ChevronUp className="w-5 h-5 text-gray-400 ml-auto sm:ml-0" aria-hidden="true" />
+                        : <ChevronDown className="w-5 h-5 text-gray-400 ml-auto sm:ml-0" aria-hidden="true" />
                     }
                 </div>
             </div>
 
             {/* Expanded details */}
             {isExpanded && (
-                <div className="px-5 pb-5 border-t border-slate-800 pt-5 animate-fade-in">
-                    <div className="grid md:grid-cols-2 gap-6">
+                <div className="px-4 sm:px-5 pb-5 border-t border-gray-200 pt-5 animate-fade-in">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* Business Info */}
                         <div>
-                            <h4 className="font-semibold text-slate-200 mb-3 flex items-center gap-2 text-sm">
-                                <Building2 className="w-4 h-4 text-indigo-400" />
+                            <h4 className="font-semibold text-gray-900 mb-3 flex items-center gap-2 text-sm">
+                                <Building2 className="w-4 h-4 text-primary-700" aria-hidden="true" />
                                 Business Information
                             </h4>
                             <div className="space-y-2.5 text-sm">
@@ -112,22 +121,22 @@ const EmployerCard = ({
                                     ['TIN', employer.tin],
                                     ['Industry', employer.nature_of_business],
                                 ].map(([label, val], i) => (
-                                    <div key={i} className="flex justify-between items-center">
-                                        <span className="text-slate-500">{label}</span>
-                                        <span className="font-medium text-slate-200 capitalize">{val || '\u2014'}</span>
+                                    <div key={i} className="flex justify-between items-start gap-3">
+                                        <span className="text-gray-600 flex-shrink-0">{label}</span>
+                                        <span className="font-medium text-gray-900 capitalize text-right min-w-0 break-words">{val || '\u2014'}</span>
                                     </div>
                                 ))}
                                 <div>
-                                    <span className="text-slate-500">Address</span>
-                                    <p className="font-medium text-slate-200 mt-1">{addressDisplay || '\u2014'}</p>
+                                    <span className="text-gray-600">Address</span>
+                                    <p className="font-medium text-gray-900 mt-1 break-words">{addressDisplay || '\u2014'}</p>
                                 </div>
                             </div>
                         </div>
 
                         {/* Representative & Contact */}
                         <div>
-                            <h4 className="font-semibold text-slate-200 mb-3 flex items-center gap-2 text-sm">
-                                <User className="w-4 h-4 text-indigo-400" />
+                            <h4 className="font-semibold text-gray-900 mb-3 flex items-center gap-2 text-sm">
+                                <User className="w-4 h-4 text-primary-700" aria-hidden="true" />
                                 Representative & Contact
                             </h4>
                             <div className="space-y-2.5 text-sm">
@@ -141,86 +150,25 @@ const EmployerCard = ({
                                     ['Telephone', employer.telephone_number],
                                     ['Preferred', employer.preferred_contact_method],
                                 ].map(([label, val], i) => (
-                                    <div key={i} className="flex justify-between items-center">
-                                        <span className="text-slate-500">{label}</span>
-                                        <span className="font-medium text-slate-200 capitalize">{val || '\u2014'}</span>
+                                    <div key={i} className="flex justify-between items-start gap-3">
+                                        <span className="text-gray-600 flex-shrink-0">{label}</span>
+                                        <span className="font-medium text-gray-900 capitalize text-right min-w-0 break-words">{val || '\u2014'}</span>
                                     </div>
                                 ))}
                             </div>
                         </div>
                     </div>
 
-                    {/* Documents */}
-                    <div className="mt-6">
-                        <h4 className="font-semibold text-slate-200 mb-3 flex items-center gap-2 text-sm">
-                            <FileText className="w-4 h-4 text-indigo-400" />
-                            Uploaded Documents
-                        </h4>
-                        <div className="grid md:grid-cols-2 gap-3">
-                            {employer.gov_id_url ? (
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); onViewDocument(employer.gov_id_url, `Government ID \u2014 ${employer.company_name || employer.name}`) }}
-                                    className="group p-3 bg-slate-800/60 border border-slate-700/50 rounded-xl hover:border-indigo-500/30 hover:bg-slate-800 transition-all text-left"
-                                >
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2">
-                                            <FileText className="w-4 h-4 text-indigo-400" />
-                                            <span className="text-sm text-slate-300 font-medium">Government ID</span>
-                                        </div>
-                                        <Maximize2 className="w-4 h-4 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                    </div>
-                                    {employer.gov_id_url.startsWith('data:image') ? (
-                                        <img src={employer.gov_id_url} alt="Government ID"
-                                            className="w-full h-28 object-cover rounded-lg border border-slate-700" />
-                                    ) : (
-                                        <div className="flex items-center gap-2 h-28 justify-center bg-slate-800 rounded-lg border border-slate-700">
-                                            <FileText className="w-6 h-6 text-slate-600" />
-                                            <span className="text-xs text-slate-500">Click to view</span>
-                                        </div>
-                                    )}
-                                </button>
-                            ) : (
-                                <div className="flex items-center gap-3 p-3 bg-slate-800/30 border border-slate-800 rounded-xl">
-                                    <FileText className="w-5 h-5 text-slate-600" />
-                                    <span className="text-sm text-slate-500">Government ID &mdash; not uploaded</span>
-                                </div>
-                            )}
-
-                            {employer.business_permit_url ? (
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); onViewDocument(employer.business_permit_url, `Business Permit \u2014 ${employer.company_name || employer.name}`) }}
-                                    className="group p-3 bg-slate-800/60 border border-slate-700/50 rounded-xl hover:border-indigo-500/30 hover:bg-slate-800 transition-all text-left"
-                                >
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2">
-                                            <FileText className="w-4 h-4 text-indigo-400" />
-                                            <span className="text-sm text-slate-300 font-medium">Business Permit</span>
-                                        </div>
-                                        <Maximize2 className="w-4 h-4 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                    </div>
-                                    {employer.business_permit_url.startsWith('data:image') ? (
-                                        <img src={employer.business_permit_url} alt="Business Permit"
-                                            className="w-full h-28 object-cover rounded-lg border border-slate-700" />
-                                    ) : (
-                                        <div className="flex items-center gap-2 h-28 justify-center bg-slate-800 rounded-lg border border-slate-700">
-                                            <FileText className="w-6 h-6 text-slate-600" />
-                                            <span className="text-xs text-slate-500">Click to view</span>
-                                        </div>
-                                    )}
-                                </button>
-                            ) : (
-                                <div className="flex items-center gap-3 p-3 bg-slate-800/30 border border-slate-800 rounded-xl">
-                                    <FileText className="w-5 h-5 text-slate-600" />
-                                    <span className="text-sm text-slate-500">Business Permit &mdash; not uploaded</span>
-                                </div>
-                            )}
-                        </div>
+                    {/* Identity documents are reviewed in Identity Verification (KYC). */}
+                    <div className="mt-6 flex items-start sm:items-center gap-2 text-sm text-gray-600">
+                        <FileText className="w-4 h-4 text-gray-400 flex-shrink-0 mt-0.5 sm:mt-0" />
+                        Identity and business documents are reviewed in Identity Verification.
                     </div>
 
                     {/* Agreements */}
                     <div className="mt-6">
-                        <h4 className="font-semibold text-slate-200 mb-3 flex items-center gap-2 text-sm">
-                            <Shield className="w-4 h-4 text-indigo-400" />
+                        <h4 className="font-semibold text-gray-900 mb-3 flex items-center gap-2 text-sm">
+                            <Shield className="w-4 h-4 text-primary-700" aria-hidden="true" />
                             Agreements
                         </h4>
                         <div className="flex flex-wrap gap-2">
@@ -229,8 +177,7 @@ const EmployerCard = ({
                                 ['PESO Consent', employer.peso_consent],
                                 ['Labor Compliance', employer.labor_compliance],
                             ].map(([label, accepted], i) => (
-                                <span key={i} className={`px-3 py-1 rounded-lg text-xs font-medium ${accepted ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'
-                                    }`}>
+                                <span key={i} className={`badge ${accepted ? 'badge-success' : 'badge-error'}`}>
                                     {accepted ? '\u2713' : '\u2717'} {label}
                                 </span>
                             ))}
@@ -239,24 +186,24 @@ const EmployerCard = ({
 
                     {/* Rejection reason */}
                     {status === 'rejected' && employer.rejection_reason && (
-                        <div className="mt-4 p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
-                            <p className="text-sm text-red-300">
-                                <strong className="text-red-400">Rejection Reason:</strong> {employer.rejection_reason}
+                        <div className="mt-4 alert-error">
+                            <p>
+                                <strong className="font-semibold">Rejection Reason:</strong> {employer.rejection_reason}
                             </p>
                         </div>
                     )}
 
                     {/* Timestamps */}
-                    <div className="mt-4 text-xs text-slate-600">
+                    <div className="mt-4 text-xs text-gray-600">
                         Registered: {employer.created_at ? new Date(employer.created_at).toLocaleString() : '\u2014'}
                         {employer.updated_at && ` \u2022 Updated: ${new Date(employer.updated_at).toLocaleString()}`}
                     </div>
 
                     {/* Expiry info */}
                     {status === 'expired' && employer.verification_expired_at && (
-                        <div className="mt-4 p-4 bg-orange-500/10 border border-orange-500/20 rounded-xl">
-                            <p className="text-sm text-orange-300">
-                                <strong className="text-orange-400">Verification Expired:</strong>{' '}
+                        <div className="mt-4 alert-warning">
+                            <p>
+                                <strong className="font-semibold">Verification Expired:</strong>{' '}
                                 {employer.verified_for_year ? `Previously verified for ${employer.verified_for_year}.` : 'Verification expired.'}{' '}
                                 Expired on {new Date(employer.verification_expired_at).toLocaleDateString()}.
                             </p>
@@ -264,12 +211,13 @@ const EmployerCard = ({
                     )}
 
                     {/* Actions */}
-                    <div className="mt-5 pt-4 border-t border-slate-800 flex items-center gap-3">
+                    <div className="mt-5 pt-4 border-t border-gray-200 flex flex-wrap items-center gap-3">
                         {status !== 'approved' && canApprove && (
                             <button
                                 onClick={() => onApprove(employer.id, 'employer')}
                                 disabled={actionLoading === employer.id}
-                                className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-500 transition-colors font-medium text-sm disabled:opacity-50"
+                                aria-busy={actionLoading === employer.id}
+                                className="btn-success flex-1 sm:flex-none"
                             >
                                 {actionLoading === employer.id ? (
                                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -283,25 +231,25 @@ const EmployerCard = ({
                             <button
                                 onClick={() => onReject({ id: employer.id, role: 'employer' })}
                                 disabled={actionLoading === employer.id}
-                                className="flex items-center gap-2 px-5 py-2.5 bg-red-600/80 text-white rounded-xl hover:bg-red-500 transition-colors font-medium text-sm disabled:opacity-50"
+                                className="btn-danger-soft flex-1 sm:flex-none"
                             >
                                 <XCircle className="w-4 h-4" />
                                 Reject
                             </button>
                         )}
                         {status === 'approved' && (
-                            <span className="text-emerald-400 font-medium flex items-center gap-1.5 text-sm">
+                            <span className="text-emerald-700 font-medium flex items-center gap-1.5 text-sm">
                                 <CheckCircle className="w-4 h-4" /> Employer is active{employer.verified_for_year ? ` (${employer.verified_for_year})` : ''}
                             </span>
                         )}
                         {!canApprove && !canReject && status !== 'approved' && !canDelete && (
-                            <span className="text-slate-500 text-xs">View only</span>
+                            <span className="text-gray-600 text-xs">View only</span>
                         )}
                         {canDelete && (
                             <button
                                 onClick={() => onDelete(employer)}
                                 disabled={actionLoading === employer.id}
-                                className="flex items-center gap-2 px-4 py-2.5 ml-auto text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors text-sm font-medium disabled:opacity-50"
+                                className="btn-danger-soft btn-sm ml-auto"
                             >
                                 <Trash2 className="w-4 h-4" />
                                 Delete

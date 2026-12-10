@@ -1,9 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { handleCorsPreflightRequest, jsonResponse } from '../_shared/cors.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const SUPABASE_SERVICE_ROLE_KEY = serverKey((k) => Deno.env.get(k))
 const COHERE_API_KEY = Deno.env.get('COHERE_API_KEY')!
 const COHERE_API_URL = 'https://api.cohere.com/v2/chat'
 const COHERE_MODEL = 'command-a-03-2025'

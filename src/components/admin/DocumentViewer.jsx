@@ -1,10 +1,13 @@
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
+import { createPortal } from 'react-dom'
 import {
-    ZoomIn, ZoomOut, Download, X, Maximize2, Minimize2, RotateCcw, FileText,
-    Loader2, XCircle
+    ZoomIn, ZoomOut, Download, X, Maximize2, FileText, Loader2, XCircle, RotateCcw,
 } from 'lucide-react'
 
-const ZOOM_PRESETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 5]
+const MIN_ZOOM = 0.1
+const MAX_ZOOM = 5
+const STEP = 1.25
+const PADDING = 32 // px kept free around a fitted image
 
 const getDocumentPath = (src = '') => {
     if (!src) return ''
@@ -25,256 +28,223 @@ const isPdfDocument = (src = '') => {
     return normalized.includes('application/pdf') || getDocumentPath(src).endsWith('.pdf')
 }
 
+const clamp = (z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z))
+
+/**
+ * Full-screen document viewer. Rendered into document.body so no admin layout
+ * (sidebar, header, transformed containers) can cover it. Images open fitted
+ * to the screen; zooming changes the image's real size, so every part of a
+ * zoomed image can be scrolled to.
+ */
 const DocumentViewer = ({ documentViewer, onClose }) => {
-    const [viewerZoom, setViewerZoom] = useState(1)
-    const [imageLoading, setImageLoading] = useState(true)
+    const [zoom, setZoom] = useState(1)
+    const [fitZoom, setFitZoom] = useState(1)
+    const [natural, setNatural] = useState(null) // { w, h } once the image has loaded
     const [imageError, setImageError] = useState(false)
-    const viewerContainerRef = useRef(null)
-    const viewerImageRef = useRef(null)
+    const [attempt, setAttempt] = useState(0)
+    const stageRef = useRef(null)
+    const dialogRef = useRef(null)
 
-    // Reset states when a new document is opened
+    const src = documentViewer?.src
+    const title = documentViewer?.title || 'Document'
+
+    // New document: back to the loading state.
     useEffect(() => {
-        if (documentViewer) {
-            setViewerZoom(1)
-            setImageLoading(true)
-            setImageError(false)
-        }
-    }, [documentViewer?.src])
+        setNatural(null)
+        setImageError(false)
+        setZoom(1)
+        setFitZoom(1)
+    }, [src])
 
-    const zoomToNextPreset = useCallback((direction) => {
-        setViewerZoom(current => {
-            if (direction > 0) {
-                const next = ZOOM_PRESETS.find(p => p > current + 0.01)
-                return next || current
-            } else {
-                const prev = [...ZOOM_PRESETS].reverse().find(p => p < current - 0.01)
-                return prev || current
+    const computeFit = useCallback((size = natural) => {
+        const stage = stageRef.current
+        if (!stage || !size) return 1
+        const w = Math.max(1, stage.clientWidth - PADDING * 2)
+        const h = Math.max(1, stage.clientHeight - PADDING * 2)
+        return Math.min(1, w / size.w, h / size.h)
+    }, [natural])
+
+    // Keep "fit" correct when the window is resized while fitted.
+    useLayoutEffect(() => {
+        if (!natural) return
+        const onResize = () => {
+            const next = computeFit()
+            setZoom((z) => (Math.abs(z - fitZoom) < 0.001 ? next : z))
+            setFitZoom(next)
+        }
+        window.addEventListener('resize', onResize)
+        return () => window.removeEventListener('resize', onResize)
+    }, [natural, fitZoom, computeFit])
+
+    const handleLoad = (e) => {
+        const size = { w: e.currentTarget.naturalWidth || 1, h: e.currentTarget.naturalHeight || 1 }
+        const fit = computeFit(size)
+        setNatural(size)
+        setFitZoom(fit)
+        setZoom(fit)
+    }
+
+    const zoomBy = useCallback((factor) => setZoom((z) => clamp(z * factor)), [])
+    const fit = useCallback(() => setZoom(fitZoom), [fitZoom])
+    const actualSize = useCallback(() => setZoom(1), [])
+
+    // Move focus into the viewer while it is open and give it back afterwards.
+    const isOpen = Boolean(documentViewer)
+    useEffect(() => {
+        if (!isOpen) return undefined
+        const previouslyFocused = document.activeElement
+        dialogRef.current?.focus({ preventScroll: true })
+        return () => {
+            if (previouslyFocused && typeof previouslyFocused.focus === 'function' && document.contains(previouslyFocused)) {
+                previouslyFocused.focus({ preventScroll: true })
             }
-        })
-    }, [])
-
-    const handleViewerWheel = useCallback((e) => {
-        if (e.ctrlKey || e.metaKey) {
-            e.preventDefault()
-            const delta = e.deltaY > 0 ? -0.1 : 0.1
-            setViewerZoom(z => Math.min(5, Math.max(0.1, z + delta)))
         }
-    }, [])
+    }, [isOpen])
 
-    const handleFitWidth = useCallback(() => {
-        if (!viewerContainerRef.current || !viewerImageRef.current) return
-        const containerWidth = viewerContainerRef.current.clientWidth - 64
-        const imageWidth = viewerImageRef.current.naturalWidth
-        if (imageWidth > 0) setViewerZoom(containerWidth / imageWidth)
-    }, [])
-
-    const handleFitHeight = useCallback(() => {
-        if (!viewerContainerRef.current || !viewerImageRef.current) return
-        const containerHeight = viewerContainerRef.current.clientHeight - 64
-        const imageHeight = viewerImageRef.current.naturalHeight
-        if (imageHeight > 0) setViewerZoom(containerHeight / imageHeight)
-    }, [])
-
-    // Keyboard shortcuts
+    // Keyboard shortcuts + no background scrolling while open.
     useEffect(() => {
         if (!documentViewer) return
-        const handleKeyDown = (e) => {
-            switch (e.key) {
-                case 'Escape':
-                    onClose()
-                    break
-                case '+':
-                case '=':
-                    e.preventDefault()
-                    zoomToNextPreset(1)
-                    break
-                case '-':
-                    e.preventDefault()
-                    zoomToNextPreset(-1)
-                    break
-                case '0':
-                    e.preventDefault()
-                    setViewerZoom(1)
-                    break
-            }
+        const onKey = (e) => {
+            if (e.key === 'Escape') onClose()
+            else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(STEP) }
+            else if (e.key === '-') { e.preventDefault(); zoomBy(1 / STEP) }
+            else if (e.key === '0') { e.preventDefault(); fit() }
+            else if (e.key === '1') { e.preventDefault(); actualSize() }
         }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [documentViewer, zoomToNextPreset, onClose])
+        window.addEventListener('keydown', onKey)
+        const previousOverflow = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
+        return () => {
+            window.removeEventListener('keydown', onKey)
+            document.body.style.overflow = previousOverflow
+        }
+    }, [documentViewer, onClose, zoomBy, fit, actualSize])
+
+    const onWheel = (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return
+        e.preventDefault()
+        zoomBy(e.deltaY > 0 ? 1 / 1.1 : 1.1)
+    }
 
     if (!documentViewer) return null
 
-    return (
+    const isImage = isImageDocument(src)
+    const isPdf = !isImage && isPdfDocument(src)
+    const loading = isImage && !natural && !imageError
+    // Icon buttons on the dark photo stage (same shape as .btn-icon, light-on-dark colours).
+    const btn = 'btn-icon text-white/90 hover:bg-white/15 hover:text-white active:bg-white/25 disabled:hover:bg-transparent focus-visible:outline-white'
+
+    const viewer = (
         <div
-            className="fixed inset-0 bg-black/90 flex flex-col items-center justify-center z-50"
-            onClick={onClose}
+            ref={dialogRef}
+            className="fixed inset-0 z-modal flex flex-col bg-gray-950/95 outline-none animate-fade-in"
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            tabIndex={-1}
         >
             {/* Toolbar */}
-            <div className="absolute top-0 left-0 right-0 flex items-center justify-between px-6 py-4 bg-gradient-to-b from-black/80 to-transparent z-10">
-                <h3 className="text-white font-semibold text-lg truncate pr-4">{documentViewer.title}</h3>
-                <div className="flex items-center gap-1.5 flex-shrink-0">
-                    {/* Zoom controls */}
-                    <button
-                        onClick={(e) => { e.stopPropagation(); zoomToNextPreset(-1) }}
-                        className="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors" title="Zoom Out (-)"
-                    >
-                        <ZoomOut className="w-5 h-5 text-white" />
-                    </button>
-                    <span className="text-white/80 text-sm font-medium min-w-[3rem] text-center">
-                        {Math.round(viewerZoom * 100)}%
-                    </span>
-                    <button
-                        onClick={(e) => { e.stopPropagation(); zoomToNextPreset(1) }}
-                        className="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors" title="Zoom In (+)"
-                    >
-                        <ZoomIn className="w-5 h-5 text-white" />
-                    </button>
-
-                    <div className="w-px h-6 bg-white/20 mx-1" />
-
-                    {/* Fit controls */}
-                    <button
-                        onClick={(e) => { e.stopPropagation(); handleFitWidth() }}
-                        className="px-2.5 py-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-xs text-white font-medium"
-                        title="Fit to Width"
-                    >
-                        <Maximize2 className="w-4 h-4 text-white" />
-                    </button>
-                    <button
-                        onClick={(e) => { e.stopPropagation(); handleFitHeight() }}
-                        className="px-2.5 py-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors text-xs text-white font-medium"
-                        title="Fit to Height"
-                    >
-                        <Minimize2 className="w-4 h-4 text-white" />
-                    </button>
-                    <button
-                        onClick={(e) => { e.stopPropagation(); setViewerZoom(1) }}
-                        className="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
-                        title="Reset Zoom (0)"
-                    >
-                        <RotateCcw className="w-4 h-4 text-white" />
-                    </button>
-
-                    <div className="w-px h-6 bg-white/20 mx-1" />
-
-                    {/* Download & Close */}
-                    <a
-                        href={documentViewer.src}
-                        download={documentViewer.title.replace(/\s/g, '_')}
-                        onClick={(e) => e.stopPropagation()}
-                        className="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors" title="Download"
-                    >
-                        <Download className="w-5 h-5 text-white" />
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/10 px-3 py-2.5 sm:px-4 sm:py-3">
+                <h3 className="min-w-[8rem] flex-1 truncate text-sm font-semibold text-white sm:text-base">{title}</h3>
+                <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1 sm:gap-1.5">
+                    {isImage && natural && (
+                        <>
+                            <button type="button" className={btn} onClick={() => zoomBy(1 / STEP)} disabled={zoom <= MIN_ZOOM} title="Zoom out (-)" aria-label="Zoom out">
+                                <ZoomOut className="h-5 w-5" aria-hidden="true" />
+                            </button>
+                            <span className="min-w-[3rem] text-center text-xs font-medium text-white/90 tabular sm:min-w-[3.5rem] sm:text-sm" aria-live="polite">{Math.round(zoom * 100)}%</span>
+                            <button type="button" className={btn} onClick={() => zoomBy(STEP)} disabled={zoom >= MAX_ZOOM} title="Zoom in (+)" aria-label="Zoom in">
+                                <ZoomIn className="h-5 w-5" aria-hidden="true" />
+                            </button>
+                            <div className="mx-1 hidden h-6 w-px bg-white/20 sm:block" aria-hidden="true" />
+                            <button type="button" className={btn} onClick={fit} title="Fit to screen (0)" aria-label="Fit to screen">
+                                <Maximize2 className="h-5 w-5" aria-hidden="true" />
+                            </button>
+                            <button type="button" className={`${btn} w-auto px-2.5 text-xs font-semibold`} onClick={actualSize} title="Actual size (1)" aria-label="Actual size">
+                                1:1
+                            </button>
+                            <div className="mx-1 hidden h-6 w-px bg-white/20 sm:block" aria-hidden="true" />
+                        </>
+                    )}
+                    <a href={src} download={title.replace(/\s/g, '_')} className={btn} title="Download" aria-label="Download">
+                        <Download className="h-5 w-5" aria-hidden="true" />
                     </a>
-                    <button
-                        onClick={onClose}
-                        className="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors" title="Close (Esc)"
-                    >
-                        <X className="w-5 h-5 text-white" />
+                    <button type="button" className={btn} onClick={onClose} title="Close (Esc)" aria-label="Close">
+                        <X className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>
             </div>
 
+            {/* Stage: a click on the empty background closes the viewer. */}
             <div
-                ref={viewerContainerRef}
-                className="flex-1 w-full overflow-auto flex items-center justify-center p-8 pt-20"
-                onClick={(e) => e.stopPropagation()}
-                onWheel={handleViewerWheel}
-                onTouchStart={(e) => {
-                    if (e.touches.length === 2) {
-                        const dist = Math.hypot(
-                            e.touches[0].clientX - e.touches[1].clientX,
-                            e.touches[0].clientY - e.touches[1].clientY
-                        )
-                        viewerContainerRef.current._pinchStart = dist
-                        viewerContainerRef.current._pinchZoomStart = viewerZoom
-                    }
-                }}
-                onTouchMove={(e) => {
-                    if (e.touches.length === 2 && viewerContainerRef.current._pinchStart) {
-                        e.preventDefault()
-                        const dist = Math.hypot(
-                            e.touches[0].clientX - e.touches[1].clientX,
-                            e.touches[0].clientY - e.touches[1].clientY
-                        )
-                        const scale = dist / viewerContainerRef.current._pinchStart
-                        setViewerZoom(Math.min(5, Math.max(0.1, viewerContainerRef.current._pinchZoomStart * scale)))
-                    }
-                }}
-                onTouchEnd={() => {
-                    if (viewerContainerRef.current) {
-                        viewerContainerRef.current._pinchStart = null
-                        viewerContainerRef.current._pinchZoomStart = null
-                    }
-                }}
+                ref={stageRef}
+                className="flex min-h-0 flex-1 overflow-auto"
+                onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+                onWheel={isImage ? onWheel : undefined}
             >
-                {isImageDocument(documentViewer.src) ? (
+                {isImage ? (
                     <>
-                        {imageLoading && (
-                            <div className="flex flex-col items-center gap-3">
-                                <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
-                                <p className="text-sm text-slate-400">Loading document...</p>
+                        {loading && (
+                            <div className="m-auto flex flex-col items-center gap-3">
+                                <Loader2 className="h-8 w-8 animate-spin text-white/90" aria-hidden="true" />
+                                <p className="text-sm text-white/90" role="status">Loading document...</p>
                             </div>
                         )}
                         {imageError ? (
-                            <div className="bg-slate-900 rounded-2xl p-8 text-center shadow-2xl max-w-sm border border-slate-800">
-                                <XCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
-                                <h4 className="text-lg font-semibold text-white mb-2">Failed to load image</h4>
-                                <p className="text-sm text-slate-400 mb-4">The document could not be displayed.</p>
+                            <div className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-overlay sm:p-8" role="alert">
+                                <XCircle className="mx-auto mb-4 h-14 w-14 text-danger-600" aria-hidden="true" />
+                                <h4 className="mb-2 text-lg font-semibold text-gray-900">Failed to load image</h4>
+                                <p className="mb-5 text-sm text-gray-600">The document could not be displayed.</p>
                                 <button
-                                    onClick={(e) => {
-                                        e.stopPropagation()
-                                        setImageError(false)
-                                        setImageLoading(true)
-                                    }}
-                                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors font-medium"
+                                    type="button"
+                                    onClick={() => { setImageError(false); setAttempt((a) => a + 1) }}
+                                    className="btn-primary"
                                 >
-                                    <RotateCcw className="w-4 h-4" /> Retry
+                                    <RotateCcw className="h-4 w-4" aria-hidden="true" /> Retry
                                 </button>
                             </div>
                         ) : (
+                            // m-auto centres the image when it is smaller than the stage and
+                            // lets it scroll from its edges when it is larger.
                             <img
-                                ref={viewerImageRef}
-                                src={documentViewer.src}
-                                alt={documentViewer.title}
-                                className={`max-w-none rounded-lg shadow-2xl transition-transform duration-200 select-none ${imageLoading ? 'hidden' : ''}`}
-                                style={{ transform: `scale(${viewerZoom})`, transformOrigin: 'center center' }}
+                                key={`${src}#${attempt}`}
+                                src={src}
+                                alt={title}
                                 draggable={false}
-                                onLoad={() => setImageLoading(false)}
-                                onError={() => { setImageLoading(false); setImageError(true) }}
+                                className={`m-auto max-w-none select-none rounded-lg shadow-overlay ${natural ? '' : 'hidden'}`}
+                                style={natural ? { width: natural.w * zoom, height: natural.h * zoom, margin: `auto` } : undefined}
+                                onLoad={handleLoad}
+                                onError={() => setImageError(true)}
                             />
                         )}
                     </>
-                ) : isPdfDocument(documentViewer.src) ? (
-                    <div className="w-full h-full max-w-6xl bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-2xl">
-                        <iframe
-                            src={documentViewer.src}
-                            title={documentViewer.title}
-                            className="w-full h-full min-h-[80vh]"
-                        />
-                    </div>
+                ) : isPdf ? (
+                    <iframe src={src} title={title} className="m-2 min-h-0 min-w-0 flex-1 rounded-xl sm:m-4 border border-gray-200 bg-white" />
                 ) : (
-                    <div className="bg-slate-900 rounded-2xl p-8 text-center shadow-2xl max-w-sm border border-slate-800">
-                        <FileText className="w-16 h-16 text-indigo-400 mx-auto mb-4" />
-                        <h4 className="text-lg font-semibold text-white mb-2">{documentViewer.title}</h4>
-                        <p className="text-sm text-slate-400 mb-4">This document cannot be previewed inline.</p>
+                    <div className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-overlay sm:p-8">
+                        <FileText className="mx-auto mb-4 h-14 w-14 text-primary-700" aria-hidden="true" />
+                        <h4 className="mb-2 break-words text-lg font-semibold text-gray-900">{title}</h4>
+                        <p className="mb-5 text-sm text-gray-600">This document cannot be previewed inline.</p>
                         <a
-                            href={documentViewer.src}
-                            download={documentViewer.title.replace(/\s/g, '_')}
-                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors font-medium"
+                            href={src}
+                            download={title.replace(/\s/g, '_')}
+                            className="btn-primary"
                         >
-                            <Download className="w-4 h-4" /> Download File
+                            <Download className="h-4 w-4" aria-hidden="true" /> Download File
                         </a>
                     </div>
                 )}
             </div>
 
-            {/* Keyboard hint */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/30 text-xs">
-                Ctrl+Scroll to zoom  |  +/- keys to zoom  |  0 to reset  |  Esc to close
-            </div>
+            {isImage && natural && (
+                <div className="hidden shrink-0 py-2 text-center text-xs text-white/70 sm:block">
+                    Ctrl + scroll or +/- to zoom · 0 to fit · 1 for actual size · Esc to close
+                </div>
+            )}
         </div>
     )
+
+    return createPortal(viewer, document.body)
 }
 
 export { DocumentViewer }

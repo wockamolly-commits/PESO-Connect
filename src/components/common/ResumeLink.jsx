@@ -5,7 +5,7 @@ import { getResumeSignedUrl } from '../../utils/resumeUtils'
 export default function ResumeLink({
     resumePath,
     children = 'View Resume',
-    className = 'flex items-center gap-2 text-primary-600 hover:text-primary-800 font-medium text-sm',
+    className = 'link flex w-fit items-center gap-2 text-sm',
 }) {
     const [url, setUrl] = useState('')
 
@@ -41,9 +41,9 @@ export default function ResumeLink({
                 if (!url) event.preventDefault()
             }}
         >
-            <FileText className="w-4 h-4" />
+            <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
             {children}
-            <ExternalLink className="w-3 h-3" />
+            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
         </a>
     )
 }

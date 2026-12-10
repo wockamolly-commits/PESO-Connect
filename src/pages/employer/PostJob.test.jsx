@@ -28,6 +28,8 @@ vi.mock('react-router-dom', async () => {
   }
 })
 
+vi.mock('../../services/kycService', () => ({ getMyLatestKyc: vi.fn().mockResolvedValue(null) }))
+
 import PostJobWizard from './PostJob'
 
 function renderPostJob() {
@@ -75,6 +77,18 @@ describe('PostJob wizard', () => {
     renderPostJob()
 
     expect(screen.getByText('Verification Required')).toBeInTheDocument()
+  })
+
+  it('shows the KYC prompt linking to /verify-identity when kyc_status is none', () => {
+    mockUseAuth.mockReturnValue({
+      currentUser: { uid: 'emp-1' },
+      userData: { name: 'Test', role: 'employer', is_verified: false, kyc_status: 'none' },
+      isVerified: () => false,
+    })
+
+    renderPostJob()
+
+    expect(screen.getByRole('link', { name: 'Verify your identity' })).toHaveAttribute('href', '/verify-identity')
   })
 
   it('renders step 1 (Basic Info) by default', () => {

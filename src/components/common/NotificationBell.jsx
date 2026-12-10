@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, CheckCircle, XCircle, Briefcase, X, Send } from 'lucide-react'
+import { Bell, CheckCircle, XCircle, Briefcase, Send } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import {
     subscribeToNotifications,
@@ -10,12 +10,12 @@ import {
 } from '../../services/notificationService'
 
 const STATUS_CONFIG = {
-    approved: { icon: CheckCircle, color: 'text-green-500', bg: 'bg-green-50' },
-    verified: { icon: CheckCircle, color: 'text-green-500', bg: 'bg-green-50' },
-    shortlisted: { icon: CheckCircle, color: 'text-blue-500', bg: 'bg-blue-50' },
-    hired: { icon: Briefcase, color: 'text-green-500', bg: 'bg-green-50' },
-    rejected: { icon: XCircle, color: 'text-red-500', bg: 'bg-red-50' },
-    new_application: { icon: Send, color: 'text-primary-500', bg: 'bg-primary-50' },
+    approved: { icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+    verified: { icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+    shortlisted: { icon: CheckCircle, color: 'text-primary-700', bg: 'bg-primary-50' },
+    hired: { icon: Briefcase, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+    rejected: { icon: XCircle, color: 'text-danger-600', bg: 'bg-danger-50' },
+    new_application: { icon: Send, color: 'text-primary-700', bg: 'bg-primary-50' },
 }
 
 function timeAgo(dateString) {
@@ -81,8 +81,17 @@ export default function NotificationBell() {
                 setOpen(false)
             }
         }
-        if (open) document.addEventListener('mousedown', handleClickOutside)
-        return () => document.removeEventListener('mousedown', handleClickOutside)
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') setOpen(false)
+        }
+        if (open) {
+            document.addEventListener('mousedown', handleClickOutside)
+            document.addEventListener('keydown', handleKeyDown)
+        }
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside)
+            document.removeEventListener('keydown', handleKeyDown)
+        }
     }, [open])
 
     const handleNotificationClick = async (notification) => {
@@ -117,24 +126,25 @@ export default function NotificationBell() {
         const config = STATUS_CONFIG[notification.type] || STATUS_CONFIG[notification.data?.status]
         if (config) {
             const Icon = config.icon
-            return <Icon className={`w-5 h-5 ${config.color}`} />
+            return <Icon className={`w-5 h-5 ${config.color}`} aria-hidden="true" />
         }
-        return <Bell className="w-5 h-5 text-gray-400" />
+        return <Bell className="w-5 h-5 text-gray-500" aria-hidden="true" />
     }
 
     return (
         <div className="relative" ref={dropdownRef}>
             {/* Bell Button */}
             <button
+                type="button"
                 onClick={() => setOpen(!open)}
-                className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors relative"
+                className="btn-icon"
                 aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
                 aria-expanded={open}
-                aria-haspopup="true"
+                aria-haspopup="menu"
             >
                 <Bell className="w-5 h-5" />
                 {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-medium">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[1.25rem] h-5 px-1 bg-danger-600 text-white text-xs rounded-full flex items-center justify-center font-semibold ring-2 ring-white" aria-hidden="true">
                         {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                 )}
@@ -142,14 +152,15 @@ export default function NotificationBell() {
 
             {/* Dropdown */}
             {open && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-gray-200 z-50 overflow-hidden" role="menu" aria-label="Notifications">
+                <div className="menu-panel p-0 fixed inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 mt-2 sm:w-80 z-dropdown overflow-hidden" role="menu" aria-label="Notifications">
                     {/* Header */}
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-                        <h3 className="font-semibold text-gray-900">Notifications</h3>
+                    <div className="flex items-center justify-between gap-2 pl-4 pr-2 py-2 border-b border-gray-200">
+                        <h3 className="text-sm font-semibold text-gray-900">Notifications</h3>
                         {unreadCount > 0 && (
                             <button
+                                type="button"
                                 onClick={handleMarkAllRead}
-                                className="text-xs text-primary-600 hover:text-primary-700 font-medium"
+                                className="btn-ghost btn-sm"
                             >
                                 Mark all as read
                             </button>
@@ -157,9 +168,9 @@ export default function NotificationBell() {
                     </div>
 
                     {/* Notification List */}
-                    <div className="max-h-96 overflow-y-auto">
+                    <div className="max-h-[min(24rem,calc(100dvh-10rem))] overflow-y-auto overscroll-contain p-1">
                         {loading ? (
-                            <div className="p-4 space-y-3">
+                            <div className="p-3 space-y-3" aria-busy="true">
                                 {[1, 2, 3].map(i => (
                                     <div key={i} className="flex gap-3 animate-pulse">
                                         <div className="w-10 h-10 bg-gray-200 rounded-full flex-shrink-0" />
@@ -172,8 +183,8 @@ export default function NotificationBell() {
                             </div>
                         ) : notifications.length === 0 ? (
                             <div className="p-8 text-center">
-                                <Bell className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                                <p className="text-sm text-gray-500">No notifications yet</p>
+                                <Bell className="w-8 h-8 text-gray-400 mx-auto mb-2" aria-hidden="true" />
+                                <p className="text-sm text-gray-600">No notifications yet</p>
                             </div>
                         ) : (
                             notifications.map(notification => (
@@ -181,8 +192,9 @@ export default function NotificationBell() {
                                     key={notification.id}
                                     onClick={() => handleNotificationClick(notification)}
                                     role="menuitem"
-                                    className={`w-full text-left px-4 py-3 flex gap-3 hover:bg-gray-50 transition-colors border-b border-gray-50 ${
-                                        !notification.is_read ? 'bg-primary-50/50' : ''
+                                    type="button"
+                                    className={`menu-item items-start gap-3 py-2.5 font-normal ${
+                                        !notification.is_read ? 'bg-primary-50/60 hover:bg-primary-50' : ''
                                     }`}
                                 >
                                     <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
@@ -194,15 +206,15 @@ export default function NotificationBell() {
                                         <p className={`text-sm ${!notification.is_read ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
                                             {notification.title}
                                         </p>
-                                        <p className="text-xs text-gray-500 truncate">
+                                        <p className="text-xs text-gray-600 truncate">
                                             {notification.message}
                                         </p>
-                                        <p className="text-xs text-gray-400 mt-1">
+                                        <p className="text-xs text-gray-500 mt-1">
                                             {timeAgo(notification.created_at)}
                                         </p>
                                     </div>
                                     {!notification.is_read && (
-                                        <div className="w-2 h-2 bg-primary-500 rounded-full mt-2 flex-shrink-0" />
+                                        <div className="w-2 h-2 bg-primary-600 rounded-full mt-2 flex-shrink-0" aria-hidden="true" />
                                     )}
                                 </button>
                             ))

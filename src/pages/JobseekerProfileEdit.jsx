@@ -18,6 +18,8 @@ import ExportResumeButton from '../components/profile/ExportResumeButton'
 import { FloatingLabelInput } from '../components/forms/FloatingLabelInput'
 import { SearchableSelect } from '../components/forms/SearchableSelect'
 import { AnimatedSection } from '../components/forms/AnimatedSection'
+import { SchoolPicker } from '../components/forms/SchoolPicker'
+import { resolveSchoolPair } from '../services/schoolService'
 import psgcData from '../data/psgc.json'
 import coursesData from '../data/courses.json'
 import { countTrainingCertificates, getTrainingCertificateRecord } from '../utils/reverification'
@@ -39,7 +41,7 @@ const unwrapArrayValue = (val) => {
             try {
                 const parsed = JSON.parse(trimmed)
                 if (Array.isArray(parsed)) return parsed[0] || ''
-            } catch {}
+            } catch { /* not JSON: fall through */ }
         }
         if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
             return trimmed.slice(1, -1).split(',')[0]?.replace(/^"|"$/g, '') || ''
@@ -141,6 +143,20 @@ function findMunicipalityByName(province, municipalityName) {
     return province.municipalities.find(m => m.name === municipalityName || normalizeLocationName(m.name) === normalizeLocationName(municipalityName)) || null
 }
 
+// --- Design-system class helpers ---
+// Selectable tile rendered as a toggle button (pair with aria-pressed).
+const choiceTileClass = (selected, extra = '') =>
+    `min-h-[2.75rem] p-3 rounded-xl border transition-[border-color,background-color,box-shadow] duration-150 ${selected
+        ? 'border-primary-600 bg-primary-50/60 ring-1 ring-primary-600 text-primary-800 font-medium'
+        : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'} ${extra}`
+// Removable value pill (skills, certifications).
+const TAG_CLASS = 'inline-flex items-center gap-1 max-w-full break-words pl-3 pr-1 py-0.5 rounded-full text-sm font-medium ring-1 ring-inset'
+const TAG_REMOVE_CLASS = 'btn-icon-sm w-7 h-7 rounded-full'
+// Remove button in the corner of a repeatable entry card.
+const ENTRY_REMOVE_CLASS = 'btn-icon-sm absolute top-2 right-2 hover:bg-danger-50 hover:text-danger-700'
+// Low-emphasis "Add ..." action under a repeatable list.
+const ADD_ENTRY_CLASS = 'btn-ghost btn-sm -ml-3'
+
 const JobseekerProfileEdit = () => {
     const { userData, currentUser, fetchUserData, isVerified } = useAuth()
     const navigate = useNavigate()
@@ -203,6 +219,7 @@ const JobseekerProfileEdit = () => {
         // Education (Step 4)
         currently_in_school: false,
         highest_education: '',
+        school_id: null,
         school_name: '',
         course_or_field: '',
         year_graduated: '',
@@ -248,6 +265,8 @@ const JobseekerProfileEdit = () => {
     const [error, setError] = useState('')
     const [success, setSuccess] = useState('')
     const [trainingValidationError, setTrainingValidationError] = useState('')
+    // Set only when the school picker could not save a typed school (service failure).
+    const [unsavedSchoolName, setUnsavedSchoolName] = useState('')
     const [isDirty, setIsDirty] = useState(false)
     const initialFormDataRef = useRef(null)
 
@@ -416,6 +435,7 @@ const JobseekerProfileEdit = () => {
 
                 currently_in_school: userData.currently_in_school === true || userData.currently_in_school === 'true',
                 highest_education: userData.highest_education || '',
+                school_id: userData.school_id || null,
                 school_name: userData.school_name || '',
                 course_or_field: userData.course_or_field || '',
                 year_graduated: String(userData.year_graduated ?? '').trim(),
@@ -467,6 +487,18 @@ const JobseekerProfileEdit = () => {
     const handleChange = (e) => {
         const { name, value } = e.target
         setFormData(prev => ({ ...prev, [name]: value }))
+    }
+
+    // school_id and school_name always change together, exactly as the picker emitted them.
+    const handleSchoolChange = ({ school_id, school_name }) => {
+        setUnsavedSchoolName('')
+        setFormData(prev => ({ ...prev, school_id, school_name }))
+    }
+
+    const continueWithTypedSchool = () => {
+        const school_name = unsavedSchoolName
+        setUnsavedSchoolName('')
+        setFormData(prev => ({ ...prev, school_id: null, school_name }))
     }
 
     // --- Job type toggle ---
@@ -807,6 +839,9 @@ const JobseekerProfileEdit = () => {
             if (surname.length < 2 || firstName.length < 2) {
                 throw new Error('Surname and first name must be at least 2 characters')
             }
+            if (!formData.school_name) {
+                throw new Error('School name is required')
+            }
             if (formData.portfolio_url && !/^https?:\/\//i.test(formData.portfolio_url.trim())) {
                 throw new Error('Portfolio URL must start with https:// or http://')
             }
@@ -818,6 +853,18 @@ const JobseekerProfileEdit = () => {
             if ((formData.vocational_training || []).length !== countTrainingCertificates(formData.vocational_training || [])) {
                 setTrainingValidationError('Each training entry requires a certificate upload before you can continue.')
                 throw new Error('Each training entry requires a certificate upload before you can continue.')
+            }
+
+            // The school may have been renamed or merged since this form loaded it. Save the
+            // pair as it is now, or the database would drop a link whose name no longer matches.
+            const heldSchool = { school_id: formData.school_id ?? null, school_name: formData.school_name }
+            const savedSchool = await resolveSchoolPair(heldSchool)
+            if (savedSchool.school_id !== heldSchool.school_id || savedSchool.school_name !== heldSchool.school_name) {
+                setFormData(prev => (
+                    prev.school_id === formData.school_id && prev.school_name === formData.school_name
+                        ? { ...prev, school_id: savedSchool.school_id ?? null, school_name: savedSchool.school_name }
+                        : prev
+                ))
             }
 
             // Compose display name
@@ -847,6 +894,10 @@ const JobseekerProfileEdit = () => {
                 unwrapArrayValue(formData.unemployment_reason),
                 formData.unemployment_reason_specify
             )
+
+            // school_id always travels with the exact official school_name (null for legacy text)
+            profileData.school_id = savedSchool.school_id ?? null
+            profileData.school_name = savedSchool.school_name
 
             // Normalize boolean fields to strict true/false (guards against string coercion)
             profileData.currently_in_school = profileData.currently_in_school === true
@@ -953,7 +1004,7 @@ const JobseekerProfileEdit = () => {
                     Object.assign(parsed, profileFields, { updated_at: now })
                     localStorage.setItem(`peso-profile-${currentUser.uid}`, JSON.stringify(parsed))
                 }
-            } catch {}
+            } catch { /* ignore */ }
 
             // Expand skill aliases for deterministic match scoring (non-blocking)
             try {
@@ -1004,11 +1055,11 @@ const JobseekerProfileEdit = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 py-12 px-4">
+        <div className="min-h-screen py-6 sm:py-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl mx-auto">
                 {/* Header */}
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold gradient-text mb-2">Edit Your Profile</h1>
+                <div className="text-center mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 mb-2">Edit Your Profile</h1>
                     <p className="text-gray-600 mb-6">Update your information to keep your profile current</p>
 
                     <div className="mb-6">
@@ -1023,32 +1074,32 @@ const JobseekerProfileEdit = () => {
 
                 {/* Error/Success Messages */}
                 {error && (
-                    <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3">
-                        <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-                        <p className="text-red-700 text-sm">{error}</p>
+                    <div className="alert-error mb-6" role="alert">
+                        <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                        <p>{error}</p>
                     </div>
                 )}
 
                 {success && (
-                    <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-xl flex items-start gap-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                        <div className="flex-1 flex items-center justify-between gap-3">
-                            <p className="text-green-700 text-sm">{success}</p>
-                            <Link to="/dashboard" className="btn-primary text-sm py-1.5 px-4 flex-shrink-0">
+                    <div className="alert-success mb-6" role="status">
+                        <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                        <div className="flex-1 min-w-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                            <p>{success}</p>
+                            <Link to="/dashboard" className="btn-primary btn-sm w-full sm:w-auto flex-shrink-0">
                                 Back to Dashboard
                             </Link>
                         </div>
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="card space-y-8">
+                <form onSubmit={handleSubmit} className="card space-y-6 sm:space-y-8">
 
                     {/* ============================================================ */}
                     {/* 1. PERSONAL INFORMATION */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <User className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <User className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Personal Information
                         </h2>
                         <div className="space-y-4">
@@ -1064,11 +1115,12 @@ const JobseekerProfileEdit = () => {
                             <FloatingLabelInput label="Date of Birth" name="date_of_birth" value={formData.date_of_birth} onChange={handleChange} type="date" icon={Calendar} required max={new Date().toISOString().split('T')[0]} />
 
                             <div>
-                                <label className="label">Sex <span className="text-red-500">*</span></label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <p id="jp-sex-label" className="label">Sex <span className="text-danger-600" aria-hidden="true">*</span></p>
+                                <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="jp-sex-label">
                                     {['Male', 'Female'].map(option => (
                                         <button key={option} type="button" onClick={() => handleChange({ target: { name: 'sex', value: option } })}
-                                            className={`p-3 rounded-xl border-2 text-center transition-all duration-200 ${formData.sex === option ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
+                                            aria-pressed={formData.sex === option}
+                                            className={choiceTileClass(formData.sex === option, 'text-center')}>
                                             {option}
                                         </button>
                                     ))}
@@ -1085,12 +1137,13 @@ const JobseekerProfileEdit = () => {
                             <FloatingLabelInput label="Height (cm)" name="height_cm" value={formData.height_cm} onChange={handleChange} type="number" inputMode="numeric" min="50" max="300" icon={Ruler} />
 
                             <div>
-                                <label className="label">Person with Disability (PWD) <span className="text-red-500">*</span></label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <p id="jp-pwd-label" className="label">Person with Disability (PWD) <span className="text-danger-600" aria-hidden="true">*</span></p>
+                                <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="jp-pwd-label">
                                     {[{ label: 'Yes', value: true }, { label: 'No', value: false }].map(opt => (
                                         <button key={opt.label} type="button"
                                             onClick={() => setFormData(prev => ({ ...prev, is_pwd: opt.value, ...(!opt.value && { disability_type: [], pwd_id_number: '', disability_type_specify: '' }) }))}
-                                            className={`p-3 rounded-xl border-2 text-center transition-all duration-200 ${formData.is_pwd === opt.value ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
+                                            aria-pressed={formData.is_pwd === opt.value}
+                                            className={choiceTileClass(formData.is_pwd === opt.value, 'text-center')}>
                                             {opt.label}
                                         </button>
                                     ))}
@@ -1098,19 +1151,19 @@ const JobseekerProfileEdit = () => {
                             </div>
 
                             <AnimatedSection show={formData.is_pwd === true}>
-                                <div className="space-y-4 mt-4 p-4 bg-gray-50 rounded-xl">
-                                    <div>
-                                        <label className="label">Disability Type <span className="text-red-500">*</span></label>
-                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                <div className="space-y-4 mt-4 p-4 bg-gray-50 border border-gray-200 rounded-xl">
+                                    <fieldset>
+                                        <legend className="label">Disability Type <span className="text-danger-600" aria-hidden="true">*</span></legend>
+                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4">
                                             {DISABILITY_TYPES.map(type => (
-                                                <label key={type} className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors">
+                                                <label key={type} className="choice">
                                                     <input type="checkbox" checked={(formData.disability_type || []).includes(type)} onChange={() => handleDisabilityToggle(type)}
-                                                        className="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-                                                    <span className="text-sm text-gray-700">{type}</span>
+                                                        className="checkbox" />
+                                                    <span className="text-sm text-gray-800">{type}</span>
                                                 </label>
                                             ))}
                                         </div>
-                                    </div>
+                                    </fieldset>
                                     <AnimatedSection show={(formData.disability_type || []).includes('Others')}>
                                         <FloatingLabelInput label="Please specify disability" name="disability_type_specify" value={formData.disability_type_specify} onChange={handleChange} required />
                                     </AnimatedSection>
@@ -1124,8 +1177,8 @@ const JobseekerProfileEdit = () => {
                     {/* 2. CONTACT & ADDRESS */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <MapPin className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <MapPin className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Contact & Address
                         </h2>
                         <div className="space-y-4">
@@ -1145,15 +1198,16 @@ const JobseekerProfileEdit = () => {
                     {/* 3. EMPLOYMENT STATUS */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Briefcase className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Briefcase className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Employment Status
                         </h2>
                         <div className="space-y-4">
-                            <div className="grid grid-cols-3 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Employment Status">
                                 {['Employed', 'Unemployed', 'Self-Employed'].map(status => (
                                     <button key={status} type="button" onClick={() => handleEmploymentStatusChange(status)}
-                                        className={`p-3 rounded-xl border-2 text-center text-sm transition-all duration-200 ${formData.employment_status === status ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
+                                        aria-pressed={formData.employment_status === status}
+                                        className={choiceTileClass(formData.employment_status === status, 'text-center text-sm')}>
                                         {status}
                                     </button>
                                 ))}
@@ -1190,25 +1244,26 @@ const JobseekerProfileEdit = () => {
                     {/* 4. EDUCATION & TRAINING */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <GraduationCap className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <GraduationCap className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Education & Training
                         </h2>
 
-                        <div className="border border-gray-200 rounded-2xl p-5 space-y-5">
+                        <div className="border border-gray-200 rounded-2xl p-4 sm:p-5 space-y-5">
                             <div className="flex items-center gap-2">
-                                <GraduationCap className="w-5 h-5 text-primary-600" />
-                                <h3 className="text-lg font-semibold text-gray-800">Formal Education</h3>
-                                {formData.highest_education && <CheckCircle className="w-4 h-4 text-green-500 ml-1" />}
+                                <GraduationCap className="w-5 h-5 text-primary-700" aria-hidden="true" />
+                                <h3 className="text-lg font-semibold text-gray-900">Formal Education</h3>
+                                {formData.highest_education && <CheckCircle className="w-4 h-4 text-emerald-600 ml-1" aria-label="Completed" />}
                             </div>
 
                             {/* Currently in School toggle */}
                             <div>
-                                <label className="label">Currently in School <span className="text-red-500">*</span></label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <p id="jp-in-school-label" className="label">Currently in School <span className="text-danger-600" aria-hidden="true">*</span></p>
+                                <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="jp-in-school-label">
                                     {[{ label: 'Yes', value: true }, { label: 'No', value: false }].map(opt => (
                                         <button key={opt.label} type="button" onClick={() => handleCurrentlyInSchool(opt.value)}
-                                            className={`p-3 rounded-xl border-2 text-center transition-all duration-200 ${formData.currently_in_school === opt.value ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium shadow-sm' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
+                                            aria-pressed={formData.currently_in_school === opt.value}
+                                            className={choiceTileClass(formData.currently_in_school === opt.value, 'text-center')}>
                                             {opt.label}
                                         </button>
                                     ))}
@@ -1217,22 +1272,38 @@ const JobseekerProfileEdit = () => {
 
                             {/* Education Level cards */}
                             <div>
-                                <label className="label">Highest Education Level <span className="text-red-500">*</span></label>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <p id="jp-education-level-label" className="label">Highest Education Level <span className="text-danger-600" aria-hidden="true">*</span></p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3" role="group" aria-labelledby="jp-education-level-label">
                                     {EDUCATION_CARDS.map(card => {
                                         const isSelected = formData.highest_education === card.value
                                         return (
                                             <button key={card.value} type="button" onClick={() => handleEducationLevelChange(card.value)}
-                                                className={`p-3 rounded-xl border-2 text-left transition-all duration-200 ${isSelected ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium shadow-sm' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
-                                                <div className={`text-sm leading-tight ${isSelected ? 'text-primary-700 font-medium' : 'text-gray-800'}`}>{card.value}</div>
-                                                <div className="text-xs text-gray-400 leading-tight mt-0.5">{card.description}</div>
+                                                aria-pressed={isSelected}
+                                                className={choiceTileClass(isSelected, 'text-left')}>
+                                                <div className={`text-sm leading-tight ${isSelected ? 'text-primary-800 font-medium' : 'text-gray-800'}`}>{card.value}</div>
+                                                <div className="text-xs font-normal text-gray-600 leading-tight mt-0.5">{card.description}</div>
                                             </button>
                                         )
                                     })}
                                 </div>
                             </div>
 
-                            <FloatingLabelInput label="School or Institution" name="school_name" value={formData.school_name} onChange={handleChange} placeholder="e.g., University of the Philippines" required />
+                            <div>
+                                <p className="label">School or Institution <span className="text-danger-600" aria-hidden="true">*</span></p>
+                                <SchoolPicker
+                                    value={{ school_id: formData.school_id ?? null, school_name: formData.school_name || '' }}
+                                    defaultProvince={formData.province}
+                                    defaultCity={formData.city}
+                                    onChange={handleSchoolChange}
+                                    onSubmitError={setUnsavedSchoolName}
+                                />
+                                {unsavedSchoolName && (
+                                    <button type="button" onClick={continueWithTypedSchool}
+                                        className="link mt-2 text-sm underline">
+                                        Continue with this name for now
+                                    </button>
+                                )}
+                            </div>
 
                             <AnimatedSection show={showCourseField}>
                                 <div className="mt-1">
@@ -1253,21 +1324,21 @@ const JobseekerProfileEdit = () => {
                             </AnimatedSection>
 
                             <AnimatedSection show={showDidNotGraduate}>
-                                <label className="flex items-center gap-2 cursor-pointer mt-1">
+                                <label className="choice mt-1">
                                     <input type="checkbox" checked={formData.did_not_graduate || false}
                                         onChange={(e) => setFormData(prev => ({
                                             ...prev,
                                             did_not_graduate: e.target.checked,
                                             ...(!e.target.checked ? { education_level_reached: '', year_last_attended: '' } : { year_graduated: '' })
                                         }))}
-                                        className="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-                                    <span className="text-sm text-gray-700">I did not graduate</span>
+                                        className="checkbox" />
+                                    <span className="text-sm text-gray-800">I did not graduate</span>
                                 </label>
                             </AnimatedSection>
 
                             <AnimatedSection show={showUndergraduateFields}>
-                                <div className="space-y-4 mt-1 p-4 bg-blue-50 border border-blue-200 rounded-xl">
-                                    <p className="text-sm text-blue-700 font-medium">Please provide the following details:</p>
+                                <div className="space-y-4 mt-1 p-4 bg-primary-50 border border-primary-100 rounded-xl">
+                                    <p className="text-sm text-primary-800 font-medium">Please provide the following details:</p>
                                     <FloatingLabelInput label="Level Reached" name="education_level_reached" value={formData.education_level_reached} onChange={handleChange} placeholder={getLevelReachedPlaceholder()} />
                                     <FloatingLabelInput label="Year Last Attended" name="year_last_attended" value={formData.year_last_attended} onChange={handleChange} type="text" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="e.g. 2024" />
                                 </div>
@@ -1276,21 +1347,21 @@ const JobseekerProfileEdit = () => {
 
                         {/* Vocational Training */}
                         <div className="pt-4 mt-4 border-t border-gray-200">
-                            <h3 className="text-lg font-semibold text-gray-800 mb-2">Technical/Vocational Training</h3>
-                            <p className="text-sm text-gray-500 mb-4">Optional -- add up to 3 training entries.</p>
+                            <h3 className="text-lg font-semibold text-gray-900 mb-2">Technical/Vocational Training</h3>
+                            <p className="text-sm text-gray-600 mb-4">Optional -- add up to 3 training entries.</p>
                             {trainingValidationError && (
-                                <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                                    <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                                <div className="alert-error mb-4" role="alert">
+                                    <AlertCircle className="mt-1 h-4 w-4 flex-shrink-0" />
                                     <span>{trainingValidationError}</span>
                                 </div>
                             )}
 
                             {(formData.vocational_training || []).map((training, index) => (
-                                <div key={index} className="relative p-4 bg-gray-50 rounded-xl mb-4 animate-scale-in">
-                                    <button type="button" onClick={() => removeTraining(index)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 transition-colors">
+                                <div key={index} className="relative p-4 bg-gray-50 border border-gray-200 rounded-xl mb-4 animate-scale-in">
+                                    <button type="button" onClick={() => removeTraining(index)} className={ENTRY_REMOVE_CLASS} aria-label={`Remove training ${index + 1}`}>
                                         <X className="w-5 h-5" />
                                     </button>
-                                    <p className="text-sm font-medium text-gray-600 mb-3">Training {index + 1}</p>
+                                    <p className="text-sm font-semibold text-gray-700 mb-3 pr-10">Training {index + 1}</p>
                                     <div className="space-y-3">
                                         <FloatingLabelInput label="Training/Vocational Course" name={`training_course_${index}`} value={training.course} onChange={(e) => updateTraining(index, 'course', e.target.value)} />
                                         <FloatingLabelInput label="Training Institution" name={`training_institution_${index}`} value={training.institution} onChange={(e) => updateTraining(index, 'institution', e.target.value)} />
@@ -1301,7 +1372,7 @@ const JobseekerProfileEdit = () => {
                                         <FloatingLabelInput label="Skills Acquired" name={`training_skills_${index}`} value={training.skills_acquired} onChange={(e) => updateTraining(index, 'skills_acquired', e.target.value)} />
                                         <div className="rounded-xl border border-gray-200 bg-white p-4">
                                             {!training.certificate_path?.trim() && (
-                                                <div className="mb-3 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+                                                <div className="alert-error mb-3 items-center px-3 py-2 font-medium">
                                                     <AlertCircle className="h-4 w-4 flex-shrink-0" />
                                                     <span>Proof of Completion Required</span>
                                                 </div>
@@ -1329,7 +1400,7 @@ const JobseekerProfileEdit = () => {
                             ))}
 
                             {(formData.vocational_training || []).length < 3 && (
-                                <button type="button" onClick={addTraining} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+                                <button type="button" onClick={addTraining} className={ADD_ENTRY_CLASS}>
                                     <Plus className="w-4 h-4" /> Add Training
                                 </button>
                             )}
@@ -1340,25 +1411,26 @@ const JobseekerProfileEdit = () => {
                     {/* 5. SKILLS & QUALIFICATIONS */}
                     {/* ============================================================ */}
                     <div id="skills-section">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Award className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Award className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Skills & Qualifications
                         </h2>
 
                         {/* Predefined Skills */}
                         <div className="space-y-4">
                             {/* Unified skill suggestions card — companion by default, AI when generated */}
-                            <div className="p-4 bg-violet-50 border border-violet-200 rounded-xl">
-                                <div className="flex items-start justify-between gap-3 mb-3">
+                            <div className="p-4 bg-primary-50/60 border border-primary-100 rounded-xl">
+                                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
                                     <div className="flex items-center gap-2">
-                                        <Brain className="w-4 h-4 text-violet-600" />
-                                        <span className="text-sm font-semibold text-violet-800">Skill Suggestions</span>
+                                        <Brain className="w-4 h-4 text-primary-700" aria-hidden="true" />
+                                        <span className="text-sm font-semibold text-primary-900">Skill Suggestions</span>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={handleGenerateAiSuggestions}
                                         disabled={aiLoading}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors disabled:opacity-60 text-xs font-semibold shrink-0"
+                                        aria-busy={aiLoading}
+                                        className="btn-primary btn-sm w-full sm:w-auto shrink-0"
                                     >
                                         {aiLoading
                                             ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1368,9 +1440,9 @@ const JobseekerProfileEdit = () => {
                                 </div>
 
                                 {aiLoading && (
-                                    <div className="flex items-center gap-2 p-3 bg-white/70 border border-violet-200 rounded-lg animate-pulse">
-                                        <Loader2 className="w-4 h-4 text-violet-500 animate-spin flex-shrink-0" />
-                                        <p className="text-xs text-violet-700 font-medium">Analyzing your profile…</p>
+                                    <div className="flex items-center gap-2 p-3 bg-white border border-primary-100 rounded-lg" role="status">
+                                        <Loader2 className="w-4 h-4 text-primary-600 animate-spin flex-shrink-0" />
+                                        <p className="text-xs text-primary-800 font-medium">Analyzing your profile…</p>
                                     </div>
                                 )}
 
@@ -1379,10 +1451,10 @@ const JobseekerProfileEdit = () => {
                                     <div className="space-y-4">
                                         {visibleAiProfileSkills.length > 0 && (
                                             <div>
-                                                <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700 mb-1">
+                                                <p className="text-xs uppercase tracking-wide font-semibold text-primary-800 mb-1">
                                                     AI Suggested Profile Skills
                                                 </p>
-                                                <p className="text-xs text-violet-700/80 mb-2">
+                                                <p className="text-xs text-gray-700 mb-2">
                                                     Skills the AI found evidence for in your education, training, or work experience. Review before adding.
                                                 </p>
                                                 <div className="flex flex-wrap gap-2">
@@ -1391,9 +1463,9 @@ const JobseekerProfileEdit = () => {
                                                             key={`ai-profile-${skill}`}
                                                             type="button"
                                                             onClick={() => handleSuggestedSkillClick(skill, 'ai_profile')}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                            className="chip text-xs"
                                                         >
-                                                            <span className="text-[11px] leading-none">+</span>
+                                                            <span className="text-[11px] leading-none" aria-hidden="true">+</span>
                                                             <span>{skill}</span>
                                                         </button>
                                                     ))}
@@ -1404,12 +1476,12 @@ const JobseekerProfileEdit = () => {
                                         {visibleAiGrowthSkills.length > 0 && (
                                             <div>
                                                 <div className="flex items-center gap-1.5 mb-1">
-                                                    <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
-                                                    <p className="text-[11px] uppercase tracking-wide font-semibold text-amber-700">
+                                                    <Lightbulb className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                                                    <p className="text-xs uppercase tracking-wide font-semibold text-amber-800">
                                                         Skills To Consider Learning
                                                     </p>
                                                 </div>
-                                                <p className="text-xs text-amber-700/90 mb-2">
+                                                <p className="text-xs text-amber-800 mb-2">
                                                     Commonly useful for your target roles — only add if you already have them.
                                                 </p>
                                                 <div className="flex flex-wrap gap-2">
@@ -1419,9 +1491,9 @@ const JobseekerProfileEdit = () => {
                                                             type="button"
                                                             onClick={() => handleSuggestedSkillClick(skill, 'ai_growth')}
                                                             title="Only add if you already have this skill"
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-amber-700 border-amber-300 hover:bg-amber-100 transition-all"
+                                                            className="chip text-xs border-amber-300 hover:border-amber-400 hover:bg-amber-50"
                                                         >
-                                                            <span className="text-[11px] leading-none">+</span>
+                                                            <span className="text-[11px] leading-none" aria-hidden="true">+</span>
                                                             <span>{skill}</span>
                                                         </button>
                                                     ))}
@@ -1432,12 +1504,12 @@ const JobseekerProfileEdit = () => {
                                         {visibleAiSoftSkills.length > 0 && (
                                             <div>
                                                 <div className="flex items-center gap-1.5 mb-1">
-                                                    <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-                                                    <p className="text-[11px] uppercase tracking-wide font-semibold text-sky-700">
+                                                    <Sparkles className="w-3.5 h-3.5 text-primary-600" aria-hidden="true" />
+                                                    <p className="text-xs uppercase tracking-wide font-semibold text-primary-800">
                                                         Nice-to-have Skills
                                                     </p>
                                                 </div>
-                                                <p className="text-xs text-sky-700/80 mb-2">
+                                                <p className="text-xs text-gray-700 mb-2">
                                                     Soft skills commonly expected for your target roles. Add any you genuinely have.
                                                 </p>
                                                 <div className="flex flex-wrap gap-2">
@@ -1446,9 +1518,9 @@ const JobseekerProfileEdit = () => {
                                                             key={`ai-soft-${skill}`}
                                                             type="button"
                                                             onClick={() => handleSuggestedSkillClick(skill, 'ai_soft')}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-sky-700 border-sky-300 hover:bg-sky-100 transition-all"
+                                                            className="chip text-xs"
                                                         >
-                                                            <span className="text-[11px] leading-none">+</span>
+                                                            <span className="text-[11px] leading-none" aria-hidden="true">+</span>
                                                             <span>{skill}</span>
                                                         </button>
                                                     ))}
@@ -1457,13 +1529,13 @@ const JobseekerProfileEdit = () => {
                                         )}
 
                                         {visibleAiProfileSkills.length === 0 && visibleAiGrowthSkills.length === 0 && visibleAiSoftSkills.length === 0 && (
-                                            <p className="text-xs text-violet-600 italic">
+                                            <p className="text-xs text-gray-600 italic">
                                                 No new suggestions. Add more education or work experience details and try again.
                                             </p>
                                         )}
 
                                         {aiWarnings.length > 0 && (
-                                            <p className="text-[11px] text-violet-600/80 italic">
+                                            <p className="text-xs text-gray-600 italic">
                                                 Notes: {aiWarnings.join(' | ')}
                                             </p>
                                         )}
@@ -1475,13 +1547,13 @@ const JobseekerProfileEdit = () => {
                                     <div>
                                         {aiGenerated && aiSource === 'fallback' && (
                                             <div className="mb-3">
-                                                <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700 mb-1">
+                                                <p className="text-xs uppercase tracking-wide font-semibold text-primary-800 mb-1">
                                                     Suggested Skills From Your Profile
                                                 </p>
-                                                <p className="text-xs text-violet-700/80 mb-2">
+                                                <p className="text-xs text-gray-700 mb-2">
                                                     AI suggestions were unavailable — showing suggestions based on your course, training, and work experience.
                                                 </p>
-                                                {aiError && <p className="text-[11px] text-violet-500 italic mb-2">{aiError}</p>}
+                                                {aiError && <p className="text-xs text-gray-600 italic mb-2">{aiError}</p>}
                                                 {visibleAiProfileSkills.length > 0 ? (
                                                     <div className="flex flex-wrap gap-2 mb-3">
                                                         {visibleAiProfileSkills.map(skill => (
@@ -1489,15 +1561,15 @@ const JobseekerProfileEdit = () => {
                                                                 key={`det-${skill}`}
                                                                 type="button"
                                                                 onClick={() => handleSuggestedSkillClick(skill, 'deterministic_fallback')}
-                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-violet-700 border-violet-300 hover:bg-violet-100 transition-all"
+                                                                className="chip text-xs"
                                                             >
-                                                                <span className="text-[11px] leading-none">+</span>
+                                                                <span className="text-[11px] leading-none" aria-hidden="true">+</span>
                                                                 <span>{skill}</span>
                                                             </button>
                                                         ))}
                                                     </div>
                                                 ) : (
-                                                    <p className="text-xs text-violet-600 italic mb-3">
+                                                    <p className="text-xs text-gray-600 italic mb-3">
                                                         No suggestions available. Add more education or work experience details and try again.
                                                     </p>
                                                 )}
@@ -1505,7 +1577,7 @@ const JobseekerProfileEdit = () => {
                                         )}
 
                                         {!aiGenerated && (
-                                            <p className="text-xs text-violet-700">
+                                            <p className="text-xs text-gray-700">
                                                 Click the button to let AI review your education, training, and experience for skill suggestions. Nothing will be added automatically — you choose what to include.
                                             </p>
                                         )}
@@ -1514,7 +1586,7 @@ const JobseekerProfileEdit = () => {
                                             <div>
                                                 {companionRequired.length > 0 && (
                                                     <div className="mb-3">
-                                                        <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700/60 mb-1.5">Typically go together</p>
+                                                        <p className="text-xs uppercase tracking-wide font-semibold text-gray-600 mb-1.5">Typically go together</p>
                                                         <div className="flex flex-wrap gap-2">
                                                             {companionRequired.map(skill => {
                                                                 const selected = isSkillSelected(skill)
@@ -1523,11 +1595,10 @@ const JobseekerProfileEdit = () => {
                                                                         key={skill}
                                                                         type="button"
                                                                         onClick={() => handleSuggestedSkillClick(skill, 'deterministic')}
-                                                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
-                                                                            selected ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-violet-700 border-violet-300 hover:bg-violet-50'
-                                                                        }`}
+                                                                        aria-pressed={selected}
+                                                                        className="chip text-xs"
                                                                     >
-                                                                        {selected ? <Check className="h-3.5 w-3.5" /> : <span className="text-[11px] leading-none">+</span>}
+                                                                        {selected ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span className="text-[11px] leading-none" aria-hidden="true">+</span>}
                                                                         <span>{skill}</span>
                                                                     </button>
                                                                 )
@@ -1537,7 +1608,7 @@ const JobseekerProfileEdit = () => {
                                                 )}
                                                 {companionPreferred.length > 0 && (
                                                     <div className="mb-3">
-                                                        <p className="text-[11px] uppercase tracking-wide font-semibold text-violet-700/60 mb-1.5">Nice to have</p>
+                                                        <p className="text-xs uppercase tracking-wide font-semibold text-gray-600 mb-1.5">Nice to have</p>
                                                         <div className="flex flex-wrap gap-2">
                                                             {companionPreferred.map(({ skill, reason }) => {
                                                                 const selected = isSkillSelected(skill)
@@ -1547,11 +1618,10 @@ const JobseekerProfileEdit = () => {
                                                                         type="button"
                                                                         onClick={() => handleSuggestedSkillClick(skill, 'ai_enrichment')}
                                                                         title={reason}
-                                                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
-                                                                            selected ? 'bg-violet-500 text-white border-violet-500' : 'bg-white text-violet-600 border-violet-200 hover:bg-violet-50'
-                                                                        }`}
+                                                                        aria-pressed={selected}
+                                                                        className="chip text-xs"
                                                                     >
-                                                                        {selected ? <Check className="h-3.5 w-3.5" /> : <span className="text-[11px] leading-none">+</span>}
+                                                                        {selected ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span className="text-[11px] leading-none" aria-hidden="true">+</span>}
                                                                         <span>{skill}</span>
                                                                     </button>
                                                                 )
@@ -1563,7 +1633,7 @@ const JobseekerProfileEdit = () => {
                                                     <button
                                                         type="button"
                                                         onClick={addAllSuggestions}
-                                                        className="mt-1 text-xs font-medium text-violet-600 hover:text-violet-800 hover:underline"
+                                                        className="btn-ghost btn-sm mt-1 -ml-3"
                                                     >
                                                         Add all {companionRequired.length + companionPreferred.length} suggestions
                                                     </button>
@@ -1577,11 +1647,11 @@ const JobseekerProfileEdit = () => {
                             {/* Employer-demand panel — kept separate from "skills you have" */}
                             {inferredCategory && demandSkills.length > 0 && (
                                 <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <TrendingUp className="w-4 h-4 text-emerald-600" />
-                                        <span className="text-sm font-semibold text-emerald-800">Commonly requested by employers in {inferredCategory}</span>
+                                    <div className="flex items-start sm:items-center gap-2 mb-2">
+                                        <TrendingUp className="w-4 h-4 text-emerald-700 flex-shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+                                        <span className="text-sm font-semibold text-emerald-800 min-w-0">Commonly requested by employers in {inferredCategory}</span>
                                     </div>
-                                    <p className="text-xs text-emerald-700 mb-3">Based on currently open job postings. Only add these if you actually have them.</p>
+                                    <p className="text-xs text-emerald-800 mb-3">Based on currently open job postings. Only add these if you actually have them.</p>
                                     <div className="flex flex-wrap gap-2">
                                         {demandSkills.map(item => {
                                             const selected = isSkillSelected(item.requirement)
@@ -1590,12 +1660,11 @@ const JobseekerProfileEdit = () => {
                                                     key={item.requirement}
                                                     type="button"
                                                     onClick={() => handleSuggestedSkillClick(item.requirement, 'demand_side')}
-                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
-                                                        selected ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-100'
-                                                    }`}
+                                                    aria-pressed={selected}
+                                                    className="chip text-xs"
                                                     title={`Requested in ${item.demand_count} open job${item.demand_count > 1 ? 's' : ''}`}
                                                 >
-                                                    {selected ? <Check className="h-3.5 w-3.5" /> : <span className="text-[11px] leading-none">+</span>}
+                                                    {selected ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span className="text-[11px] leading-none" aria-hidden="true">+</span>}
                                                     {item.requirement}
                                                 </button>
                                             )
@@ -1606,26 +1675,27 @@ const JobseekerProfileEdit = () => {
 
                             {/* Custom Skills */}
                             <div>
-                                <label className="label">Additional Skills *</label>
+                                <label htmlFor="jp-new-skill" className="label">Additional Skills *</label>
                                 <div className="flex gap-2">
                                     <input
+                                        id="jp-new-skill"
                                         type="text"
                                         value={newSkill}
                                         onChange={(e) => setNewSkill(e.target.value)}
                                         onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addSkill())}
-                                        className="input-field"
+                                        className="input-field flex-1 min-w-0"
                                         placeholder="e.g. Microsoft Excel"
                                     />
-                                    <button type="button" onClick={addSkill} className="btn-secondary flex items-center gap-2">
+                                    <button type="button" onClick={addSkill} className="btn-secondary flex-shrink-0">
                                         <Plus className="w-4 h-4" /> Add
                                     </button>
                                 </div>
                                 {formData.skills.length > 0 && (
                                     <div className="flex flex-wrap gap-2 mt-3">
                                         {formData.skills.map((skill, index) => (
-                                            <span key={index} className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm flex items-center gap-2">
+                                            <span key={index} className={`${TAG_CLASS} bg-primary-50 text-primary-800 ring-primary-600/20`}>
                                                 {skill}
-                                                <button type="button" onClick={() => removeSkill(skill)} className="hover:text-primary-900">
+                                                <button type="button" onClick={() => removeSkill(skill)} className={`${TAG_REMOVE_CLASS} text-primary-700 hover:bg-primary-100 hover:text-primary-900`} aria-label={`Remove ${skill}`}>
                                                     <X className="w-4 h-4" />
                                                 </button>
                                             </span>
@@ -1636,15 +1706,15 @@ const JobseekerProfileEdit = () => {
 
                             {/* Professional Licenses */}
                             <div className="pt-4 border-t border-gray-200">
-                                <h3 className="text-lg font-semibold text-gray-800 mb-2">Professional Licenses</h3>
-                                <p className="text-sm text-gray-500 mb-4">Optional -- add up to 2 licenses.</p>
+                                <h3 className="text-lg font-semibold text-gray-900 mb-2">Professional Licenses</h3>
+                                <p className="text-sm text-gray-600 mb-4">Optional -- add up to 2 licenses.</p>
 
                                 {(formData.professional_licenses || []).map((lic, index) => (
-                                    <div key={index} className="relative p-4 bg-gray-50 rounded-xl mb-4 animate-scale-in">
-                                        <button type="button" onClick={() => removeLicense(index)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 transition-colors">
+                                    <div key={index} className="relative p-4 bg-gray-50 border border-gray-200 rounded-xl mb-4 animate-scale-in">
+                                        <button type="button" onClick={() => removeLicense(index)} className={ENTRY_REMOVE_CLASS} aria-label={`Remove license ${index + 1}`}>
                                             <X className="w-5 h-5" />
                                         </button>
-                                        <p className="text-sm font-medium text-gray-600 mb-3">License {index + 1}</p>
+                                        <p className="text-sm font-semibold text-gray-700 mb-3 pr-10">License {index + 1}</p>
                                         <div className="space-y-3">
                                             <FloatingLabelInput label="License Name (PRC)" name={`lic_name_${index}`} value={lic.name} onChange={(e) => updateLicense(index, 'name', e.target.value)} icon={Award} />
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1656,7 +1726,7 @@ const JobseekerProfileEdit = () => {
                                 ))}
 
                                 {(formData.professional_licenses || []).length < 2 && (
-                                    <button type="button" onClick={addLicense} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+                                    <button type="button" onClick={addLicense} className={ADD_ENTRY_CLASS}>
                                         <Plus className="w-4 h-4" /> Add License
                                     </button>
                                 )}
@@ -1664,7 +1734,7 @@ const JobseekerProfileEdit = () => {
 
                             {/* Civil Service Eligibility */}
                             <div className="pt-4 border-t border-gray-200">
-                                <h3 className="text-lg font-semibold text-gray-800 mb-2">Civil Service Eligibility</h3>
+                                <h3 className="text-lg font-semibold text-gray-900 mb-2">Civil Service Eligibility</h3>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <FloatingLabelInput label="Eligibility" name="civil_service_eligibility" value={formData.civil_service_eligibility} onChange={handleChange} icon={Shield} />
                                     <FloatingLabelInput label="Date Taken" name="civil_service_date" value={formData.civil_service_date} onChange={handleChange} type="date" icon={Calendar} />
@@ -1673,15 +1743,15 @@ const JobseekerProfileEdit = () => {
 
                             {/* Work Experience */}
                             <div className="pt-4 border-t border-gray-200">
-                                <h3 className="text-lg font-semibold text-gray-800 mb-2">Work Experience</h3>
-                                <p className="text-sm text-gray-500 mb-4">Optional -- add up to 5 entries. Start with the most recent.</p>
+                                <h3 className="text-lg font-semibold text-gray-900 mb-2">Work Experience</h3>
+                                <p className="text-sm text-gray-600 mb-4">Optional -- add up to 5 entries. Start with the most recent.</p>
 
                                 {(formData.work_experiences || []).map((exp, index) => (
-                                    <div key={index} className="relative p-4 bg-gray-50 rounded-xl mb-4 animate-scale-in">
-                                        <button type="button" onClick={() => removeExperience(index)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 transition-colors">
+                                    <div key={index} className="relative p-4 bg-gray-50 border border-gray-200 rounded-xl mb-4 animate-scale-in">
+                                        <button type="button" onClick={() => removeExperience(index)} className={ENTRY_REMOVE_CLASS} aria-label={`Remove experience ${index + 1}`}>
                                             <X className="w-5 h-5" />
                                         </button>
-                                        <p className="text-sm font-medium text-gray-600 mb-3">Experience {index + 1}</p>
+                                        <p className="text-sm font-semibold text-gray-700 mb-3 pr-10">Experience {index + 1}</p>
                                         <div className="space-y-3">
                                             <FloatingLabelInput label="Company Name" name={`exp_company_${index}`} value={exp.company} onChange={(e) => updateExperience(index, 'company', e.target.value)} icon={Briefcase} required />
                                             <FloatingLabelInput label="Address (City/Municipality)" name={`exp_address_${index}`} value={exp.address} onChange={(e) => updateExperience(index, 'address', e.target.value)} />
@@ -1690,9 +1760,9 @@ const JobseekerProfileEdit = () => {
                                                 const positionSkills = getSkillsForPosition(exp.position).filter(skill => !isSkillSelected(skill))
                                                 if (positionSkills.length === 0) return null
                                                 return (
-                                                    <div className="flex flex-wrap gap-1.5 -mt-1">
-                                                        <span className="inline-flex items-center text-xs text-gray-500 mr-1">
-                                                            <Sparkles className="w-3 h-3 mr-1 text-blue-500" />
+                                                    <div className="flex flex-wrap gap-2 sm:gap-1.5 -mt-1">
+                                                        <span className="inline-flex items-center text-xs text-gray-600 mr-1">
+                                                            <Sparkles className="w-3 h-3 mr-1 text-primary-600" aria-hidden="true" />
                                                             Add skills:
                                                         </span>
                                                         {positionSkills.map(skill => (
@@ -1703,7 +1773,7 @@ const JobseekerProfileEdit = () => {
                                                                     logSkillAcceptance(skill, 'ai_enrichment', inferredCategory || null, currentUser?.uid || null)
                                                                     addSuggestedSkill(skill)
                                                                 }}
-                                                                className="px-2 py-0.5 rounded-full text-xs font-medium bg-white text-blue-700 border border-blue-300 hover:bg-blue-50 transition-colors"
+                                                                className="chip text-xs min-h-[2rem] px-2.5"
                                                             >
                                                                 + {skill}
                                                             </button>
@@ -1721,7 +1791,7 @@ const JobseekerProfileEdit = () => {
                                 ))}
 
                                 {(formData.work_experiences || []).length < 5 && (
-                                    <button type="button" onClick={addExperience} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+                                    <button type="button" onClick={addExperience} className={ADD_ENTRY_CLASS}>
                                         <Plus className="w-4 h-4" /> Add Work Experience
                                     </button>
                                 )}
@@ -1734,26 +1804,27 @@ const JobseekerProfileEdit = () => {
 
                             {/* Certifications */}
                             <div>
-                                <label className="label">Certifications (Optional)</label>
+                                <label htmlFor="jp-new-cert" className="label">Certifications <span className="label-optional">(Optional)</span></label>
                                 <div className="flex gap-2">
                                     <input
+                                        id="jp-new-cert"
                                         type="text"
                                         value={newCert}
                                         onChange={(e) => setNewCert(e.target.value)}
                                         onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addCertification())}
-                                        className="input-field"
+                                        className="input-field flex-1 min-w-0"
                                         placeholder="e.g. PRC License"
                                     />
-                                    <button type="button" onClick={addCertification} className="btn-secondary flex items-center gap-2">
+                                    <button type="button" onClick={addCertification} className="btn-secondary flex-shrink-0">
                                         <Plus className="w-4 h-4" /> Add
                                     </button>
                                 </div>
                                 {formData.certifications.length > 0 && (
                                     <div className="flex flex-wrap gap-2 mt-3">
                                         {formData.certifications.map((cert, index) => (
-                                            <span key={index} className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm flex items-center gap-2">
+                                            <span key={index} className={`${TAG_CLASS} bg-emerald-50 text-emerald-800 ring-emerald-600/20`}>
                                                 {cert}
-                                                <button type="button" onClick={() => removeCertification(cert)} className="hover:text-green-900">
+                                                <button type="button" onClick={() => removeCertification(cert)} className={`${TAG_REMOVE_CLASS} text-emerald-700 hover:bg-emerald-100 hover:text-emerald-900`} aria-label={`Remove ${cert}`}>
                                                     <X className="w-4 h-4" />
                                                 </button>
                                             </span>
@@ -1768,23 +1839,24 @@ const JobseekerProfileEdit = () => {
                     {/* 6. JOB PREFERENCES */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Briefcase className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Briefcase className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Job Preferences
                         </h2>
                         <div className="space-y-4">
                             <div>
-                                <label className="label">Preferred Job Type</label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <p id="jp-job-type-label" className="label">Preferred Job Type</p>
+                                <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 sm:gap-3" role="group" aria-labelledby="jp-job-type-label">
                                     {JOB_TYPE_OPTIONS.map(type => {
                                         const isSelected = (formData.preferred_job_type || []).includes(type.id)
                                         return (
                                             <button key={type.id} type="button" onClick={() => handleJobTypeChange(type.id)}
-                                                className={`p-4 rounded-xl border-2 text-left transition-all duration-200 flex items-center gap-3 ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'}`}>
-                                                <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${isSelected ? 'border-primary-500 bg-primary-500' : 'border-gray-300'}`}>
-                                                    {isSelected && <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>}
-                                                </div>
-                                                <span className={isSelected ? 'text-primary-700 font-medium' : 'text-gray-600'}>{type.label}</span>
+                                                aria-pressed={isSelected}
+                                                className={choiceTileClass(isSelected, 'sm:p-4 text-left flex items-center gap-3')}>
+                                                <span aria-hidden="true" className={`w-[1.125rem] h-[1.125rem] flex-shrink-0 rounded-[0.3125rem] border-[1.5px] flex items-center justify-center transition-colors duration-150 ${isSelected ? 'border-primary-700 bg-primary-700' : 'border-gray-400 bg-white'}`}>
+                                                    {isSelected && <Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />}
+                                                </span>
+                                                <span className={isSelected ? 'text-primary-800 font-medium' : 'text-gray-700'}>{type.label}</span>
                                             </button>
                                         )
                                     })}
@@ -1792,8 +1864,8 @@ const JobseekerProfileEdit = () => {
                             </div>
 
                             <div>
-                                <label className="label">Preferred Occupation</label>
-                                <p className="text-sm text-gray-500 mb-2">Enter up to 3 job titles you're interested in.</p>
+                                <p className="label">Preferred Occupation</p>
+                                <p className="text-sm text-gray-600 mb-2">Enter up to 3 job titles you&apos;re interested in.</p>
                                 <div className="space-y-3">
                                     {[0, 1, 2].map(i => (
                                         <FloatingLabelInput key={i} label={`Occupation ${i + 1}`} name={`occupation_${i}`}
@@ -1803,7 +1875,7 @@ const JobseekerProfileEdit = () => {
                             </div>
 
                             <div>
-                                <label className="label flex items-center gap-2"><MapPin className="w-4 h-4" /> Preferred Work Location (Local)</label>
+                                <p className="label flex items-center gap-2"><MapPin className="w-4 h-4 text-gray-500" aria-hidden="true" /> Preferred Work Location (Local)</p>
                                 <div className="space-y-3">
                                     {[0, 1, 2].map(i => (
                                         <FloatingLabelInput key={i} label={`City/Municipality ${i + 1}`} name={`local_loc_${i}`}
@@ -1813,14 +1885,15 @@ const JobseekerProfileEdit = () => {
                             </div>
 
                             <button type="button" onClick={() => setShowOverseas(!showOverseas)}
-                                className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
-                                <Globe className="w-4 h-4" />
+                                aria-expanded={showOverseas}
+                                className={ADD_ENTRY_CLASS}>
+                                <Globe className="w-4 h-4" aria-hidden="true" />
                                 {showOverseas ? 'Hide Overseas Locations' : 'Add Overseas Locations'}
                             </button>
 
                             <AnimatedSection show={showOverseas}>
                                 <div className="mt-4">
-                                    <label className="label flex items-center gap-2"><Globe className="w-4 h-4" /> Preferred Work Location (Overseas)</label>
+                                    <p className="label flex items-center gap-2"><Globe className="w-4 h-4 text-gray-500" aria-hidden="true" /> Preferred Work Location (Overseas)</p>
                                     <div className="space-y-3">
                                         {[0, 1, 2].map(i => (
                                             <FloatingLabelInput key={i} label={`Country ${i + 1}`} name={`overseas_loc_${i}`}
@@ -1836,11 +1909,12 @@ const JobseekerProfileEdit = () => {
                             </div>
 
                             <div>
-                                <label className="label">Willing to Relocate</label>
-                                <div className="grid grid-cols-2 gap-3">
+                                <p id="jp-relocate-label" className="label">Willing to Relocate</p>
+                                <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="jp-relocate-label">
                                     {['yes', 'no'].map(val => (
                                         <button key={val} type="button" onClick={() => handleChange({ target: { name: 'willing_to_relocate', value: val } })}
-                                            className={`p-3 rounded-xl border-2 text-center transition-all duration-200 ${formData.willing_to_relocate === val ? 'border-primary-500 bg-primary-50 text-primary-700 font-medium' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
+                                            aria-pressed={formData.willing_to_relocate === val}
+                                            className={choiceTileClass(formData.willing_to_relocate === val, 'text-center')}>
                                             {val === 'yes' ? 'Yes' : 'No'}
                                         </button>
                                     ))}
@@ -1853,25 +1927,25 @@ const JobseekerProfileEdit = () => {
                     {/* 7. LANGUAGE PROFICIENCY */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Languages className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Languages className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Language Proficiency
                         </h2>
-                        <p className="text-sm text-gray-500 mb-4">Optional -- add languages you speak.</p>
+                        <p className="text-sm text-gray-600 mb-4">Optional -- add languages you speak.</p>
 
                         {(formData.languages || []).map((lang, index) => (
                             <div key={index} className="flex items-start gap-3 mb-3 animate-scale-in">
-                                <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div className="flex-1 min-w-0 grid grid-cols-1 md:grid-cols-2 gap-3">
                                     <FloatingLabelInput label="Language" name={`lang_name_${index}`} value={lang.language} onChange={(e) => updateLanguage(index, 'language', e.target.value)} required />
                                     <SearchableSelect label="Proficiency Level" name={`lang_prof_${index}`} value={lang.proficiency} onChange={(e) => updateLanguage(index, 'proficiency', e.target.value)} options={PROFICIENCY_LEVELS} required />
                                 </div>
-                                <button type="button" onClick={() => removeLanguage(index)} className="mt-3 p-1 text-gray-400 hover:text-red-500 transition-colors">
+                                <button type="button" onClick={() => removeLanguage(index)} className="btn-icon mt-1 sm:mt-2 hover:bg-danger-50 hover:text-danger-700" aria-label={`Remove language ${index + 1}`}>
                                     <X className="w-5 h-5" />
                                 </button>
                             </div>
                         ))}
 
-                        <button type="button" onClick={addLanguage} className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors">
+                        <button type="button" onClick={addLanguage} className={ADD_ENTRY_CLASS}>
                             <Plus className="w-4 h-4" /> Add Language
                         </button>
                     </div>
@@ -1880,8 +1954,8 @@ const JobseekerProfileEdit = () => {
                     {/* 8. DOCUMENTS */}
                     {/* ============================================================ */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <FileText className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <FileText className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Documents
                         </h2>
                         <p className="text-sm text-gray-600 mb-4">
@@ -1900,24 +1974,24 @@ const JobseekerProfileEdit = () => {
                             />
 
                             <div>
-                                <label className="label">Supporting Documents (Certificates)</label>
-                                <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-primary-400 transition-colors">
-                                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" multiple onChange={handleCertificateUpload} className="hidden" id="cert-upload" />
-                                    <label htmlFor="cert-upload" className="cursor-pointer">
-                                        <Award className="w-10 h-10 text-gray-400 mx-auto mb-2" />
-                                        <p className="text-sm text-gray-500">Click to upload certificates</p>
-                                        <p className="text-xs text-gray-400 mt-1">PDF, JPG, PNG -- max 2MB each</p>
+                                <p className="label">Supporting Documents (Certificates)</p>
+                                <div className="border-2 border-dashed border-gray-300 rounded-xl text-center transition-colors duration-150 hover:border-primary-400 hover:bg-primary-50/40 has-[:focus-visible]:border-primary-500 has-[:focus-visible]:bg-primary-50/40">
+                                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" multiple onChange={handleCertificateUpload} className="sr-only" id="cert-upload" aria-describedby="cert-upload-hint" />
+                                    <label htmlFor="cert-upload" className="block cursor-pointer p-4 sm:p-6">
+                                        <Award className="w-10 h-10 text-gray-400 mx-auto mb-2" aria-hidden="true" />
+                                        <span className="block text-sm font-medium text-gray-700">Click to upload certificates</span>
+                                        <span id="cert-upload-hint" className="block text-xs text-gray-600 mt-1">PDF, JPG, PNG -- max 2MB each</span>
                                     </label>
                                 </div>
                                 {(formData.certificate_urls || []).length > 0 && (
-                                    <div className="mt-3 space-y-2">
+                                    <ul className="mt-3 space-y-2">
                                         {formData.certificate_urls.map((file, i) => (
-                                            <div key={i} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
-                                                <span className="text-sm text-gray-700 truncate">{file.name}</span>
-                                                <button type="button" onClick={() => removeCertificateFile(i)} className="text-gray-400 hover:text-red-500"><X className="w-4 h-4" /></button>
-                                            </div>
+                                            <li key={i} className="flex items-center justify-between gap-2 pl-3 pr-1 py-1 bg-gray-50 border border-gray-200 rounded-lg">
+                                                <span className="text-sm text-gray-800 truncate min-w-0">{file.name}</span>
+                                                <button type="button" onClick={() => removeCertificateFile(i)} className="btn-icon-sm hover:bg-danger-50 hover:text-danger-700" aria-label={`Remove ${file.name || 'certificate'}`}><X className="w-4 h-4" /></button>
+                                            </li>
                                         ))}
-                                    </div>
+                                    </ul>
                                 )}
                             </div>
                         </div>
@@ -1931,7 +2005,7 @@ const JobseekerProfileEdit = () => {
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex gap-3 pt-4">
+                    <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4">
                         <button
                             type="button"
                             onClick={() => navigate('/dashboard')}
@@ -1942,7 +2016,8 @@ const JobseekerProfileEdit = () => {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="btn-primary flex-1 flex items-center justify-center gap-2"
+                            aria-busy={loading}
+                            className="btn-primary flex-1"
                         >
                             {loading ? (
                                 <>

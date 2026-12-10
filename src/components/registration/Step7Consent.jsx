@@ -12,13 +12,13 @@ const CONSENT_ITEMS = [
 function SummarySection({ title, children, defaultOpen = false }) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden">
-      <button type="button" onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-        <span className="font-medium text-sm text-gray-700">{title}</span>
-        {isOpen ? <ChevronUp className="w-4 h-4 text-gray-500" /> : <ChevronDown className="w-4 h-4 text-gray-500" />}
+    <div className="border border-gray-200 rounded-xl overflow-hidden bg-white">
+      <button type="button" onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen}
+        className="w-full flex items-center justify-between gap-3 min-h-[2.75rem] px-3.5 py-2.5 bg-white hover:bg-gray-50 transition-colors duration-150 text-left">
+        <span className="font-medium text-sm text-gray-800 min-w-0">{title}</span>
+        {isOpen ? <ChevronUp className="w-4 h-4 shrink-0 text-gray-500" aria-hidden="true" /> : <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" aria-hidden="true" />}
       </button>
-      {isOpen && <div className="p-3 text-sm text-gray-600 space-y-1">{children}</div>}
+      {isOpen && <div className="px-3.5 pb-3 pt-1 text-sm text-gray-700 space-y-1">{children}</div>}
     </div>
   )
 }
@@ -30,21 +30,27 @@ function Step7Consent({ formData, handleChange, errors = {} }) {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4 bg-gray-50 p-6 rounded-xl">
-        <h3 className="text-lg font-semibold text-gray-800 mb-2">Consent & Authorization</h3>
+      <fieldset className="rounded-xl border border-gray-200 bg-gray-50 p-4 sm:p-6" aria-labelledby="step7-consent-title" aria-describedby={errors.consent ? 'step7-consent-error' : undefined}>
+        <h3 id="step7-consent-title" className="text-lg font-semibold text-gray-900 mb-2">Consent & Authorization</h3>
         {CONSENT_ITEMS.map(item => (
-          <label key={item.key} className="flex items-start gap-3 cursor-pointer">
+          <label key={item.key} className="choice">
             <input type="checkbox" name={item.key} checked={formData[item.key] || false} onChange={handleChange}
-              className="mt-1 w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-            <span className="text-sm text-gray-700 leading-relaxed">{item.label}</span>
+              aria-invalid={errors.consent && !formData[item.key] ? 'true' : undefined}
+              className="checkbox" />
+            <span className="text-sm text-gray-800 leading-6">{item.label}</span>
           </label>
         ))}
-        {errors.consent && <p className="text-sm text-red-500">{errors.consent}</p>}
-      </div>
+        {errors.consent && (
+          <p id="step7-consent-error" className="field-error">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+            {errors.consent}
+          </p>
+        )}
+      </fieldset>
 
-      <div className="bg-primary-50 border border-primary-200 rounded-xl p-6">
+      <div className="bg-primary-50/60 border border-primary-100 rounded-xl p-4 sm:p-6">
         <h3 className="font-semibold text-primary-900 mb-3 flex items-center gap-2">
-          <CheckCircle className="w-5 h-5 text-primary-600" /> Registration Summary
+          <CheckCircle className="w-5 h-5 text-primary-700" aria-hidden="true" /> Registration Summary
         </h3>
         <div className="space-y-2">
           <SummarySection title="Personal Information" defaultOpen>
@@ -87,12 +93,10 @@ function Step7Consent({ formData, handleChange, errors = {} }) {
         </div>
       </div>
 
-      <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
-        <div className="flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
-          <div className="text-sm text-yellow-800">
-            <p>After submitting, your account will be in <strong>pending status</strong>. <strong>PESO personnel will review</strong> your registration and may contact you for verification.</p>
-          </div>
+      <div className="alert-warning">
+        <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" aria-hidden="true" />
+        <div className="min-w-0">
+          <p>After submitting, your account will be in <strong>pending status</strong>. <strong>PESO personnel will review</strong> your registration and may contact you for verification.</p>
         </div>
       </div>
     </div>

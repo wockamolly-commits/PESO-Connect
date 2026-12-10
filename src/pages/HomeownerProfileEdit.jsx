@@ -121,10 +121,10 @@ const HomeownerProfileEdit = () => {
     ]
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 py-12 px-4">
+        <div className="min-h-screen py-6 sm:py-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-3xl mx-auto">
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold gradient-text mb-2">Edit Your Profile</h1>
+                <div className="text-center mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 mb-2">Edit Your Profile</h1>
                     <p className="text-gray-600 mb-6">Keep your information up to date</p>
                     <ProfilePhotoUpload
                         name={formData.full_name}
@@ -142,66 +142,68 @@ const HomeownerProfileEdit = () => {
                 </div>
 
                 {error && (
-                    <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3">
-                        <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-                        <p className="text-red-700 text-sm">{error}</p>
+                    <div className="alert-error mb-6" role="alert">
+                        <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                        <p>{error}</p>
                     </div>
                 )}
                 {success && (
-                    <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-xl flex items-start gap-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                        <p className="text-green-700 text-sm">{success}</p>
+                    <div className="alert-success mb-6" role="status">
+                        <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                        <p>{success}</p>
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="card space-y-8">
+                <form onSubmit={handleSubmit} className="card space-y-6 sm:space-y-8">
                     {/* Personal Information */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <User className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <User className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Personal Information
                         </h2>
                         <div className="grid md:grid-cols-2 gap-4">
                             <div className="md:col-span-2">
-                                <label className="label">Full Name *</label>
-                                <input type="text" name="full_name" value={formData.full_name} onChange={handleChange} className="input-field" required />
+                                <label htmlFor="ho-full-name" className="label">Full Name *</label>
+                                <input id="ho-full-name" type="text" name="full_name" value={formData.full_name} onChange={handleChange} className="input-field" required />
                             </div>
                             <div>
-                                <label className="label">Contact Number</label>
-                                <input type="tel" name="contact_number" value={formData.contact_number} onChange={handleChange} className="input-field" placeholder="09XX XXX XXXX" />
+                                <label htmlFor="ho-contact-number" className="label">Contact Number</label>
+                                <input id="ho-contact-number" type="tel" name="contact_number" value={formData.contact_number} onChange={handleChange} className="input-field" placeholder="09XX XXX XXXX" />
                             </div>
                         </div>
                     </div>
 
                     {/* Address */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Home className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Home className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Address
                         </h2>
                         <div className="grid md:grid-cols-3 gap-4">
                             <div>
-                                <label className="label">Barangay</label>
-                                <input type="text" name="barangay" value={formData.barangay} onChange={handleChange} className="input-field" />
+                                <label htmlFor="ho-barangay" className="label">Barangay</label>
+                                <input id="ho-barangay" type="text" name="barangay" value={formData.barangay} onChange={handleChange} className="input-field" />
                             </div>
                             <div>
-                                <label className="label">City</label>
-                                <input type="text" name="city" value={formData.city} onChange={handleChange} className="input-field" />
+                                <label htmlFor="ho-city" className="label">City</label>
+                                <input id="ho-city" type="text" name="city" value={formData.city} onChange={handleChange} className="input-field" />
                             </div>
                             <div>
-                                <label className="label">Province</label>
-                                <input type="text" name="province" value={formData.province} onChange={handleChange} className="input-field" />
+                                <label htmlFor="ho-province" className="label">Province</label>
+                                <input id="ho-province" type="text" name="province" value={formData.province} onChange={handleChange} className="input-field" />
                             </div>
                         </div>
                     </div>
 
                     {/* Bio */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <FileText className="w-5 h-5 text-primary-600" />
+                        <h2 id="ho-bio-heading" className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <FileText className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             About You
                         </h2>
                         <textarea
+                            id="ho-bio"
+                            aria-labelledby="ho-bio-heading"
                             name="bio"
                             value={formData.bio}
                             onChange={handleChange}
@@ -213,8 +215,8 @@ const HomeownerProfileEdit = () => {
 
                     {/* Service Preferences */}
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4">Service Preferences</h2>
-                        <p className="text-sm text-gray-500 mb-3">What kind of services are you looking for?</p>
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4">Service Preferences</h2>
+                        <p id="ho-services-hint" className="text-sm text-gray-600 mb-3">What kind of services are you looking for?</p>
 
                         <div className="flex gap-2 mb-3">
                             <input
@@ -222,10 +224,12 @@ const HomeownerProfileEdit = () => {
                                 value={newService}
                                 onChange={(e) => setNewService(e.target.value)}
                                 onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addService())}
-                                className="input-field flex-1"
+                                className="input-field flex-1 min-w-0"
                                 placeholder="e.g. House Cleaning"
+                                aria-label="Add a service preference"
+                                aria-describedby="ho-services-hint"
                             />
-                            <button type="button" onClick={addService} className="btn-secondary flex items-center gap-2">
+                            <button type="button" onClick={addService} className="btn-secondary flex-shrink-0">
                                 <Plus className="w-4 h-4" /> Add
                             </button>
                         </div>
@@ -242,7 +246,7 @@ const HomeownerProfileEdit = () => {
                                             ...prev,
                                             service_preferences: [...prev.service_preferences, suggestion]
                                         }))}
-                                        className="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-sm hover:bg-primary-100 hover:text-primary-700 transition-colors"
+                                        className="chip"
                                     >
                                         + {suggestion}
                                     </button>
@@ -252,9 +256,9 @@ const HomeownerProfileEdit = () => {
                         {formData.service_preferences.length > 0 && (
                             <div className="flex flex-wrap gap-2">
                                 {formData.service_preferences.map((service, index) => (
-                                    <span key={index} className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm flex items-center gap-2">
+                                    <span key={index} className="inline-flex items-center gap-1 max-w-full break-words pl-3 pr-1 py-0.5 rounded-full bg-primary-50 text-primary-800 ring-1 ring-inset ring-primary-600/20 text-sm font-medium">
                                         {service}
-                                        <button type="button" onClick={() => removeService(service)} className="hover:text-primary-900">
+                                        <button type="button" onClick={() => removeService(service)} className="btn-icon-sm w-7 h-7 rounded-full text-primary-700 hover:bg-primary-100 hover:text-primary-900" aria-label={`Remove ${service}`}>
                                             <X className="w-4 h-4" />
                                         </button>
                                     </span>
@@ -264,11 +268,11 @@ const HomeownerProfileEdit = () => {
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex gap-3 pt-4">
+                    <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4">
                         <button type="button" onClick={() => navigate('/dashboard')} className="btn-secondary flex-1">
                             Cancel
                         </button>
-                        <button type="submit" disabled={loading} className="btn-primary flex-1 flex items-center justify-center gap-2">
+                        <button type="submit" disabled={loading} aria-busy={loading} className="btn-primary flex-1">
                             {loading ? (
                                 <><Loader2 className="w-5 h-5 animate-spin" /> Saving...</>
                             ) : (

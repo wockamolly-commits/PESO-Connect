@@ -1,0 +1,159 @@
+[
+  {
+    "typed": "San Carlos City Technical School",
+    "action": "unverified",
+    "reason": "Checked against official listings and could not be confirmed; not linked to any similar-looking directory row."
+  },
+  {
+    "typed": "CPSU - DJVV Campus",
+    "action": "unverified",
+    "reason": "Checked against official listings and could not be confirmed; not linked to any similar-looking directory row."
+  },
+  {
+    "typed": "University of Negros Occidental - Recoletos",
+    "action": "link",
+    "name": "University of Negros Occidental-Recoletos",
+    "province": "Negros Occidental",
+    "city": "Bacolod City"
+  },
+  {
+    "typed": "Central Philippines State University",
+    "action": "unverified",
+    "reason": "No campus named; the directory lists several campuses (Main Campus in Kabankalan City, Candoni, Cauayan, Hinigaran, Hinoba-an, Ilog, Moises Padilla, San Carlos City, Sipalay City, Victorias City)."
+  },
+  {
+    "typed": "(blank)",
+    "action": "unverified",
+    "reason": "No school typed."
+  },
+  {
+    "typed": "Asian college of technology",
+    "action": "unverified",
+    "reason": "No location named; the directory lists two Cebu City rows for this institution (Asian College of Technology and Asian College of Technology International Educational Foundation) and it has campuses elsewhere."
+  },
+  {
+    "typed": "Binalatongan Community College",
+    "action": "link",
+    "name": "Binalatongan Community College",
+    "province": "Pangasinan",
+    "city": "San Carlos City"
+  },
+  {
+    "typed": "Capital University Cagayan de Oro City",
+    "action": "unverified",
+    "reason": "Spelling differs from the directory row Capitol University (Cagayan De Oro City, Misamis Oriental); an admin should confirm before linking."
+  },
+  {
+    "typed": "Caraga State University",
+    "action": "unverified",
+    "reason": "No campus named; the directory lists Main Campus (Butuan City) and Cabadbaran Campus (Cabadbaran City)."
+  },
+  {
+    "typed": "Carlos Hilado Memorial State University",
+    "action": "unverified",
+    "reason": "No campus named; the directory lists Main, Alijis and Bacolod Campus (Talisay City) and College of Fisheries-Binalbagan (Binalbagan)."
+  },
+  {
+    "typed": "Central Negros College",
+    "action": "unverified",
+    "reason": "Checked against official listings and could not be confirmed; not linked to any similar-looking directory row."
+  },
+  {
+    "typed": "Central Philippine State University",
+    "action": "unverified",
+    "reason": "Spelling differs from Central Philippines State University and no campus is named; the directory lists several campuses."
+  },
+  {
+    "typed": "Central Philippine State University - San Carlos Campus",
+    "action": "link",
+    "name": "Central Philippines State University - San Carlos Campus",
+    "province": "Negros Occidental",
+    "city": "San Carlos City"
+  },
+  {
+    "typed": "Codcod National High School",
+    "action": "unverified",
+    "reason": "Checked against official listings and could not be confirmed; not linked to any similar-looking directory row."
+  },
+  {
+    "typed": "Colegio de Sta. Rita",
+    "action": "unverified",
+    "reason": "Typed name abbreviates Santa and omits \"de San Carlos\" and the location; the likely directory row is Colegio De Santa Rita De San Carlos (San Carlos City) but an admin should confirm."
+  },
+  {
+    "typed": "College graduate",
+    "action": "unverified",
+    "reason": "Not a school name."
+  },
+  {
+    "typed": "Julio Ledesma National High School",
+    "action": "link",
+    "name": "Julio Ledesma National High School",
+    "province": "Negros Occidental",
+    "city": "San Carlos City"
+  },
+  {
+    "typed": "La Consolacion College - Bacolod",
+    "action": "link",
+    "name": "La Consolacion College-Bacolod",
+    "province": "Negros Occidental",
+    "city": "Bacolod City"
+  },
+  {
+    "typed": "Mansilingan Agro Industrial bacolod city",
+    "action": "unverified",
+    "reason": "Typed name omits the school type; the likely directory row is Mansilingan Agro Industrial High School (Bacolod City) but an admin should confirm."
+  },
+  {
+    "typed": "Punao National High School",
+    "action": "unverified",
+    "reason": "Checked against official listings and could not be confirmed; not linked to any similar-looking directory row."
+  },
+  {
+    "typed": "San Carlos College",
+    "action": "unverified",
+    "reason": "No location named; the directory row San Carlos College is in San Carlos City, Pangasinan, and the typed name could equally mean another San Carlos."
+  },
+  {
+    "typed": "San Carlos National High School",
+    "action": "unverified",
+    "reason": "Checked against official listings and could not be confirmed; not linked to any similar-looking directory row."
+  },
+  {
+    "typed": "St. Paul University Dumaguete",
+    "action": "link",
+    "name": "St. Paul University Dumaguete",
+    "province": "Negros Oriental",
+    "city": "Dumaguete City"
+  },
+  {
+    "typed": "Tañon College",
+    "action": "link",
+    "name": "Tañon College",
+    "province": "Negros Occidental",
+    "city": "San Carlos City"
+  },
+  {
+    "typed": "University of St. La Salle",
+    "action": "unverified",
+    "reason": "The directory holds more than one row for this institution (University of Saint La Salle, tertiary, Bacolod City; University of St. La Salle, Inc., TESDA, Bacolod City and Victorias City); an admin should pick the right one."
+  },
+  {
+    "typed": "University of the Philippines Diliman",
+    "action": "link",
+    "name": "University of the Philippines-Diliman",
+    "province": "Metro Manila",
+    "city": "Quezon City",
+    "note": "Kept as a link on purpose: Diliman is itself the campus; the Pampanga and Olongapo City extension rows carry their own names."
+  },
+  {
+    "typed": "University of the Philippines Visayas",
+    "action": "unverified",
+    "reason": "No campus named; the directory holds two rows for this institution: University of The Philippines-Visayas (Miagao, Iloilo) and University of the Philippines in the Visayas Tacloban College (Tacloban City, Leyte)."
+  },
+  {
+    "typed": "West Visayas State University",
+    "action": "unverified",
+    "reason": "No campus named; the directory lists Main (Iloilo City) and the Calinog, Janiuay, Lambunao, Pototan and Himamaylan campuses."
+  }
+]

@@ -96,7 +96,7 @@ openai_api_key = "env(OPENAI_API_KEY)"
 
 # Email testing server. Emails sent with the local dev setup are not actually sent - rather, they
 # are monitored, and you can view the emails that would have been sent from the web interface.
-[inbucket]
+[local_smtp]
 enabled = true
 # Port to use for the email testing server web interface.
 port = 54324
@@ -368,7 +368,32 @@ verify_jwt = true
 [functions.ai-json]
 verify_jwt = true
 
+[functions.verify-school]
+verify_jwt = true
+
 [functions.suggest-job-skills]
+verify_jwt = false
+
+[functions.kyc-verify]
+verify_jwt = true
+
+[functions.kyc-admin-files]
+verify_jwt = true
+
+[functions.kyc-purge-images]
+# false on purpose: the function checks the service role key itself (constant time);
+# the platform JWT check rejects the new sb_secret_ keys.
+verify_jwt = false
+
+[functions.annual-verification-reset]
+# false on purpose: the function compares the bearer token with the server key
+# itself (constant time); the platform JWT check rejects the new sb_secret_ keys.
+verify_jwt = false
+
+[functions.send-notification-email]
+# false on purpose: the notifications webhook authenticates with the
+# x-webhook-secret header (no JWT), and service-role callers are checked by the
+# function itself (constant time). Browser / end-user calls are refused.
 verify_jwt = false
 
 [edge_runtime]

@@ -2,100 +2,613 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   PESO Connect design system: foundations
+   One light surface, PESO blue for action and selection, gold for
+   highlights only. Every control shares the same radius, border weight,
+   focus ring and motion curve. See DESIGN.md for usage.
+   ========================================================================== */
+
+:root {
+  --peso-surface: #f5f7fa;          /* page */
+  --peso-ink: #111827;              /* gray-900 */
+  --peso-focus: #3a6bb9;            /* primary-500 */
+  --peso-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: light;
+}
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Thin, palette-tinted scrollbars instead of the platform default. */
+  scrollbar-color: #c5ccd6 transparent;
+}
+
 body {
   font-family: 'Inter', system-ui, sans-serif;
-  background: linear-gradient(135deg, #f8fafc 0%, #e8eef7 50%, #fff9e6 100%);
+  background: var(--peso-surface);
+  color: var(--peso-ink);
   min-height: 100vh;
+  min-height: 100dvh;
+  /* Safety net only: pages must not rely on this to hide overflow.
+     `clip` (unlike `hidden`) does not create a scroll container, so
+     position: sticky keeps working. */
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+/* Remove the 300ms tap delay and double-tap zoom on controls. */
+a, button, [role="button"], input, select, textarea, label {
+  touch-action: manipulation;
+}
+
+/* Native controls that are not restyled still pick up the brand colour. */
+input, textarea, select, progress, meter {
+  accent-color: #1e4a82; /* primary-700 */
+}
+
+input, textarea, [contenteditable="true"] {
+  caret-color: #2c5a9e; /* primary-600 */
+}
+
+/* Long unbroken strings (emails, URLs, IDs) must wrap instead of
+   pushing the layout wider than the screen. */
+p, li, dd, h1, h2, h3, h4 {
+  overflow-wrap: anywhere;
+}
+
+img, video, canvas, svg {
+  max-width: 100%;
+}
+
+/* Figures in tables line up. */
+table, .tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: #c5d4eb; /* primary-100 */
+  color: #0c2a4d;      /* primary-900 */
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c5ccd6;
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #9aa4b2;
+}
+
+/* One focus ring for everything that can take keyboard focus. Mouse
+   clicks don't show it (focus-visible); keyboard and switch users do. */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible,
+input[type="file"]:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="option"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[role="switch"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--peso-focus);
+  outline-offset: 2px;
+}
+
+/* On dark brand surfaces the blue ring disappears: use white. */
+.on-dark {
+  --peso-focus: #ffffff;
+}
+
+/* Native date / time pickers: keep the OS picker (phones get the wheel),
+   but draw the field and its icon in the system style. */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="month"] {
+  min-height: 2.75rem;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0.25rem;
+  margin-right: -0.25rem;
+  border-radius: 0.375rem;
+  opacity: 0.7;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%231e4a82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E") center / 1.125rem no-repeat;
+  transition: opacity 150ms, background-color 150ms;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
+input[type="month"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: #e8eef7; /* primary-50 */
+}
+
+input[type="date"]::-webkit-datetime-edit,
+input[type="datetime-local"]::-webkit-datetime-edit {
+  padding: 0;
+}
+
+input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+
+input[type="date"]:invalid::-webkit-datetime-edit,
+input[type="date"][value=""]::-webkit-datetime-edit {
+  color: #6b7280; /* gray-500: reads as a placeholder until a date is set */
+}
+
+/* Number spinners add noise to money and count fields. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
 }
 
 @layer components {
+  /* ------------------------------------------------------------------
+     Buttons
+     .btn-primary   main action of a view (one per area)
+     .btn-secondary alternative / cancel
+     .btn-ghost     low-emphasis, toolbars, inline actions
+     .btn-danger    destructive confirm
+     .btn-danger-soft destructive trigger that opens a confirm
+     .btn-accent    gold highlight (rare: featured / celebratory)
+     .btn-icon      icon-only square (needs aria-label)
+     Sizes: default 44px, .btn-sm 36px (44px on touch), .btn-lg 48px
+     Loading: set aria-busy="true" and disable the button.
+     ------------------------------------------------------------------ */
+  .btn {
+    @apply relative inline-flex items-center justify-center gap-2 min-h-[2.75rem] px-4 py-2
+      rounded-control border border-transparent
+      text-[0.9375rem] font-semibold leading-5 tracking-[-0.005em] whitespace-nowrap select-none
+      transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out-quart
+      active:scale-[0.98]
+      disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100
+      aria-disabled:cursor-not-allowed aria-disabled:opacity-50;
+  }
+
+  .btn[aria-busy="true"] {
+    @apply cursor-progress;
+  }
+
+  .btn-sm {
+    @apply min-h-[2.25rem] px-3 py-1.5 text-sm gap-1.5;
+  }
+
+  .btn-lg {
+    @apply min-h-[3rem] px-6 py-3 text-base;
+  }
+
   .btn-primary {
-    @apply bg-gradient-to-r from-primary-600 to-primary-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-primary-500/25 hover:shadow-xl hover:shadow-primary-500/30 transform hover:-translate-y-0.5 transition-all duration-300;
+    @apply btn bg-primary-700 text-white shadow-control
+      hover:bg-primary-800
+      active:bg-primary-900
+      disabled:hover:bg-primary-700;
   }
 
   .btn-secondary {
-    @apply bg-white text-primary-700 px-6 py-3 rounded-xl font-semibold border-2 border-primary-200 hover:bg-primary-50 hover:border-primary-300 transition-all duration-300;
+    @apply btn bg-white text-gray-800 border-gray-300 shadow-xs
+      hover:bg-gray-50 hover:border-gray-400 hover:text-gray-900
+      active:bg-gray-100
+      disabled:hover:bg-white disabled:hover:border-gray-300;
+  }
+
+  .btn-ghost {
+    @apply btn text-primary-700
+      hover:bg-primary-50 hover:text-primary-800
+      active:bg-primary-100
+      disabled:hover:bg-transparent;
+  }
+
+  .btn-danger {
+    @apply btn bg-danger-600 text-white shadow-control
+      hover:bg-danger-700
+      active:bg-danger-800
+      disabled:hover:bg-danger-600;
+  }
+
+  .btn-danger-soft {
+    @apply btn bg-white text-danger-700 border-danger-200 shadow-xs
+      hover:bg-danger-50 hover:border-danger-300
+      active:bg-danger-100
+      disabled:hover:bg-white;
+  }
+
+  .btn-success {
+    @apply btn bg-emerald-600 text-white shadow-control
+      hover:bg-emerald-700
+      active:bg-emerald-800
+      disabled:hover:bg-emerald-600;
   }
 
   .btn-accent {
-    @apply bg-gradient-to-r from-accent-500 to-accent-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-accent-500/25 hover:shadow-xl hover:shadow-accent-500/30 transform hover:-translate-y-0.5 transition-all duration-300;
+    @apply btn bg-accent-400 text-primary-900 shadow-control
+      hover:bg-accent-300
+      active:bg-accent-500
+      disabled:hover:bg-accent-400;
   }
 
-  .card {
-    @apply bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl shadow-gray-200/50 border border-white/50 p-6 transition-all duration-300 hover:shadow-2xl overflow-visible;
+  /* Secondary action on a dark brand surface (hero, banners). Put the
+     surface in .on-dark so focus rings switch to white. */
+  .btn-on-dark {
+    @apply btn bg-transparent text-white border-white/50
+      hover:bg-white/10 hover:border-white
+      active:bg-white/15;
   }
 
-  .card-hover {
-    @apply hover:-translate-y-1 hover:shadow-2xl hover:shadow-primary-100;
+  .btn-icon {
+    @apply relative inline-flex items-center justify-center shrink-0 w-10 h-10 rounded-control
+      text-gray-500 transition-colors duration-150
+      hover:bg-gray-100 hover:text-gray-900
+      active:bg-gray-200
+      disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent;
+  }
+
+  .btn-icon-sm {
+    @apply btn-icon w-8 h-8 rounded-lg;
+  }
+
+  /* Text link styled action (inside sentences, "Forgot password?") */
+  .link {
+    @apply font-medium text-primary-700 underline-offset-[3px] decoration-primary-300
+      hover:underline hover:text-primary-800 transition-colors duration-150 rounded-sm;
+  }
+
+  /* ------------------------------------------------------------------
+     Form fields
+     .label        field label (pair with htmlFor)
+     .input-field  text, email, password, number, date, search
+     .textarea     multi-line (or .input-field on a textarea)
+     .input-select native <select> where the custom <Select> can't be used
+     .field-hint / .field-error  text under a field
+     Error state: aria-invalid="true" on the control.
+     ------------------------------------------------------------------ */
+  .label {
+    @apply block text-sm font-medium text-gray-800 mb-1.5;
+  }
+
+  .label-optional {
+    @apply font-normal text-gray-500;
   }
 
   .input-field {
-    @apply w-full px-4 py-3 rounded-xl border-2 border-gray-200 bg-white/50 focus:border-primary-400 focus:ring-4 focus:ring-primary-100 outline-none transition-all duration-300 placeholder-gray-400;
+    @apply block w-full min-h-[2.75rem] px-3.5 py-2.5 rounded-control
+      border border-gray-300 bg-white text-gray-900 shadow-xs
+      text-base sm:text-[0.9375rem] leading-6
+      placeholder:text-gray-500
+      outline-none transition-[border-color,box-shadow,background-color] duration-150
+      hover:border-gray-400
+      focus:border-primary-500 focus:ring-[3px] focus:ring-primary-500/20 focus:hover:border-primary-500
+      disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 disabled:hover:border-gray-300
+      read-only:bg-gray-50
+      aria-[invalid=true]:border-danger-500 aria-[invalid=true]:focus:ring-danger-500/20;
+  }
+
+  .textarea {
+    @apply input-field min-h-[6rem] resize-y;
+  }
+
+  /* :where() keeps this at class specificity so utilities (min-h-*, resize-none) can override it. */
+  :where(textarea).input-field {
+    min-height: 6rem;
+    resize: vertical;
   }
 
   .input-select {
-    @apply w-full px-4 py-3 pr-10 rounded-xl border-2 border-gray-200 bg-white/50
-      focus:border-primary-400 focus:ring-4 focus:ring-primary-100
-      outline-none transition-all duration-300 placeholder-gray-400
-      appearance-none cursor-pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    @apply input-field pr-10 appearance-none cursor-pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 12px center;
-    background-size: 16px;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
   }
 
-  .input-select-dark {
-    @apply w-full px-3 py-2 pr-10 bg-slate-800 border border-slate-700 rounded-lg
-      text-slate-200 text-sm
-      focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20
-      outline-none transition-all duration-300
-      appearance-none cursor-pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  .field-hint {
+    @apply mt-1.5 text-sm text-gray-600;
+  }
+
+  .field-error {
+    @apply mt-1.5 flex items-start gap-1.5 text-sm font-medium text-danger-700;
+  }
+
+  /* An input with a leading icon: wrap in .input-group, put the icon in
+     .input-icon and give the input pl-10. */
+  .input-group {
+    @apply relative;
+  }
+
+  .input-icon {
+    @apply pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-[1.125rem] h-[1.125rem] text-gray-500;
+  }
+
+  .file-input {
+    @apply block w-full text-sm text-gray-600 cursor-pointer
+      file:mr-3 file:inline-flex file:min-h-[2.5rem] file:cursor-pointer file:rounded-control
+      file:border file:border-solid file:border-gray-300 file:bg-white file:px-3.5 file:py-2
+      file:text-sm file:font-semibold file:text-gray-800 file:shadow-xs
+      file:transition-colors hover:file:bg-gray-50 hover:file:border-gray-400;
+  }
+
+  /* ------------------------------------------------------------------
+     Choice controls (native inputs, restyled: handlers stay as they are)
+     <input type="checkbox" className="checkbox">
+     <input type="radio" className="radio">
+     <input type="checkbox" role="switch" className="switch">
+     Wrap with <label className="choice"> for a 44px touch row.
+     ------------------------------------------------------------------ */
+  .checkbox,
+  .radio {
+    @apply relative shrink-0 w-[1.125rem] h-[1.125rem] mt-[0.1875rem] appearance-none cursor-pointer
+      border-[1.5px] border-gray-400 bg-white
+      transition-[background-color,border-color,box-shadow] duration-150
+      hover:border-primary-500
+      checked:border-primary-700 checked:bg-primary-700 checked:hover:border-primary-800 checked:hover:bg-primary-800
+      disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-gray-400
+      aria-[invalid=true]:border-danger-500;
     background-repeat: no-repeat;
-    background-position: right 12px center;
-    background-size: 16px;
+    background-position: center;
   }
 
-  .label {
-    @apply block text-sm font-medium text-gray-700 mb-2;
+  .checkbox {
+    @apply rounded-[0.3125rem];
   }
 
-  .badge {
-    @apply inline-flex items-center px-3 py-1 rounded-full text-sm font-medium;
+  .checkbox:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+    background-size: 0.875rem;
   }
 
-  .badge-success {
-    @apply bg-green-100 text-green-800;
+  .checkbox:indeterminate {
+    @apply border-primary-700 bg-primary-700;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.25' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+    background-size: 0.875rem;
   }
 
-  .badge-warning {
-    @apply bg-yellow-100 text-yellow-800;
+  .radio {
+    @apply rounded-full;
   }
 
-  .badge-error {
-    @apply bg-red-100 text-red-800;
+  .radio:checked {
+    background-image: radial-gradient(circle, #fff 0 0.1875rem, transparent 0.21875rem);
   }
 
-  .badge-info {
-    @apply bg-blue-100 text-blue-800;
+  .switch {
+    @apply relative shrink-0 w-11 h-6 appearance-none cursor-pointer rounded-full
+      bg-gray-300 transition-[background-color,background-position] duration-200 ease-out-quart
+      hover:bg-gray-400
+      checked:bg-primary-700 checked:hover:bg-primary-800
+      disabled:cursor-not-allowed disabled:opacity-50;
+    background-image: radial-gradient(circle, #fff 0 0.5625rem, rgb(16 24 40 / 0.12) 0.59375rem, transparent 0.65625rem);
+    background-size: 1.5rem 1.5rem;
+    background-repeat: no-repeat;
+    background-position: 0 center;
   }
 
-  .gradient-text {
-    @apply bg-gradient-to-r from-primary-600 to-primary-800 bg-clip-text text-transparent;
+  .switch:checked {
+    background-position: 1.25rem center;
   }
 
-  .section-title {
-    @apply text-3xl font-bold gradient-text mb-6;
+  .choice {
+    @apply flex items-start gap-3 min-h-[2.75rem] py-2.5 cursor-pointer text-[0.9375rem] leading-6 text-gray-800;
+  }
+
+  .choice:has(input:disabled) {
+    @apply cursor-not-allowed text-gray-500;
+  }
+
+  /* A selectable card (radio / checkbox options shown as tiles). Put the
+     input inside; the card picks up its checked state. */
+  .choice-card {
+    @apply flex items-start gap-3 p-4 rounded-xl border border-gray-300 bg-white cursor-pointer
+      transition-[border-color,background-color,box-shadow] duration-150
+      hover:border-gray-400;
+  }
+
+  .choice-card:has(input:checked) {
+    @apply border-primary-600 bg-primary-50/60 ring-1 ring-primary-600;
+  }
+
+  .choice-card:has(input:focus-visible) {
+    @apply outline outline-2 outline-offset-2 outline-primary-500;
+  }
+
+  /* ------------------------------------------------------------------
+     Surfaces
+     ------------------------------------------------------------------ */
+  .card {
+    @apply bg-white rounded-2xl border border-gray-200/80 shadow-card p-4 sm:p-6 overflow-visible;
+  }
+
+  /* Interactive card (whole card is a link / button) */
+  .card-hover {
+    @apply transition-[border-color,box-shadow,transform] duration-200 ease-out-quart
+      hover:border-gray-300 hover:shadow-raised hover:-translate-y-px;
   }
 
   .glass {
-    @apply bg-white/70 backdrop-blur-md border border-white/50;
+    @apply bg-white border border-gray-200/80;
+  }
+
+  .divider {
+    @apply border-t border-gray-200;
+  }
+
+  /* Dropdown / popover menus (user menu, row actions, notifications) */
+  .menu-panel {
+    @apply bg-white rounded-xl border border-gray-200 shadow-popover p-1 animate-pop-in;
+  }
+
+  .menu-item {
+    @apply flex w-full items-center gap-2.5 min-h-[2.5rem] px-3 py-2 rounded-lg text-left
+      text-sm font-medium text-gray-700 transition-colors duration-100
+      hover:bg-gray-100 hover:text-gray-900
+      focus-visible:bg-gray-100 focus-visible:outline-none
+      disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .menu-item-danger {
+    @apply menu-item text-danger-700 hover:bg-danger-50 hover:text-danger-800 focus-visible:bg-danger-50;
+  }
+
+  .menu-separator {
+    @apply my-1 h-px bg-gray-200;
+  }
+
+  /* Modal (prefer the <Modal> component, which handles focus and Escape) */
+  .modal-backdrop {
+    @apply fixed inset-0 z-modal bg-gray-950/50 animate-fade-in;
+  }
+
+  .modal-panel {
+    @apply relative w-full bg-white shadow-overlay
+      rounded-t-2xl sm:rounded-2xl
+      max-h-[92dvh] sm:max-h-[88dvh] flex flex-col
+      animate-sheet-up sm:animate-dialog-in;
+  }
+
+  .modal-header {
+    @apply flex items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6 sm:pt-6;
+  }
+
+  .modal-title {
+    @apply text-lg font-semibold leading-7 text-gray-900;
+  }
+
+  .modal-description {
+    @apply mt-1 text-sm leading-6 text-gray-600;
+  }
+
+  .modal-body {
+    @apply flex-1 min-h-0 px-5 pb-5 sm:px-6 overflow-y-auto overscroll-contain;
+  }
+
+  .modal-footer {
+    @apply flex flex-col-reverse gap-2 px-5 py-4 sm:flex-row sm:justify-end sm:gap-3 sm:px-6
+      border-t border-gray-100 bg-gray-50/70 rounded-b-2xl
+      pb-[max(1rem,env(safe-area-inset-bottom))];
+  }
+
+  /* Segmented tabs */
+  .tab-list {
+    @apply inline-flex items-center gap-1 p-1 rounded-control bg-gray-100 max-w-full overflow-x-auto;
+  }
+
+  .tab {
+    @apply inline-flex items-center justify-center gap-1.5 min-h-[2.25rem] px-3 rounded-lg whitespace-nowrap
+      text-sm font-medium text-gray-600 transition-colors duration-150
+      hover:text-gray-900;
+  }
+
+  .tab[aria-selected="true"],
+  .tab-active {
+    @apply bg-white text-gray-900 shadow-xs;
+  }
+
+  /* Filter chips / toggle pills: aria-pressed="true" for the on state */
+  .chip {
+    @apply inline-flex items-center gap-1.5 min-h-[2.25rem] px-3 rounded-full border border-gray-300 bg-white
+      text-sm font-medium text-gray-700 transition-colors duration-150
+      hover:border-gray-400 hover:bg-gray-50;
+  }
+
+  .chip[aria-pressed="true"],
+  .chip-active {
+    @apply border-primary-700 bg-primary-700 text-white hover:bg-primary-800 hover:border-primary-800;
+  }
+
+  /* ------------------------------------------------------------------
+     Status
+     ------------------------------------------------------------------ */
+  .badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium leading-5 ring-1 ring-inset;
+  }
+
+  .badge-success {
+    @apply bg-emerald-50 text-emerald-800 ring-emerald-600/20;
+  }
+
+  .badge-warning {
+    @apply bg-amber-50 text-amber-800 ring-amber-600/25;
+  }
+
+  .badge-error {
+    @apply bg-danger-50 text-danger-700 ring-danger-600/20;
+  }
+
+  .badge-info {
+    @apply bg-primary-50 text-primary-700 ring-primary-600/20;
+  }
+
+  .badge-neutral {
+    @apply bg-gray-50 text-gray-700 ring-gray-500/20;
+  }
+
+  .alert {
+    @apply flex items-start gap-3 p-3.5 rounded-xl border text-sm leading-6;
+  }
+
+  .alert-error {
+    @apply alert bg-danger-50 border-danger-200 text-danger-800;
+  }
+
+  .alert-success {
+    @apply alert bg-emerald-50 border-emerald-200 text-emerald-800;
+  }
+
+  .alert-warning {
+    @apply alert bg-amber-50 border-amber-200 text-amber-900;
+  }
+
+  .alert-info {
+    @apply alert bg-primary-50 border-primary-100 text-primary-800;
+  }
+
+  /* Former gradient headings: emphasis now comes from weight and colour. */
+  .gradient-text {
+    @apply text-primary-800;
+  }
+
+  .section-title {
+    @apply text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 mb-4 sm:mb-6;
   }
 
   .floating-label-group {
@@ -106,21 +619,41 @@ body {
   .floating-label-group input:not(:placeholder-shown) ~ label,
   .floating-label-group select:focus ~ label,
   .floating-label-group select:valid ~ label {
-    @apply -top-2.5 left-3 text-xs bg-white px-1 text-primary-600;
+    @apply -top-2.5 left-3 text-xs bg-white px-1 text-primary-700;
   }
 
   .floating-label {
-    @apply absolute top-3 left-4 text-gray-400 text-sm transition-all duration-200 pointer-events-none;
+    @apply absolute top-3 left-3.5 text-gray-500 text-sm transition-all duration-150 pointer-events-none;
+  }
+}
+
+@media (pointer: coarse) {
+  /* Touch: small buttons and icon buttons still get a 44px target. */
+  .btn-sm,
+  .btn-icon,
+  .btn-icon-sm,
+  .tab,
+  .chip {
+    min-height: 2.75rem;
+  }
+
+  .btn-icon,
+  .btn-icon-sm {
+    min-width: 2.75rem;
+  }
+
+  .menu-item {
+    min-height: 2.75rem;
   }
 }
 
 @layer utilities {
   .animate-fade-in {
-    animation: fadeIn 0.5s ease-out forwards;
+    animation: fadeIn 0.2s var(--peso-ease) both;
   }
 
   .animate-slide-up {
-    animation: slideUp 0.5s ease-out forwards;
+    animation: slideUp 0.4s var(--peso-ease) both;
   }
 
   .animate-pulse-slow {
@@ -128,7 +661,19 @@ body {
   }
 
   .animate-scale-in {
-    animation: scaleIn 150ms ease-out forwards;
+    animation: scaleIn 150ms var(--peso-ease) both;
+  }
+
+  .animate-pop-in {
+    animation: popIn 160ms var(--peso-ease) both;
+  }
+
+  .animate-dialog-in {
+    animation: dialogIn 240ms var(--peso-ease) both;
+  }
+
+  .animate-sheet-up {
+    animation: sheetUp 300ms var(--peso-ease) both;
   }
 }
 
@@ -145,7 +690,7 @@ body {
 @keyframes slideUp {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(12px);
   }
 
   to {
@@ -157,11 +702,42 @@ body {
 @keyframes scaleIn {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
   }
 }
 
@@ -181,15 +757,15 @@ body {
 }
 
 .animate-slide-down {
-  animation: slideDown 0.3s ease-out forwards;
+  animation: slideDown 0.3s var(--peso-ease) forwards;
 }
 
 .animate-slide-left {
-  animation: slideLeft 0.4s ease-out forwards;
+  animation: slideLeft 0.4s var(--peso-ease) forwards;
 }
 
 .animate-slide-right {
-  animation: slideRight 0.4s ease-out forwards;
+  animation: slideRight 0.4s var(--peso-ease) forwards;
 }
 
 @keyframes bounceIn {
@@ -221,4 +797,47 @@ body {
 
 #skills-section {
   scroll-margin-top: 100px;
+}
+
+/* Reduced motion: keep state changes legible (opacity fades, spinners,
+   colour transitions) but drop travel, bounce and looping shimmer. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-slide-up,
+  .animate-slide-down,
+  .animate-slide-left,
+  .animate-slide-right,
+  .animate-scale-in,
+  .animate-pop-in,
+  .animate-dialog-in,
+  .animate-sheet-up,
+  .animate-bounce-in {
+    animation: fadeIn 0.15s ease-out both;
+  }
+
+  .animate-shimmer,
+  .animate-pulse-slow,
+  .animate-bounce {
+    animation: none;
+  }
+
+  .card-hover:hover {
+    transform: none;
+  }
+
+  .btn:active,
+  .btn-primary:active,
+  .btn-secondary:active,
+  .btn-ghost:active,
+  .btn-danger:active,
+  .btn-accent:active {
+    transform: none;
+  }
+
+  .switch {
+    transition: background-color 0.15s;
+  }
 }

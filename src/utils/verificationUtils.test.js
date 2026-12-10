@@ -96,4 +96,27 @@ describe('isVerificationExpired', () => {
     it('returns false for null user', () => {
         expect(isVerificationExpired(null)).toBe(false)
     })
+
+    describe('verification_expires_at takes precedence', () => {
+        const legacy = { role: 'user', subtype: 'jobseeker', verified_for_year: 2025, verification_expires_at: '2026-02-01T00:00:00+08:00' }
+
+        it('legacy user on Jan 15 with expires_at Feb 1 is not expired', () => {
+            vi.useFakeTimers()
+            vi.setSystemTime(new Date('2026-01-15T10:00:00Z'))
+            expect(isVerificationExpired(legacy)).toBe(false)
+        })
+
+        it('legacy user on Feb 2 is expired', () => {
+            vi.useFakeTimers()
+            vi.setSystemTime(new Date('2026-02-02T10:00:00Z'))
+            expect(isVerificationExpired(legacy)).toBe(true)
+        })
+
+        it('falls back to the year rule without expires_at', () => {
+            vi.useFakeTimers()
+            vi.setSystemTime(new Date('2026-01-15T10:00:00Z'))
+            expect(isVerificationExpired({ role: 'employer', verified_for_year: 2025 })).toBe(true)
+            expect(isVerificationExpired({ role: 'employer', verified_for_year: 2026 })).toBe(false)
+        })
+    })
 })

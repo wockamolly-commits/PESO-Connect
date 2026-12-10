@@ -19,12 +19,12 @@ const EmailVerificationPending = () => {
         const stateEmail = location.state?.email
         if (stateEmail) {
             setEmail(stateEmail)
-            try { localStorage.setItem('peso-verify-email', stateEmail) } catch {}
+            try { localStorage.setItem('peso-verify-email', stateEmail) } catch { /* storage unavailable */ }
         } else {
             try {
                 const cached = localStorage.getItem('peso-verify-email')
                 if (cached) setEmail(cached)
-            } catch {}
+            } catch { /* storage unavailable */ }
         }
     }, [location.state])
 
@@ -64,7 +64,7 @@ const EmailVerificationPending = () => {
 
         try {
             await verifySignupOtp(email, code)
-            try { localStorage.removeItem('peso-verify-email') } catch {}
+            try { localStorage.removeItem('peso-verify-email') } catch { /* storage unavailable */ }
             navigate('/register/continue', { replace: true })
         } catch (err) {
             console.error('Verify OTP error:', err)
@@ -82,31 +82,31 @@ const EmailVerificationPending = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 p-4">
+        <div className="min-h-screen flex items-center justify-center p-4">
             <div className="w-full max-w-md">
                 {/* Logo */}
-                <div className="text-center mb-8 animate-fade-in">
+                <div className="text-center mb-6 sm:mb-8 animate-fade-in">
                     <img
                         src="/peso-logo.png"
                         alt="PESO Connect"
-                        className="w-20 h-20 mx-auto mb-4"
+                        className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4"
                     />
                 </div>
 
                 <div className="card animate-slide-up">
                     {/* Icon */}
-                    <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <Mail className="w-8 h-8 text-primary-600" />
+                    <div className="w-16 h-16 bg-primary-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <Mail className="w-8 h-8 text-primary-700" aria-hidden="true" />
                     </div>
 
-                    <h1 className="text-2xl font-bold text-gray-900 text-center mb-2">
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-900 text-center mb-2">
                         Verify Your Email
                     </h1>
 
                     <p className="text-gray-600 text-center mb-6">
                         We sent a 6-digit code to{' '}
                         {email ? (
-                            <span className="font-semibold text-gray-900">{email}</span>
+                            <span className="font-semibold text-gray-900 break-all">{email}</span>
                         ) : (
                             'your email address'
                         )}
@@ -115,27 +115,29 @@ const EmailVerificationPending = () => {
 
                     {/* Success message */}
                     {resent && (
-                        <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700 mb-4">
-                            <CheckCircle className="w-5 h-5 flex-shrink-0" />
-                            <p className="text-sm">Verification code resent successfully!</p>
+                        <div className="alert-success mb-4" role="status">
+                            <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                            <p>Verification code resent successfully!</p>
                         </div>
                     )}
 
                     {/* Error message */}
                     {error && (
-                        <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 mb-4">
-                            <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                            <p className="text-sm">{error}</p>
+                        <div className="alert-error mb-4" role="alert">
+                            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                            <p className="min-w-0 break-words">{error}</p>
                         </div>
                     )}
 
                     {/* OTP input form */}
                     <form onSubmit={handleVerify} className="mb-6">
-                        <label className="label">6-Digit Code</label>
-                        <div className="relative mb-4">
-                            <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                        <label htmlFor="verify-email-code" className="label">6-Digit Code</label>
+                        <div className="input-group mb-4">
+                            <ShieldCheck className="input-icon" aria-hidden="true" />
                             <input
+                                id="verify-email-code"
                                 type="text"
+                                autoComplete="one-time-code"
                                 inputMode="numeric"
                                 maxLength={6}
                                 value={code}
@@ -144,7 +146,7 @@ const EmailVerificationPending = () => {
                                     setCode(val)
                                     setError('')
                                 }}
-                                className="input-field pl-12 text-center tracking-[0.3em] text-lg font-mono"
+                                className="input-field pl-10 pr-10 text-center tracking-[0.3em] text-lg font-mono"
                                 placeholder="000000"
                                 required
                             />
@@ -152,11 +154,12 @@ const EmailVerificationPending = () => {
                         <button
                             type="submit"
                             disabled={verifying || code.length !== 6}
-                            className="btn-primary w-full flex items-center justify-center gap-2"
+                            aria-busy={verifying}
+                            className="btn-primary w-full"
                         >
                             {verifying ? (
                                 <>
-                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                    <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                     Verifying...
                                 </>
                             ) : (
@@ -166,11 +169,11 @@ const EmailVerificationPending = () => {
                     </form>
 
                     {/* Tips */}
-                    <div className="bg-gray-50 rounded-xl p-4 mb-6">
-                        <p className="text-sm text-gray-600 mb-2 font-medium">
+                    <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-6">
+                        <p className="text-sm text-gray-800 mb-2 font-medium">
                             Did not receive the code?
                         </p>
-                        <ul className="text-sm text-gray-500 space-y-1">
+                        <ul className="text-sm text-gray-600 space-y-1 list-disc pl-5">
                             <li>Check your spam or junk folder</li>
                             <li>Make sure you entered the correct email</li>
                             <li>The code expires in 60 minutes</li>
@@ -180,23 +183,25 @@ const EmailVerificationPending = () => {
                     {/* Resend button */}
                     {email && (
                         <button
+                            type="button"
                             onClick={handleResend}
                             disabled={resending || cooldown > 0}
-                            className="btn-secondary w-full flex items-center justify-center gap-2 mb-4"
+                            aria-busy={resending}
+                            className="btn-secondary w-full mb-4"
                         >
                             {resending ? (
                                 <>
-                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                    <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                     Sending...
                                 </>
                             ) : cooldown > 0 ? (
                                 <>
-                                    <RefreshCw className="w-5 h-5" />
+                                    <RefreshCw className="w-5 h-5" aria-hidden="true" />
                                     Resend in {cooldown}s
                                 </>
                             ) : (
                                 <>
-                                    <RefreshCw className="w-5 h-5" />
+                                    <RefreshCw className="w-5 h-5" aria-hidden="true" />
                                     Resend Code
                                 </>
                             )}
@@ -207,7 +212,7 @@ const EmailVerificationPending = () => {
                     <div className="text-center">
                         <Link
                             to="/login"
-                            className="text-primary-600 hover:text-primary-700 font-medium text-sm"
+                            className="link inline-flex items-center min-h-[44px] text-sm"
                         >
                             Back to Sign In
                         </Link>
@@ -215,7 +220,7 @@ const EmailVerificationPending = () => {
                 </div>
 
                 {/* Footer */}
-                <p className="text-center text-gray-500 text-sm mt-8">
+                <p className="text-center text-gray-600 text-sm mt-6 sm:mt-8">
                     PESO Connect | San Carlos City, Negros Occidental
                 </p>
             </div>

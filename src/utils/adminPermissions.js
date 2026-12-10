@@ -17,12 +17,15 @@ export const ALL_PERMISSIONS = [
     'view_jobseekers',
     'approve_jobseekers',
     'reject_jobseekers',
+    'review_kyc',
     'view_users',
     'export_jobseekers',
     'reverify_jobseeker_profiles',
     'reverify_employer_profiles',
     'view_skill_insights',
     'manage_job_fairs',
+    'view_school_hiring',
+    'manage_schools',
     'manage_admins',
     'manage_system_settings',
     'delete_users',
@@ -43,18 +46,35 @@ export const SUPER_ADMIN_ONLY_PERMISSIONS = [
     'view_overall_overview',
 ]
 
-// Map each dashboard section ID to the permission that gates it.
+// Map each dashboard section ID to the permission that gates it. An array means
+// any one of the listed permissions opens the section.
 export const SECTION_PERMISSIONS = {
     overview: 'view_overview',
-    employers: 'view_employers',
+    // Identity verification (KYC) review queue for jobseekers and employers.
+    // It replaced the old Employer Verification section.
+    kyc: 'review_kyc',
+    // Jobseeker credentials review (identity is checked in the kyc section).
     jobseekers: 'view_jobseekers',
     users: 'view_users',
     reverification: 'reverify_profiles',
     jobseeker_export: 'export_jobseekers',
     skill_insights: 'view_skill_insights',
     job_fairs: 'manage_job_fairs',
+    // One Schools page holds both school features; either permission opens it
+    // and the page shows only the tabs the admin may use.
+    schools: ['view_school_hiring', 'manage_schools'],
     admin_management: 'manage_admins',
 }
+
+// Section ids that were merged into another section; old links still open it.
+//   school_hiring -> schools (School Hiring and the directory share one page)
+//   employers     -> kyc     (employer identity is reviewed in the KYC queue)
+const SECTION_ALIASES = {
+    school_hiring: 'schools',
+    employers: 'kyc',
+}
+
+export const normalizeSection = (sectionId) => SECTION_ALIASES[sectionId] ?? sectionId
 
 /**
  * Returns true when the given adminAccess record belongs to a super-admin.
@@ -113,6 +133,13 @@ export const hasAdminPermission = (adminAccess, permission) => {
     return adminAccess.permissions.includes(permission)
 }
 
+// Explicit labels; every other key is humanized from its snake_case name.
+const PERMISSION_LABELS = {
+    review_kyc: 'Review identity verification (KYC)',
+    view_school_hiring: 'View school hiring analytics',
+    manage_schools: 'Manage schools',
+}
+
 /**
  * Converts a permission key to a human-readable label.
  * e.g. 'manage_system_settings' → 'Manage System Settings'
@@ -120,7 +147,7 @@ export const hasAdminPermission = (adminAccess, permission) => {
  * @param {string} permission - One of ALL_PERMISSIONS.
  */
 export const getPermissionLabel = (permission) =>
-    permission
+    PERMISSION_LABELS[permission] ?? permission
         .split('_')
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join(' ')
@@ -134,7 +161,9 @@ export const getPermissionLabel = (permission) =>
 export const getVisibleAdminSections = (adminAccess) => {
     if (!adminAccess) return []
     return Object.entries(SECTION_PERMISSIONS)
-        .filter(([, permission]) => hasAdminPermission(adminAccess, permission))
+        .filter(([, permission]) => (Array.isArray(permission)
+            ? permission.some((p) => hasAdminPermission(adminAccess, p))
+            : hasAdminPermission(adminAccess, permission)))
         .map(([sectionId]) => sectionId)
 }
 

@@ -167,71 +167,80 @@ export default function CertificateUpload({
         }
     }
 
+    const isDisabled = uploading || !userId
+    const errorId = `${inputId}-error`
+    const hintId = `${inputId}-hint`
+
     return (
         <div>
             {error && (
-                <div className="mb-3 flex items-center gap-2 text-sm text-red-600">
-                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                <p id={errorId} className="field-error mt-0 mb-3" role="alert">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
                     <span>{error}</span>
-                </div>
+                </p>
             )}
 
-            <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-primary-400 transition-colors">
+            <div className={`border-2 border-dashed rounded-xl p-4 sm:p-6 text-center transition-colors duration-150 has-[:focus-visible]:border-primary-500 has-[:focus-visible]:bg-primary-50/40 ${
+                isDisabled ? 'border-gray-300 bg-gray-50' : 'border-gray-300 hover:border-primary-400 hover:bg-primary-50/40'
+            }`}>
                 <input
                     ref={inputRef}
                     type="file"
                     accept={CERTIFICATE_ACCEPT}
                     multiple={maxFiles !== 1}
                     onChange={handleUpload}
-                    className="hidden"
+                    className="sr-only"
                     id={inputId}
-                    disabled={uploading || !userId}
+                    disabled={isDisabled}
+                    aria-describedby={error ? `${hintId} ${errorId}` : hintId}
+                    aria-invalid={error ? 'true' : undefined}
                 />
-                <label htmlFor={inputId} className={`cursor-pointer ${uploading || !userId ? 'pointer-events-none opacity-70' : ''}`}>
+                <label htmlFor={inputId} className={`block ${isDisabled ? 'cursor-not-allowed pointer-events-none opacity-70' : 'cursor-pointer'}`}>
                     {uploading ? (
-                        <Loader2 className="w-10 h-10 text-primary-500 mx-auto mb-2 animate-spin" />
+                        <Loader2 className="w-10 h-10 text-primary-600 mx-auto mb-2 animate-spin" aria-hidden="true" />
                     ) : (
-                        <Award className="w-10 h-10 text-gray-400 mx-auto mb-2" />
+                        <Award className="w-10 h-10 text-gray-400 mx-auto mb-2" aria-hidden="true" />
                     )}
-                    <p className="text-sm text-gray-500">
+                    <span className="block text-sm font-medium text-gray-700" aria-live="polite">
                         {uploading ? 'Uploading certificates...' : uploadLabel}
-                    </p>
-                    <p className="text-xs text-gray-400 mt-1">{helperText}</p>
+                    </span>
+                    <span id={hintId} className="block text-xs text-gray-600 mt-1">{helperText}</span>
                 </label>
             </div>
 
             {certificates.length > 0 && (
-                <div className="mt-3 space-y-2">
+                <ul className="mt-3 space-y-2">
                     {certificates.map((file, index) => {
                         const href = signedUrls[file.path] || getCertificateSource(file)
                         return (
-                        <div key={`${file.path || file.name}-${index}`} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg gap-3">
+                        <li key={`${file.path || file.name}-${index}`} className="flex items-center justify-between gap-3 pl-3 pr-1 py-1 bg-gray-50 border border-gray-200 rounded-lg">
                             <div className="min-w-0 flex-1">
                                 {href ? (
                                     <a
                                         href={href}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="text-sm text-gray-700 truncate hover:text-primary-600 hover:underline block"
+                                        className="text-sm text-gray-800 truncate hover:text-primary-700 hover:underline underline-offset-2 rounded-sm block"
                                     >
                                         {file.name}
                                     </a>
                                 ) : (
-                                    <span className="text-sm text-gray-700 truncate block">{file.name}</span>
+                                    <span className="text-sm text-gray-800 truncate block">{file.name}</span>
                                 )}
                             </div>
                             <button
                                 type="button"
                                 onClick={() => handleRemove(index)}
                                 disabled={uploading}
-                                className="text-gray-400 hover:text-red-500 disabled:opacity-50"
+                                className="btn-icon-sm hover:bg-danger-50 hover:text-danger-700"
+                                aria-label={`Remove ${file.name || 'certificate'}`}
                             >
                                 <X className="w-4 h-4" />
                             </button>
-                        </div>
+                        </li>
                         )
                     })}
-                </div>
+                </ul>
             )}
         </div>
     )

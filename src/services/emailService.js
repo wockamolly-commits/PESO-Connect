@@ -1,102 +1,87 @@
 // Email Service for PESO Connect.
-// The browser can request named templates only; HTML is rendered server-side.
+//
+// The browser never calls send-notification-email (it only accepts the
+// notifications webhook and service-role calls). Emails follow notification
+// rows instead: the webhook on public.notifications emails
+//   - application_submitted      -> "Application Submitted" (applicant)
+//   - new_application            -> "New Application" (employer)
+//   - application_status_change  -> status update (applicant)
+//   - registration_received      -> registration confirmation (this file)
+//   - kyc_status (admin decision)
+// The recipient is always resolved server-side from the row's user_id.
 
-import { supabase } from '../config/supabase'
+import { insertNotification } from './notificationService'
 
-const EMAIL_ENABLED = import.meta.env.VITE_EMAIL_NOTIFICATIONS_ENABLED === 'true'
+const pendingKey = (userId) => `peso-reg-email-pending-${userId}`
 
-const sendTemplatedEmail = async (templateType, data = {}) => {
-    if (!EMAIL_ENABLED) {
-        console.log('Email notifications disabled. Would send:', templateType, data.email || data.to)
-        return false
-    }
+const readMarker = (userId) => {
+    try { return localStorage.getItem(pendingKey(userId)) != null } catch { return false }
+}
+const writeMarker = (userId) => {
+    try { localStorage.setItem(pendingKey(userId), '1') } catch { /* storage unavailable */ }
+}
+const clearMarker = (userId) => {
+    try { localStorage.removeItem(pendingKey(userId)) } catch { /* storage unavailable */ }
+}
 
+// 'sent' (also when the server skipped a duplicate), 'retry' (email not yet
+// confirmed), 'network' (no answer: keep any marker) or 'failed' (the server
+// refused for good: never retry).
+const attempt = async (userId) => {
     try {
-        const { error } = await supabase.functions.invoke('send-notification-email', {
-            body: { type: 'template', templateType, data },
-        })
-
-        if (error) {
-            console.error('Edge function error:', error)
-            return false
-        }
-
-        return true
+        await insertNotification(
+            userId,
+            'registration_received',
+            'Registration received',
+            'Thank you for registering with PESO Connect. Your account is pending verification.',
+            {}
+        )
+        return 'sent'
     } catch (error) {
-        console.error('Error sending email:', error)
-        return false
+        console.error('Error requesting registration email:', error)
+        const response = error?.context
+        if (!response || typeof response.status !== 'number') return 'network'
+        if (response.status === 409) {
+            try {
+                const body = await response.clone().json()
+                if (body?.retryable) return 'retry'
+            } catch { /* unreadable body: not retryable */ }
+        }
+        return 'failed'
     }
 }
 
-export const sendJobseekerRegistrationEmail = (data) =>
-    sendTemplatedEmail('JOBSEEKER_REGISTRATION', data)
+/**
+ * Confirms a completed registration by email (jobseeker or employer). Creates a
+ * registration_received notification for the signed-in user; create-notification
+ * accepts it once per account, for oneself, after registration is complete and
+ * the auth email is confirmed. When the server answers "not confirmed yet" (409
+ * retryable) the user is remembered so retryPendingRegistrationEmail can send it
+ * later. Never throws.
+ * @param {string} userId - the signed-in user's id
+ */
+export const sendRegistrationReceivedEmail = async (userId) => {
+    if (!userId) return false
+    const outcome = await attempt(userId)
+    if (outcome === 'sent') { clearMarker(userId); return true }
+    if (outcome === 'retry') writeMarker(userId)
+    return false
+}
 
-export const sendJobseekerVerifiedEmail = (data) =>
-    sendTemplatedEmail('JOBSEEKER_VERIFIED', data)
-
-export const sendJobseekerRejectedEmail = (data) =>
-    sendTemplatedEmail('JOBSEEKER_REJECTED', data)
-
-export const sendEmployerRegistrationEmail = (data) =>
-    sendTemplatedEmail('EMPLOYER_REGISTRATION', data)
-
-export const sendEmployerApprovedEmail = (data) =>
-    sendTemplatedEmail('EMPLOYER_APPROVED', data)
-
-export const sendEmployerRejectedEmail = (data) =>
-    sendTemplatedEmail('EMPLOYER_REJECTED', data)
-
-export const sendApplicationReceivedEmail = (applicantEmail, applicantName, jobTitle) =>
-    sendTemplatedEmail('APPLICATION_RECEIVED', {
-        email: applicantEmail,
-        applicant_name: applicantName,
-        job_title: jobTitle,
-    })
-
-export const sendNewApplicantEmail = (employerEmail, employerName, applicantName, jobTitle) =>
-    sendTemplatedEmail('NEW_APPLICANT', {
-        email: employerEmail,
-        employer_name: employerName,
-        applicant_name: applicantName,
-        job_title: jobTitle,
-    })
-
-export const sendApplicationStatusEmail = (applicantEmail, applicantName, jobTitle, newStatus, employerName) =>
-    sendTemplatedEmail('APPLICATION_STATUS', {
-        email: applicantEmail,
-        applicant_name: applicantName,
-        job_title: jobTitle,
-        status: newStatus,
-        employer_name: employerName,
-    })
-
-export const sendEmail = async (templateType, data) => {
-    const supportedTemplates = new Set([
-        'JOBSEEKER_REGISTRATION',
-        'JOBSEEKER_VERIFIED',
-        'JOBSEEKER_REJECTED',
-        'EMPLOYER_REGISTRATION',
-        'EMPLOYER_APPROVED',
-        'EMPLOYER_REJECTED',
-    ])
-
-    if (!supportedTemplates.has(templateType)) {
-        console.error('Invalid email template type:', templateType)
-        return false
-    }
-
-    return sendTemplatedEmail(templateType, data)
+/**
+ * On a later session: if this user hit the retryable 409, try once more. The
+ * marker is cleared on success (the server dedupes, so a skipped duplicate also
+ * counts) or a permanent refusal, and kept on network errors / still unconfirmed.
+ * No marker, no call. Never throws.
+ */
+export const retryPendingRegistrationEmail = async (userId) => {
+    if (!userId || !readMarker(userId)) return false
+    const outcome = await attempt(userId)
+    if (outcome === 'sent' || outcome === 'failed') clearMarker(userId)
+    return outcome === 'sent'
 }
 
 export default {
-    sendEmail,
-    sendJobseekerRegistrationEmail,
-    sendJobseekerVerifiedEmail,
-    sendJobseekerRejectedEmail,
-    sendEmployerRegistrationEmail,
-    sendEmployerApprovedEmail,
-    sendEmployerRejectedEmail,
-    sendApplicationReceivedEmail,
-    sendNewApplicantEmail,
-    sendApplicationStatusEmail,
+    sendRegistrationReceivedEmail,
+    retryPendingRegistrationEmail,
 }

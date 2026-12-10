@@ -9,6 +9,11 @@ vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => mockUseAuth(),
 }))
 
+const mockGetMyLatestKyc = vi.fn()
+vi.mock('../services/kycService', () => ({
+  getMyLatestKyc: (...a) => mockGetMyLatestKyc(...a),
+}))
+
 function renderProtected({
   requireVerified = false,
   allowedRoles = [],
@@ -150,7 +155,8 @@ describe('ProtectedRoute', () => {
     renderProtected({ requireVerified: true })
 
     expect(screen.getByText('Annual Verification Expired')).toBeInTheDocument()
-    expect(screen.getByText(/annual re-verification is required/i)).toBeInTheDocument()
+    expect(screen.getByText(/verify your identity again to restore full access/i)).toBeInTheDocument()
+    expect(screen.queryByText(/PESO office/i)).not.toBeInTheDocument()
   })
 
   it('shows expired verification message when jobseeker_status is expired', () => {
@@ -220,5 +226,92 @@ describe('ProtectedRoute', () => {
 
     expect(screen.getByText('Annual Verification Expired')).toBeInTheDocument()
     expect(screen.queryByText('Account Pending Verification')).not.toBeInTheDocument()
+  })
+})
+
+describe('ProtectedRoute KYC status', () => {
+  beforeEach(() => {
+    mockUseAuth.mockReset()
+    mockGetMyLatestKyc.mockReset()
+    mockGetMyLatestKyc.mockResolvedValue(null)
+  })
+
+  const auth = (userData) => mockUseAuth.mockReturnValue({
+    currentUser: { uid: 'u1' },
+    userData: { role: 'employer', ...userData },
+    loading: false,
+    isVerified: () => false,
+    isEmailVerified: () => true,
+  })
+
+  it('requireVerified with kyc_status none links to /verify-identity', () => {
+    auth({ kyc_status: 'none' })
+    renderProtected({ requireVerified: true })
+    expect(screen.getByRole('link', { name: 'Verify your identity' })).toHaveAttribute('href', '/verify-identity')
+  })
+
+  it('under_review shows no retry or verify button', () => {
+    auth({ kyc_status: 'under_review' })
+    renderProtected({ requireVerified: true })
+    expect(screen.getByText('Under review by PESO staff')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /retry|verify your identity/i })).not.toBeInTheDocument()
+  })
+
+  it('processing shows the checking copy', () => {
+    auth({ kyc_status: 'processing' })
+    renderProtected({ requireVerified: true })
+    expect(screen.getByText('Checking your documents…')).toBeInTheDocument()
+  })
+
+  it('rejected shows the latest user message with a Retry link', async () => {
+    mockGetMyLatestKyc.mockResolvedValue({ userMessage: 'The photo was blurry.', reasonCode: 'blurry' })
+    auth({ kyc_status: 'rejected' })
+    renderProtected({ requireVerified: true })
+    expect(await screen.findByText('Verification failed: The photo was blurry.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Retry' })).toHaveAttribute('href', '/verify-identity')
+  })
+
+  it('required after a name change shows the extra line', async () => {
+    mockGetMyLatestKyc.mockResolvedValue({ userMessage: null, reasonCode: 'name_changed' })
+    auth({ kyc_status: 'required' })
+    renderProtected({ requireVerified: true })
+    expect(await screen.findByText('You changed your name, so we need to check your ID again.')).toBeInTheDocument()
+  })
+
+  it('required without a reason shows only the generic copy', async () => {
+    auth({ kyc_status: 'required' })
+    renderProtected({ requireVerified: true })
+    expect(screen.getByRole('link', { name: 'Verify your identity' })).toBeInTheDocument()
+    expect(screen.queryByText(/changed your name/)).not.toBeInTheDocument()
+  })
+
+  it('expired keeps the orange panel and links to /verify-identity', () => {
+    auth({ kyc_status: 'required', employer_status: 'expired' })
+    renderProtected({ requireVerified: true })
+    expect(screen.getByText('Annual Verification Expired')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify your identity' })).toBeInTheDocument()
+  })
+
+  it.each(['processing', 'under_review'])('expired with kyc_status %s shows the KYC status, not the orange panel', (status) => {
+    auth({ kyc_status: status, employer_status: 'expired' })
+    renderProtected({ requireVerified: true })
+    expect(screen.queryByText('Annual Verification Expired')).not.toBeInTheDocument()
+    expect(screen.getByTestId('kyc-status-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Verify your identity' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /retry|verify your identity/i })).not.toBeInTheDocument()
+  })
+
+  it('expired copy never sends users to the PESO office', () => {
+    auth({ kyc_status: 'required', employer_status: 'expired' })
+    renderProtected({ requireVerified: true })
+    expect(screen.getByText(/verify your identity again to restore full access/i)).toBeInTheDocument()
+    expect(screen.queryByText(/PESO office/i)).not.toBeInTheDocument()
+  })
+
+  it('exempt users never see a KYC prompt', () => {
+    auth({ kyc_status: 'exempt', employer_status: 'pending' })
+    renderProtected({ requireVerified: true })
+    expect(screen.getByText('Account Pending Verification')).toBeInTheDocument()
+    expect(screen.queryByText('Verify your identity')).not.toBeInTheDocument()
   })
 })

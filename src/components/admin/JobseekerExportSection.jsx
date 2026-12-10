@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useId } from 'react'
 import { Download, Search, Filter, X, AlertTriangle, FileText, Info } from 'lucide-react'
 import {
     generateCsv,
@@ -6,6 +6,7 @@ import {
     buildExportFilename,
 } from '../../utils/jobseekerCsvExport'
 import { supabase } from '../../config/supabase'
+import Select from '../common/Select'
 
 // Switch to the server-side edge function above this row count to avoid
 // serialising a very large dataset in the browser.
@@ -108,19 +109,23 @@ const applyExportFilters = (jobseekers, filters) =>
 // Component
 // ---------------------------------------------------------------------------
 
-const FilterInput = ({ label, placeholder, value, onChange, icon: Icon }) => (
+const EDUCATION_SELECT_OPTIONS = [
+    { value: '', label: 'All Levels' },
+    ...EDUCATION_OPTIONS.map(opt => ({ value: opt, label: opt })),
+]
+
+const FilterInput = ({ id, label, placeholder, value, onChange, icon: Icon }) => (
     <div>
-        <label className="text-xs text-slate-400 mb-1.5 block">{label}</label>
-        <div className="relative">
-            {Icon && (
-                <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500 pointer-events-none" />
-            )}
+        <label htmlFor={id} className="label">{label}</label>
+        <div className="input-group">
+            {Icon && <Icon className="input-icon" aria-hidden="true" />}
             <input
+                id={id}
                 type="text"
                 value={value}
                 onChange={e => onChange(e.target.value)}
                 placeholder={placeholder}
-                className={`w-full ${Icon ? 'pl-8' : 'pl-3'} pr-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 placeholder-slate-500 text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all`}
+                className={`input-field ${Icon ? 'pl-10' : ''}`}
             />
         </div>
     </div>
@@ -130,6 +135,7 @@ const JobseekerExportSection = ({ jobseekers = [], adminId }) => {
     const [filters, setFilters] = useState(EMPTY_EXPORT_FILTERS)
     const [showFilters, setShowFilters] = useState(false)
     const [exporting, setExporting] = useState(false)
+    const baseId = useId()
 
     const update = (key, value) => setFilters(prev => ({ ...prev, [key]: value }))
 
@@ -223,18 +229,18 @@ const JobseekerExportSection = ({ jobseekers = [], adminId }) => {
         <div className="animate-fade-in">
             {/* Section header */}
             <div className="mb-6">
-                <h2 className="text-2xl font-bold text-white mb-1">Jobseeker Export</h2>
-                <p className="text-slate-400 text-sm">
+                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1">Jobseeker Export</h2>
+                <p className="text-gray-600 text-sm">
                     Generate a CSV of filtered jobseeker records for walk-in employers.
                 </p>
             </div>
 
             {/* Data disclaimer */}
-            <div className="mb-6 flex items-start gap-3 p-4 bg-amber-500/8 border border-amber-500/20 rounded-xl">
-                <Info className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
-                <p className="text-sm text-amber-300/80 leading-relaxed">
+            <div className="mb-6 alert-warning">
+                <Info className="w-5 h-5 text-amber-700 flex-shrink-0" aria-hidden="true" />
+                <p>
                     The exported file contains personal data. Handle it in accordance with the
-                    organization's data privacy policy and share only with authorized recipients.
+                    organization&apos;s data privacy policy and share only with authorized recipients.
                     Highly sensitive fields such as date of birth, full address, and government IDs
                     are excluded.
                 </p>
@@ -243,28 +249,32 @@ const JobseekerExportSection = ({ jobseekers = [], adminId }) => {
             {/* Search bar + filter toggle */}
             <div className="mb-4 space-y-4">
                 <div className="flex flex-col gap-3 lg:flex-row">
-                    <div className="relative flex-1">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <div className="input-group flex-1">
+                        <Search className="input-icon" aria-hidden="true" />
                         <input
-                            type="text"
+                            type="search"
+                            aria-label="Search jobseekers"
                             placeholder="Search by name, skill, course, or occupation..."
                             value={filters.keyword}
                             onChange={e => update('keyword', e.target.value)}
-                            className="w-full pl-11 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm"
+                            className="input-field pl-10"
                         />
                     </div>
                     <button
+                        type="button"
                         onClick={() => setShowFilters(prev => !prev)}
-                        className={`flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-medium transition-all ${
+                        aria-expanded={showFilters}
+                        aria-controls={`${baseId}-filters`}
+                        className={`btn-secondary ${
                             showFilters || activeFilterCount > 0
-                                ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30'
-                                : 'border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                                ? 'border-primary-300 bg-primary-50 text-primary-800 hover:bg-primary-50 hover:border-primary-400 hover:text-primary-900'
+                                : ''
                         }`}
                     >
-                        <Filter className="w-4 h-4" />
+                        <Filter className="w-4 h-4" aria-hidden="true" />
                         Filters
                         {activeFilterCount > 0 && (
-                            <span className="bg-indigo-500 text-white text-xs px-1.5 py-0.5 rounded-full">
+                            <span className="bg-primary-700 text-white text-xs tabular px-1.5 py-0.5 rounded-full">
                                 {activeFilterCount}
                             </span>
                         )}
@@ -273,9 +283,10 @@ const JobseekerExportSection = ({ jobseekers = [], adminId }) => {
 
                 {/* Advanced filter panel */}
                 {showFilters && (
-                    <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 animate-fade-in">
-                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div id={`${baseId}-filters`} className="bg-white border border-gray-200 rounded-xl shadow-xs p-3 sm:p-4 animate-fade-in">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                             <FilterInput
+                                id={`${baseId}-location`}
                                 label="Location"
                                 placeholder="City or Province"
                                 value={filters.location}
@@ -283,42 +294,37 @@ const JobseekerExportSection = ({ jobseekers = [], adminId }) => {
                             />
 
                             <div>
-                                <label className="text-xs text-slate-400 mb-1.5 block">
+                                <label htmlFor={`${baseId}-education`} className="label">
                                     Education Level
                                 </label>
-                                <select
+                                <Select
+                                    id={`${baseId}-education`}
                                     value={filters.education}
-                                    onChange={e => update('education', e.target.value)}
-                                    className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
-                                >
-                                    <option value="">All Levels</option>
-                                    {EDUCATION_OPTIONS.map(opt => (
-                                        <option key={opt} value={opt}>{opt}</option>
-                                    ))}
-                                </select>
+                                    onChange={v => update('education', v)}
+                                    options={EDUCATION_SELECT_OPTIONS}
+                                    placeholder="All Levels"
+                                />
                             </div>
 
                             <div>
-                                <label className="text-xs text-slate-400 mb-1.5 block">
+                                <label htmlFor={`${baseId}-status`} className="label">
                                     Verification Status
                                 </label>
-                                <select
+                                <Select
+                                    id={`${baseId}-status`}
                                     value={filters.verificationStatus}
-                                    onChange={e => update('verificationStatus', e.target.value)}
-                                    className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-200 text-sm focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 outline-none"
-                                >
-                                    {VERIFICATION_OPTIONS.map(opt => (
-                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                                    ))}
-                                </select>
+                                    onChange={v => update('verificationStatus', v)}
+                                    options={VERIFICATION_OPTIONS}
+                                />
                             </div>
 
                             <div className="flex items-end">
                                 <button
+                                    type="button"
                                     onClick={handleClearFilters}
-                                    className="flex items-center gap-2 w-full px-3 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-slate-300 text-sm font-medium transition-colors"
+                                    className="btn-secondary w-full"
                                 >
-                                    <X className="w-3.5 h-3.5" />
+                                    <X className="w-4 h-4" aria-hidden="true" />
                                     Clear Filters
                                 </button>
                             </div>
@@ -328,18 +334,18 @@ const JobseekerExportSection = ({ jobseekers = [], adminId }) => {
             </div>
 
             {/* Result count + export button */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6">
+            <div className="bg-white border border-gray-200 rounded-2xl shadow-card p-4 sm:p-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-indigo-500/15 rounded-xl flex items-center justify-center flex-shrink-0">
-                            <FileText className="w-5 h-5 text-indigo-400" />
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 bg-primary-50 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <FileText className="w-5 h-5 text-primary-700" aria-hidden="true" />
                         </div>
                         <div>
-                            <p className="text-white font-semibold text-lg">
+                            <p className="text-gray-900 font-semibold text-base sm:text-lg tabular">
                                 {filtered.length.toLocaleString()}{' '}
                                 {filtered.length === 1 ? 'jobseeker' : 'jobseekers'} matched
                             </p>
-                            <p className="text-slate-500 text-sm">
+                            <p className="text-gray-600 text-sm">
                                 {jobseekers.length.toLocaleString()} total in database
                             </p>
                         </div>
@@ -347,19 +353,21 @@ const JobseekerExportSection = ({ jobseekers = [], adminId }) => {
 
                     <button
                         onClick={handleExport}
+                        type="button"
                         disabled={filtered.length === 0 || exporting}
-                        className="flex items-center gap-2 px-5 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-all text-sm"
+                        aria-busy={exporting}
+                        className="btn-primary w-full sm:w-auto flex-shrink-0"
                     >
-                        <Download className="w-4 h-4" />
+                        <Download className="w-4 h-4" aria-hidden="true" />
                         {exporting ? 'Generating...' : `Export ${filtered.length.toLocaleString()} to CSV`}
                     </button>
                 </div>
 
                 {/* Zero-result warning */}
                 {filtered.length === 0 && (jobseekers.length > 0 || activeFilterCount > 0) && (
-                    <div className="mt-4 flex items-center gap-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl">
-                        <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                        <p className="text-sm text-amber-300/90">
+                    <div className="mt-4 alert-warning">
+                        <AlertTriangle className="w-5 h-5 text-amber-700 flex-shrink-0" aria-hidden="true" />
+                        <p>
                             No jobseekers match the current filters. Adjust or clear the filters to
                             include more records.
                         </p>
@@ -369,19 +377,17 @@ const JobseekerExportSection = ({ jobseekers = [], adminId }) => {
 
             {/* Quick-pick occupation shortcuts */}
             <div className="mt-6">
-                <p className="text-xs text-slate-500 mb-3 uppercase tracking-wide font-semibold">
+                <p className="text-xs text-gray-600 mb-3 uppercase tracking-wide font-semibold">
                     Quick filters for common walk-in requests
                 </p>
                 <div className="flex flex-wrap gap-2">
                     {['IT', 'Virtual Assistant', 'Customer Service', 'Accounting', 'Nursing', 'Engineering'].map(tag => (
                         <button
                             key={tag}
+                            type="button"
                             onClick={() => update('keyword', filters.keyword === tag ? '' : tag)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                                filters.keyword === tag
-                                    ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
-                                    : 'bg-slate-800/60 text-slate-400 border-slate-700/60 hover:text-slate-200 hover:bg-slate-800'
-                            }`}
+                            aria-pressed={filters.keyword === tag}
+                            className="chip"
                         >
                             {tag}
                         </button>

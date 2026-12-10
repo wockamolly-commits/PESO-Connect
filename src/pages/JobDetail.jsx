@@ -18,12 +18,14 @@ import {
     Bookmark
 } from 'lucide-react'
 import ResumeUpload from '../components/common/ResumeUpload'
+import Modal from '../components/common/Modal'
 import ResumeLink from '../components/common/ResumeLink'
 import EmployerAvatar from '../components/EmployerAvatar'
 import { insertNotification } from '../services/notificationService'
-import { sendApplicationReceivedEmail, sendNewApplicantEmail } from '../services/emailService'
 import { XCircle } from 'lucide-react'
 import { getEmployerDisplayName } from '../utils/employerBranding'
+import KycStatusNotice from '../components/kyc/KycStatusNotice'
+import { isKycBlocking, KYC_APPLY_BLOCKED_COPY } from '../utils/kycStatusCopy'
 
 const getAllSkills = (userData) => [...(userData?.predefined_skills || []), ...(userData?.skills || [])]
 
@@ -206,7 +208,9 @@ const JobDetail = () => {
         }
 
         if (!isVerified()) {
-            setError('Your account must be verified by PESO to apply for jobs.')
+            setError(isKycBlocking(userData?.kyc_status)
+                ? KYC_APPLY_BLOCKED_COPY
+                : 'Your account must be verified by PESO to apply for jobs.')
             return
         }
 
@@ -325,35 +329,8 @@ const JobDetail = () => {
                 console.error('Failed to send employer notification:', err)
             }
 
-            // Send lifecycle emails (fail-silent)
-            const applicantName = userData?.display_name || userData?.full_name || userData?.name || 'Applicant'
-            try {
-                await sendApplicationReceivedEmail(userData?.email, applicantName, job.title)
-            } catch (err) {
-                console.error('Failed to send application received email:', err)
-            }
-            try {
-                if (job.employer_id) {
-                    const { data: employer } = await supabase
-                        .from('users')
-                        .select('email, full_name, name, first_name, surname')
-                        .eq('id', job.employer_id)
-                        .maybeSingle()
-                    if (employer?.email) {
-                        const employerName = (employer.first_name && employer.surname)
-                            ? `${employer.first_name} ${employer.surname}`
-                            : employer.full_name || employer.name || job.employer_name || 'Employer'
-                        await sendNewApplicantEmail(
-                            employer.email,
-                            employerName,
-                            applicantName,
-                            job.title
-                        )
-                    }
-                }
-            } catch (err) {
-                console.error('Failed to send new applicant email:', err)
-            }
+            // The two notifications above are emailed by the notifications
+            // webhook (send-notification-email resolves each recipient itself).
         } catch (err) {
             console.error('Error applying:', err)
             // The DB trigger applications_guard_vacancies raises job_full /
@@ -384,12 +361,12 @@ const JobDetail = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+            <div className="min-h-screen py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
                 <div className="max-w-4xl mx-auto">
                     <div className="h-4 w-24 bg-gray-200 rounded animate-pulse mb-6" />
                     <div className="card animate-pulse">
                         <div className="h-8 w-3/4 bg-gray-200 rounded mb-4" />
-                        <div className="flex gap-4 mb-6">
+                        <div className="flex flex-wrap gap-3 sm:gap-4 mb-6">
                             <div className="h-5 w-32 bg-gray-200 rounded" />
                             <div className="h-5 w-24 bg-gray-200 rounded" />
                             <div className="h-5 w-28 bg-gray-200 rounded" />
@@ -407,8 +384,8 @@ const JobDetail = () => {
 
     if (!job) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-white p-4">
-                <div className="card max-w-md text-center">
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <div className="card w-full max-w-md text-center">
                     <AlertCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                     <h2 className="text-xl font-semibold text-gray-900 mb-2">Job Not Found</h2>
                     <p className="text-gray-600 mb-4">This job listing may have been removed or does not exist.</p>
@@ -419,12 +396,12 @@ const JobDetail = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen pt-6 sm:pt-8 pb-28 md:pb-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl mx-auto">
                 {/* Back Button */}
                 <button
                     onClick={() => navigate(-1)}
-                    className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6 transition-colors"
+                    className="btn-ghost -ml-3 mb-3 sm:mb-4"
                 >
                     <ArrowLeft className="w-5 h-5" />
                     Back to listings
@@ -432,37 +409,35 @@ const JobDetail = () => {
 
                 {/* Success Message */}
                 {success && (
-                    <div className="card bg-green-50 border-green-200 mb-6 animate-fade-in">
-                        <div className="flex items-center gap-3">
-                            <CheckCircle className="w-6 h-6 text-green-600" />
-                            <div>
-                                <p className="font-semibold text-green-800">Application Submitted!</p>
-                                <p className="text-green-700 text-sm">Your application has been sent to the employer.</p>
-                            </div>
+                    <div className="alert-success mb-4 sm:mb-6 animate-fade-in" role="status">
+                        <CheckCircle className="w-5 h-5 mt-0.5 text-emerald-700 flex-shrink-0" />
+                        <div className="min-w-0">
+                            <p className="font-semibold">Application Submitted!</p>
+                            <p>Your application has been sent to the employer.</p>
                         </div>
                     </div>
                 )}
 
                 {/* Job Header */}
-                <div className="card mb-6">
-                    <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
-                        <div className="flex items-start gap-4">
+                <div className="card mb-4 sm:mb-6">
+                    <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 md:gap-6">
+                        <div className="flex items-start gap-3 sm:gap-4 min-w-0">
                             <EmployerAvatar
                                 job={job}
-                                className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg"
-                                fallbackClassName="bg-gradient-to-br from-primary-400 to-primary-600 text-white"
+                                className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center border border-gray-200 flex-shrink-0"
+                                fallbackClassName="bg-primary-700 text-white border-transparent"
                                 textClassName="text-2xl font-bold"
                             />
-                            <div>
-                                <h1 className="text-2xl font-bold text-gray-900 mb-1">{job.title}</h1>
+                            <div className="min-w-0">
+                                <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1 break-words">{job.title}</h1>
                                 {job.employer_id ? (
-                                    <Link to={`/profile/${job.employer_id}`} className="text-gray-600 mb-3 hover:text-primary-600 transition-colors inline-block">
+                                    <Link to={`/profile/${job.employer_id}`} className="text-gray-600 mb-3 hover:text-primary-700 hover:underline underline-offset-[3px] transition-colors inline-block">
                                         {getEmployerDisplayName(job)}
                                     </Link>
                                 ) : (
                                     <p className="text-gray-600 mb-3">{getEmployerDisplayName(job)}</p>
                                 )}
-                                <div className="flex flex-wrap gap-4 text-sm text-gray-500">
+                                <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-gray-600">
                                     <span className="flex items-center gap-1">
                                         <MapPin className="w-4 h-4" />
                                         {job.location}
@@ -478,7 +453,7 @@ const JobDetail = () => {
                                         Posted {formatDate(job.created_at)}
                                     </span>
                                     {job.deadline && (
-                                        <span className={`flex items-center gap-1 ${new Date(job.deadline) < new Date(new Date().toDateString()) ? 'text-red-500 font-medium' : ''}`}>
+                                        <span className={`flex items-center gap-1 ${new Date(job.deadline) < new Date(new Date().toDateString()) ? 'text-danger-700 font-medium' : ''}`}>
                                             <Clock className="w-4 h-4" />
                                             Deadline: {new Date(job.deadline).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
                                         </span>
@@ -486,7 +461,7 @@ const JobDetail = () => {
                                 </div>
                             </div>
                         </div>
-                        <div className="flex flex-col items-end gap-2">
+                        <div className="flex flex-row flex-wrap items-center md:flex-col md:items-end gap-2 flex-shrink-0">
                             <div className="flex items-center gap-2">
                                 <span className={`badge ${job.filter_mode === 'strict' ? 'badge-info' : 'badge-success'}`}>
                                     {job.filter_mode} matching
@@ -494,11 +469,13 @@ const JobDetail = () => {
                                 {currentUser && isJobseeker() && (
                                     <button
                                         onClick={toggleSaveJob}
-                                        className={`p-2 rounded-lg transition-colors ${isSaved
-                                            ? 'text-primary-600 bg-primary-50'
-                                            : 'text-gray-400 hover:text-primary-600 hover:bg-primary-50'
+                                        className={`btn-icon ${isSaved
+                                            ? 'text-primary-700 bg-primary-50 hover:bg-primary-100 hover:text-primary-800'
+                                            : 'hover:text-primary-700'
                                             }`}
                                         title={isSaved ? 'Remove from saved' : 'Save job'}
+                                        aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+                                        aria-pressed={isSaved}
                                     >
                                         <Bookmark className={`w-5 h-5 ${isSaved ? 'fill-current' : ''}`} />
                                     </button>
@@ -511,9 +488,9 @@ const JobDetail = () => {
                     </div>
                 </div>
 
-                <div className="grid md:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
                     {/* Main Content */}
-                    <div className="md:col-span-2 space-y-6">
+                    <div className="md:col-span-2 space-y-4 sm:space-y-6 min-w-0">
                         {/* Description */}
                         <div className="card">
                             <h2 className="text-lg font-semibold text-gray-900 mb-4">Job Description</h2>
@@ -533,7 +510,7 @@ const JobDetail = () => {
                                         : breakdown.status === 'match'
                                             ? 'bg-green-100 text-green-700'
                                             : breakdown.status === 'partial'
-                                                ? 'bg-yellow-100 text-yellow-700'
+                                                ? 'bg-yellow-100 text-yellow-800'
                                                 : 'bg-gray-100 text-gray-700'
                                     return (
                                         <span
@@ -547,8 +524,8 @@ const JobDetail = () => {
                                 })}
                             </div>
                             {currentUser && getAllSkills(userData).length > 0 && (
-                                <p className="text-sm text-gray-500 mt-4">
-                                    <span className="inline-block w-3 h-3 bg-green-100 rounded-full mr-2"></span>
+                                <p className="text-sm text-gray-600 mt-4">
+                                    <span aria-hidden="true" className="inline-block w-3 h-3 bg-green-100 rounded-full mr-2"></span>
                                     Skills highlighted in green match your profile
                                 </p>
                             )}
@@ -562,7 +539,7 @@ const JobDetail = () => {
                                                 <span className="font-medium text-gray-700">{sb.label}:</span>{' '}
                                                 <span>{sb.reason}</span>
                                                 {sb.supportingSkills?.length > 0 && (
-                                                    <span className="text-gray-500"> Supporting evidence: {sb.supportingSkills.join(', ')}.</span>
+                                                    <span className="text-gray-600"> Supporting evidence: {sb.supportingSkills.join(', ')}.</span>
                                                 )}
                                             </div>
                                         ))}
@@ -584,7 +561,7 @@ const JobDetail = () => {
                                                     key={i}
                                                     className={`px-3 py-1 rounded-full text-sm font-medium ${matched
                                                         ? 'bg-green-100 text-green-700'
-                                                        : 'bg-blue-50 text-blue-700'
+                                                        : 'bg-primary-50 text-primary-700'
                                                     }`}
                                                 >
                                                     {skill}
@@ -593,8 +570,8 @@ const JobDetail = () => {
                                         })}
                                     </div>
                                     {currentUser && getAllSkills(userData).length > 0 && (
-                                        <p className="text-sm text-gray-500 mt-2">
-                                            <span className="inline-block w-3 h-3 bg-green-100 rounded-full mr-2"></span>
+                                        <p className="text-sm text-gray-600 mt-2">
+                                            <span aria-hidden="true" className="inline-block w-3 h-3 bg-green-100 rounded-full mr-2"></span>
                                             Preferred skills in green are a bonus match
                                         </p>
                                     )}
@@ -604,37 +581,37 @@ const JobDetail = () => {
                     </div>
 
                     {/* Sidebar */}
-                    <div className="space-y-6">
+                    <div className="space-y-4 sm:space-y-6 min-w-0">
                         {/* AI Match Analysis */}
                         {isJobseeker() && (
-                            <div className="card overflow-hidden border-indigo-100 bg-gradient-to-br from-indigo-50/30 via-white to-purple-50/20 p-0">
+                            <div className="card overflow-hidden p-0 sm:p-0">
                                 {/* Header */}
-                                <div className="px-5 pt-5 pb-3 flex items-center justify-between">
+                                <div className="px-4 sm:px-5 pt-4 sm:pt-5 pb-3 flex items-center justify-between">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center">
-                                            <Sparkles className="w-4 h-4 text-white" />
+                                        <div className="w-8 h-8 bg-primary-50 rounded-lg flex items-center justify-center">
+                                            <Sparkles className="w-4 h-4 text-primary-700" />
                                         </div>
                                         <div>
                                             <h3 className="font-bold text-gray-900 text-sm">AI Match Analysis</h3>
-                                            <p className="text-xs text-gray-400">Powered by AI</p>
+                                            <p className="text-xs text-gray-600">Powered by AI</p>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="px-5 pb-5">
+                                <div className="px-4 sm:px-5 pb-4 sm:pb-5">
                                     {matchError ? (
-                                        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-sm">
-                                            <p className="text-red-700">We couldn't compute a match right now.</p>
+                                        <div className="p-3.5 bg-danger-50 border border-danger-200 rounded-xl text-sm">
+                                            <p className="text-danger-800">We couldn&apos;t compute a match right now.</p>
                                             <button
                                                 onClick={refetch}
-                                                className="text-red-600 font-medium mt-1 hover:text-red-800"
+                                                className="btn-secondary btn-sm mt-2"
                                             >
                                                 Retry
                                             </button>
                                         </div>
                                     ) : !matchData && !loadingMatchScore ? (
                                         <div className="text-center py-4">
-                                            <p className="text-xs text-gray-500">Log in as a jobseeker with skills to see your match score</p>
+                                            <p className="text-sm text-gray-600">Log in as a jobseeker with skills to see your match score</p>
                                         </div>
                                     ) : loadingMatchScore ? (
                                         <div className="space-y-4 animate-pulse py-2">
@@ -657,23 +634,23 @@ const JobDetail = () => {
                                                             strokeLinecap="round"
                                                             strokeDasharray={`${matchData.matchScore * 2.64} 264`}
                                                             className={
-                                                                matchData.matchScore >= 80 ? 'stroke-green-500' :
-                                                                    matchData.matchScore >= 60 ? 'stroke-blue-500' :
-                                                                        matchData.matchScore >= 40 ? 'stroke-yellow-500' :
+                                                                matchData.matchScore >= 80 ? 'stroke-emerald-500' :
+                                                                    matchData.matchScore >= 60 ? 'stroke-primary-500' :
+                                                                        matchData.matchScore >= 40 ? 'stroke-amber-500' :
                                                                             'stroke-gray-400'
                                                             }
                                                         />
                                                     </svg>
                                                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                                        <span className="text-2xl font-black text-gray-900">{matchData.matchScore}</span>
-                                                        <span className="text-xs text-gray-400 font-medium -mt-0.5">/ 100</span>
+                                                        <span className="text-2xl font-bold text-gray-900 tabular">{matchData.matchScore}</span>
+                                                        <span className="text-xs text-gray-600 font-medium -mt-0.5">/ 100</span>
                                                     </div>
                                                 </div>
-                                                <span className={`mt-2 text-xs font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full ${
-                                                    matchData.matchScore >= 80 ? 'bg-green-100 text-green-700' :
-                                                        matchData.matchScore >= 60 ? 'bg-blue-100 text-blue-700' :
-                                                            matchData.matchScore >= 40 ? 'bg-yellow-100 text-yellow-700' :
-                                                                'bg-gray-100 text-gray-600'
+                                                <span className={`mt-2 badge uppercase tracking-wide font-semibold ${
+                                                    matchData.matchScore >= 80 ? 'badge-success' :
+                                                        matchData.matchScore >= 60 ? 'badge-info' :
+                                                            matchData.matchScore >= 40 ? 'badge-warning' :
+                                                                'badge-neutral'
                                                 }`}>
                                                     {matchData.matchLevel} Match
                                                 </span>
@@ -681,7 +658,7 @@ const JobDetail = () => {
 
                                             {/* Explanation */}
                                             {matchData.explanation && (
-                                                <p className="text-xs text-gray-600 leading-relaxed text-center">
+                                                <p className="text-sm text-gray-700 leading-relaxed text-center">
                                                     {matchData.explanation}
                                                 </p>
                                             )}
@@ -691,7 +668,7 @@ const JobDetail = () => {
                                                 <div className="text-center pt-2">
                                                     <button
                                                         onClick={loadExplanation}
-                                                        className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-sm font-medium rounded-lg hover:shadow-lg transition-all"
+                                                        className="btn-secondary btn-sm"
                                                     >
                                                         <Sparkles className="w-4 h-4" />
                                                         Explain My Match
@@ -700,36 +677,36 @@ const JobDetail = () => {
                                             )}
                                             {loadingExplanation && (
                                                 <div className="flex justify-center py-2">
-                                                    <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+                                                    <Loader2 className="w-4 h-4 animate-spin text-primary-600" aria-label="Loading explanation" />
                                                 </div>
                                             )}
 
                                             <div className="pt-3 border-t border-gray-100 space-y-2">
-                                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Score Attribution</p>
+                                                <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Score Attribution</p>
                                                 {matchData.scoreAttribution ? (
                                                     <div className="space-y-2">
                                                         {[
-                                                            { key: 'exact', label: 'Exact Matches', barClass: 'bg-green-500', textClass: 'text-green-700', data: matchData.scoreAttribution.exact },
-                                                            { key: 'related', label: 'Related / Transferable', barClass: 'bg-yellow-500', textClass: 'text-yellow-700', data: matchData.scoreAttribution.related },
-                                                            { key: 'support', label: 'Education & Experience', barClass: 'bg-blue-500', textClass: 'text-blue-700', data: matchData.scoreAttribution.support },
-                                                            { key: 'missing', label: 'Missing / Gaps', barClass: 'bg-red-400', textClass: 'text-red-700', data: matchData.scoreAttribution.missing },
+                                                            { key: 'exact', label: 'Exact Matches', barClass: 'bg-emerald-500', textClass: 'text-emerald-700', data: matchData.scoreAttribution.exact },
+                                                            { key: 'related', label: 'Related / Transferable', barClass: 'bg-amber-500', textClass: 'text-amber-800', data: matchData.scoreAttribution.related },
+                                                            { key: 'support', label: 'Education & Experience', barClass: 'bg-primary-500', textClass: 'text-primary-700', data: matchData.scoreAttribution.support },
+                                                            { key: 'missing', label: 'Missing / Gaps', barClass: 'bg-danger-400', textClass: 'text-danger-700', data: matchData.scoreAttribution.missing },
                                                         ].map((row) => (
                                                             <div key={row.key}>
                                                                 <div className="flex items-center justify-between text-xs mb-0.5">
-                                                                    <span className="font-medium text-gray-700">{row.label}</span>
+                                                                    <span className="font-medium text-gray-700 min-w-0">{row.label}</span>
                                                                     <span className={`font-semibold ${row.textClass}`}>{row.data?.percent ?? 0}%</span>
                                                                 </div>
-                                                                <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                                                <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
                                                                     <div className={`h-full ${row.barClass} rounded-full`} style={{ width: `${Math.max(0, Math.min(100, row.data?.percent ?? 0))}%` }} />
                                                                 </div>
                                                             </div>
                                                         ))}
-                                                        <p className="text-xs text-gray-500 leading-relaxed pt-1">
+                                                        <p className="text-xs text-gray-600 leading-relaxed pt-1">
                                                             {matchData.scoreAttribution.exact?.count || 0} exact, {matchData.scoreAttribution.related?.count || 0} related, {matchData.scoreAttribution.missing?.count || 0} missing requirement(s).
                                                         </p>
                                                     </div>
                                                 ) : (
-                                                    <p className="text-xs text-gray-500 leading-relaxed">
+                                                    <p className="text-xs text-gray-600 leading-relaxed">
                                                         Click <span className="font-medium text-gray-700">Explain My Match</span> for a tier-by-tier attribution of your score.
                                                     </p>
                                                 )}
@@ -738,16 +715,16 @@ const JobDetail = () => {
                                             {/* Preferred Skills Bonus */}
                                             {matchData.preferredSkillBonus > 0 && (
                                                 <div className="pt-3 border-t border-gray-100">
-                                                    <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Preferred Skills Bonus</p>
+                                                    <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Preferred Skills Bonus</p>
                                                     <div className="space-y-1.5">
                                                         {preferredMatches.map((sb, i) => (
-                                                            <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-green-50 border border-green-100">
-                                                                <CheckCircle className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
-                                                                <p className="text-xs text-green-800 font-medium">Matched: {sb.label}</p>
+                                                            <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+                                                                <CheckCircle className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
+                                                                <p className="text-xs text-emerald-800 font-medium">Matched: {sb.label}</p>
                                                             </div>
                                                         ))}
                                                         <div className="flex justify-end">
-                                                            <span className="text-xs font-bold text-green-700">+{matchData.preferredSkillBonus} pts</span>
+                                                            <span className="text-xs font-bold text-emerald-700">+{matchData.preferredSkillBonus} pts</span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -756,16 +733,16 @@ const JobDetail = () => {
                                             {/* Exact Matches */}
                                             {matchingSkills.length > 0 && (
                                                 <div className="pt-3 border-t border-gray-100">
-                                                    <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Exact Matches</p>
+                                                    <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Exact Matches</p>
                                                     <div className="flex flex-wrap gap-1.5">
                                                         {(strongMatches.length > 0 ? strongMatches : matchingSkills.map((skill) => ({ label: skill, displayLabel: skill })) ).map((skill, i) => {
                                                             const isAlias = skill.matchType === 'partial' && skill.matchedSkill && normalizeTextKey(skill.matchedSkill) !== normalizeTextKey(skill.label)
                                                             return (
-                                                                <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 bg-green-50 text-green-700 rounded-full text-xs font-medium border border-green-200">
+                                                                <span key={i} className="badge badge-success">
                                                                     <CheckCircle className="w-2.5 h-2.5" />
                                                                     {skill.label || skill.displayLabel}
                                                                     {isAlias && (
-                                                                        <span className="text-green-600/70 font-normal">via {skill.matchedSkill}</span>
+                                                                        <span className="text-emerald-700 font-normal">via {skill.matchedSkill}</span>
                                                                     )}
                                                                 </span>
                                                             )
@@ -787,10 +764,10 @@ const JobDetail = () => {
 
                                             {relatedSkills.length > 0 && (
                                                 <div className="pt-3 border-t border-gray-100">
-                                                    <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Related / Transferable</p>
+                                                    <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Related / Transferable</p>
                                                     <div className="flex flex-wrap gap-1.5">
                                                         {relatedSkills.map((skill, i) => (
-                                                            <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 bg-yellow-50 text-yellow-700 rounded-full text-xs font-medium border border-yellow-200">
+                                                            <span key={i} className="badge badge-warning">
                                                                 <Info className="w-2.5 h-2.5" />
                                                                 {skill}
                                                             </span>
@@ -802,10 +779,10 @@ const JobDetail = () => {
                                             {/* Missing / Gaps */}
                                             {missingSkills.length > 0 && (
                                                 <div className="pt-3 border-t border-gray-100">
-                                                    <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Missing / Gaps</p>
+                                                    <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Missing / Gaps</p>
                                                     <div className="flex flex-wrap gap-1.5">
                                                         {missingSkills.map((skill, i) => (
-                                                            <span key={i} className="px-2 py-0.5 bg-red-50 text-red-600 rounded-full text-xs font-medium border border-red-200">
+                                                            <span key={i} className="badge badge-error">
                                                                 {skill}
                                                             </span>
                                                         ))}
@@ -825,24 +802,24 @@ const JobDetail = () => {
                                 <div className="space-y-2">
                                     {(strongMatches.length > 0 ? strongMatches : matchingSkills.map((skill) => ({ label: skill, displayLabel: skill })) ).map((skill, i) => (
                                         <div key={`m-${i}`} className="flex items-center gap-2 text-sm">
-                                            <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
+                                            <CheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                                             <span className="text-gray-700">{skill.displayLabel}</span>
                                         </div>
                                     ))}
                                     {relatedSkills.map((skill, i) => (
                                         <div key={`r-${i}`} className="flex items-center gap-2 text-sm">
-                                            <Info className="w-4 h-4 text-yellow-500 flex-shrink-0" />
-                                            <span className="text-yellow-700">{skill}</span>
+                                            <Info className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                                            <span className="text-amber-800">{skill}</span>
                                         </div>
                                     ))}
                                     {missingSkills.map((skill, i) => (
                                         <div key={`x-${i}`} className="flex items-center gap-2 text-sm">
-                                            <XCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
-                                            <span className="text-gray-500">{skill}</span>
+                                            <XCircle className="w-4 h-4 text-danger-500 flex-shrink-0" />
+                                            <span className="text-gray-600">{skill}</span>
                                         </div>
                                     ))}
                                 </div>
-                                <p className="text-xs text-gray-400 mt-3">
+                                <p className="text-xs text-gray-600 mt-3">
                                     {matchingSkills.length} strong matches, {relatedSkills.length} transferable, {missingSkills.length} missing
                                 </p>
                             </div>
@@ -858,14 +835,14 @@ const JobDetail = () => {
                                 </div>
                             ) : !isJobseeker() ? (
                                 <div className="text-center">
-                                    <Info className="w-10 h-10 text-blue-300 mx-auto mb-3" />
+                                    <Info className="w-10 h-10 text-primary-300 mx-auto mb-3" />
                                     <p className="text-gray-600">Only jobseekers can apply for jobs</p>
                                 </div>
                             ) : hasApplied ? (
                                 <div className="text-center">
-                                    <CheckCircle className="w-10 h-10 text-green-500 mx-auto mb-3" />
-                                    <p className="text-green-700 font-medium">You have already applied</p>
-                                    <Link to="/my-applications" className="text-primary-600 text-sm hover:underline mt-2 inline-block">
+                                    <CheckCircle className="w-10 h-10 text-emerald-600 mx-auto mb-3" />
+                                    <p className="text-emerald-700 font-medium">You have already applied</p>
+                                    <Link to="/my-applications" className="link text-sm mt-1 py-2 inline-block">
                                         View your applications
                                     </Link>
                                 </div>
@@ -878,27 +855,32 @@ const JobDetail = () => {
                                 <div className="text-center">
                                     <Clock className="w-10 h-10 text-gray-300 mx-auto mb-3" />
                                     <p className="text-gray-600">The application deadline has passed</p>
-                                    <p className="text-sm text-gray-400 mt-1">Deadline was {new Date(job.deadline).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                                    <p className="text-sm text-gray-600 mt-1">Deadline was {new Date(job.deadline).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
                                 </div>
                             ) : showApplyForm ? (
-                                <div>
+                                <div id="apply-form" className="scroll-mt-20">
                                     <h3 className="font-semibold text-gray-900 mb-4">Apply for this position</h3>
 
                                     {error && (
-                                        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm mb-4">
-                                            {error}
+                                        <div id="apply-error" className="alert-error mb-4" role="alert">
+                                            <AlertCircle className="w-5 h-5 shrink-0" />
+                                            <span className="min-w-0">{error}</span>
                                         </div>
                                     )}
 
                                     {needsJustification() && (
                                         <div className="mb-4">
-                                            <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg mb-3">
-                                                <p className="text-yellow-800 text-sm">
+                                            <div className="alert-warning mb-3">
+                                                <AlertCircle className="w-5 h-5 shrink-0" />
+                                                <p>
                                                     Your skills do not match all requirements. Please explain why you are suitable for this position.
                                                 </p>
                                             </div>
-                                            <label className="label">Justification</label>
+                                            <label htmlFor="apply-justification" className="label">Justification</label>
                                             <textarea
+                                                id="apply-justification"
+                                                aria-invalid={error === 'Please provide a justification for applying without matching skills.' ? 'true' : undefined}
+                                                aria-describedby={error ? 'apply-error' : undefined}
                                                 value={justification}
                                                 onChange={(e) => setJustification(e.target.value)}
                                                 className="input-field min-h-[100px]"
@@ -910,29 +892,31 @@ const JobDetail = () => {
 
                                     {/* Cover Letter */}
                                     <div className="mb-4">
-                                        <label className="label">
-                                            Cover Letter <span className="text-gray-400 font-normal">(optional)</span>
+                                        <label htmlFor="apply-cover-letter" className="label">
+                                            Cover Letter <span className="label-optional">(optional)</span>
                                         </label>
                                         <textarea
+                                            id="apply-cover-letter"
+                                            aria-describedby="apply-cover-letter-count"
                                             value={coverLetter}
                                             onChange={(e) => setCoverLetter(e.target.value)}
                                             className="input-field min-h-[100px]"
                                             placeholder="Introduce yourself and explain why you're interested in this role..."
                                             maxLength={2000}
                                         />
-                                        <p className="text-xs text-gray-400 mt-1">{coverLetter.length}/2000</p>
+                                        <p id="apply-cover-letter-count" className="field-hint tabular">{coverLetter.length}/2000</p>
                                     </div>
 
                                     {/* Resume Section */}
                                     <div className="mb-4">
                                         {userData?.resume_url && useProfileResume ? (
                                             <div>
-                                                <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-xl">
-                                                    <CheckCircle className="w-4 h-4 text-green-600" />
-                                                    <span className="text-sm text-green-700 flex-1">Using your saved resume</span>
+                                                <div className="flex items-center gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
+                                                    <CheckCircle className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                                                    <span className="text-sm text-emerald-800 flex-1 min-w-0">Using your saved resume</span>
                                                     <ResumeLink
                                                         resumePath={userData.resume_url}
-                                                        className="text-sm text-primary-600 hover:underline"
+                                                        className="link text-sm py-1 px-1"
                                                     >
                                                         View
                                                     </ResumeLink>
@@ -940,7 +924,7 @@ const JobDetail = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => setUseProfileResume(false)}
-                                                    className="text-sm text-primary-600 hover:text-primary-700 mt-2"
+                                                    className="btn-ghost btn-sm -ml-3 mt-1"
                                                 >
                                                     Upload a different resume
                                                 </button>
@@ -954,7 +938,7 @@ const JobDetail = () => {
                                                             setUseProfileResume(true)
                                                             setApplicationResumeUrl('')
                                                         }}
-                                                        className="text-sm text-primary-600 hover:text-primary-700 mb-2"
+                                                        className="btn-ghost btn-sm -ml-3 mb-1"
                                                     >
                                                         Use saved resume instead
                                                     </button>
@@ -972,7 +956,7 @@ const JobDetail = () => {
                                         )}
                                     </div>
 
-                                    <div className="flex gap-2">
+                                    <div className="flex flex-col-reverse sm:flex-row md:flex-col-reverse lg:flex-row gap-2">
                                         <button
                                             onClick={() => {
                                                 setShowApplyForm(false)
@@ -987,7 +971,9 @@ const JobDetail = () => {
                                             onClick={() => {
                                                 setError('')
                                                 if (!isVerified()) {
-                                                    setError('Your account must be verified to apply for jobs.')
+                                                    setError(isKycBlocking(userData?.kyc_status)
+                                                        ? KYC_APPLY_BLOCKED_COPY
+                                                        : 'Your account must be verified to apply for jobs.')
                                                     return
                                                 }
                                                 if (job?.filter_mode === 'strict' && !checkSkillMatch()) {
@@ -1001,7 +987,7 @@ const JobDetail = () => {
                                                 setShowConfirmModal(true)
                                             }}
                                             disabled={applying}
-                                            className="btn-primary flex-1 flex items-center justify-center gap-2"
+                                            className="btn-primary flex-1"
                                         >
                                             <Send className="w-4 h-4" />
                                             Review & Submit
@@ -1010,20 +996,27 @@ const JobDetail = () => {
                                 </div>
                             ) : (
                                 <div>
-                                    {!isVerified() && (
-                                        <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-800 text-sm mb-4">
-                                            Your account must be verified to apply
+                                    {!isVerified() && (isKycBlocking(userData?.kyc_status) ? (
+                                        <KycStatusNotice
+                                            status={userData.kyc_status}
+                                            className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-sm leading-6 mb-4"
+                                        />
+                                    ) : (
+                                        <div className="alert-warning mb-4">
+                                            <AlertCircle className="w-5 h-5 shrink-0" />
+                                            <span>Your account must be verified to apply</span>
                                         </div>
-                                    )}
+                                    ))}
                                     {job.filter_mode === 'strict' && !checkSkillMatch() && (
-                                        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm mb-4">
-                                            Your profile does not currently match the requirements for this position.
+                                        <div className="alert-error mb-4">
+                                            <AlertCircle className="w-5 h-5 shrink-0" />
+                                            <span>Your profile does not currently match the requirements for this position.</span>
                                         </div>
                                     )}
                                     <button
                                         onClick={() => setShowApplyForm(true)}
                                         disabled={!isVerified() || (job.filter_mode === 'strict' && !checkSkillMatch())}
-                                        className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        className="btn-primary w-full"
                                         aria-label={`Apply now for ${job.title}`}
                                     >
                                         <Send className="w-5 h-5" />
@@ -1038,7 +1031,7 @@ const JobDetail = () => {
                             <div className="card">
                                 <Link
                                     to={`/messages?startWith=${job.employer_id}&jobId=${id}&jobTitle=${encodeURIComponent(job.title)}`}
-                                    className="btn-secondary w-full flex items-center justify-center gap-2"
+                                    className="btn-secondary w-full"
                                 >
                                     <MessageSquare className="w-5 h-5" />
                                     Message Employer
@@ -1052,7 +1045,7 @@ const JobDetail = () => {
                                 <h3 className="font-semibold text-gray-900 mb-3">Your Skills</h3>
                                 <div className="flex flex-wrap gap-2">
                                     {getAllSkills(userData).map((skill, i) => (
-                                        <span key={i} className="px-2 py-1 bg-primary-100 text-primary-700 rounded text-sm">
+                                        <span key={i} className="badge badge-info text-sm">
                                             {skill}
                                         </span>
                                     ))}
@@ -1063,95 +1056,108 @@ const JobDetail = () => {
                 </div>
 
                 {/* Confirmation Modal */}
-                {showConfirmModal && (
-                    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Confirm application">
-                        <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-                            <h3 className="text-lg font-bold text-gray-900 mb-4">Confirm Application</h3>
-
-                            <div className="space-y-3 mb-6">
-                                <div className="p-3 bg-gray-50 rounded-lg">
-                                    <p className="text-xs text-gray-500">Position</p>
-                                    <p className="font-medium text-gray-900">{job.title}</p>
-                                </div>
-
-                                <div className="p-3 bg-gray-50 rounded-lg">
-                                    <p className="text-xs text-gray-500">Applicant</p>
-                                    <p className="font-medium text-gray-900">{userData?.display_name || userData?.full_name || userData?.name}</p>
-                                    <p className="text-sm text-gray-600">{userData?.email}</p>
-                                </div>
-
-                                <div className="p-3 bg-gray-50 rounded-lg">
-                                    <p className="text-xs text-gray-500">Resume</p>
-                                    <p className="font-medium text-gray-900">
-                                        {useProfileResume && userData?.resume_url
-                                            ? 'Profile resume'
-                                            : applicationResumeUrl
-                                                ? 'Uploaded resume'
-                                                : 'No resume attached'}
-                                    </p>
-                                </div>
-
-                                {getAllSkills(userData).length > 0 && (
-                                    <div className="p-3 bg-gray-50 rounded-lg">
-                                        <p className="text-xs text-gray-500 mb-1">Skills being shared</p>
-                                        <div className="flex flex-wrap gap-1">
-                                            {getAllSkills(userData).map((skill, i) => (
-                                                <span key={i} className="px-2 py-0.5 bg-primary-100 text-primary-700 rounded text-xs">
-                                                    {skill}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </div>
+                <Modal
+                    open={showConfirmModal}
+                    onClose={() => setShowConfirmModal(false)}
+                    title="Confirm Application"
+                    size="md"
+                    dismissible={!applying}
+                    footer={
+                        <>
+                            <button
+                                onClick={() => setShowConfirmModal(false)}
+                                className="btn-secondary"
+                            >
+                                Go Back
+                            </button>
+                            <button
+                                onClick={handleApply}
+                                disabled={applying}
+                                aria-busy={applying}
+                                className="btn-primary"
+                            >
+                                {applying ? (
+                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                ) : (
+                                    <>
+                                        <Send className="w-4 h-4" />
+                                        Confirm & Submit
+                                    </>
                                 )}
-
-                                {coverLetter.trim() && (
-                                    <div className="p-3 bg-gray-50 rounded-lg">
-                                        <p className="text-xs text-gray-500">Cover Letter</p>
-                                        <p className="text-sm text-gray-700 whitespace-pre-wrap">{coverLetter}</p>
-                                    </div>
-                                )}
-
-                                {justification && (
-                                    <div className="p-3 bg-gray-50 rounded-lg">
-                                        <p className="text-xs text-gray-500">Justification</p>
-                                        <p className="text-sm text-gray-700">{justification}</p>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="flex gap-2">
-                                <button
-                                    onClick={() => setShowConfirmModal(false)}
-                                    className="btn-secondary flex-1"
-                                >
-                                    Go Back
-                                </button>
-                                <button
-                                    onClick={handleApply}
-                                    disabled={applying}
-                                    className="btn-primary flex-1 flex items-center justify-center gap-2"
-                                >
-                                    {applying ? (
-                                        <Loader2 className="w-5 h-5 animate-spin" />
-                                    ) : (
-                                        <>
-                                            <Send className="w-4 h-4" />
-                                            Confirm & Submit
-                                        </>
-                                    )}
-                                </button>
-                            </div>
+                            </button>
+                        </>
+                    }
+                >
+                    <div className="space-y-3">
+                        <div className="p-3 bg-gray-50 rounded-lg">
+                            <p className="text-xs text-gray-600">Position</p>
+                            <p className="font-medium text-gray-900 break-words">{job.title}</p>
                         </div>
+
+                        <div className="p-3 bg-gray-50 rounded-lg">
+                            <p className="text-xs text-gray-600">Applicant</p>
+                            <p className="font-medium text-gray-900">{userData?.display_name || userData?.full_name || userData?.name}</p>
+                            <p className="text-sm text-gray-600 break-all">{userData?.email}</p>
+                        </div>
+
+                        <div className="p-3 bg-gray-50 rounded-lg">
+                            <p className="text-xs text-gray-600">Resume</p>
+                            <p className="font-medium text-gray-900">
+                                {useProfileResume && userData?.resume_url
+                                    ? 'Profile resume'
+                                    : applicationResumeUrl
+                                        ? 'Uploaded resume'
+                                        : 'No resume attached'}
+                            </p>
+                        </div>
+
+                        {getAllSkills(userData).length > 0 && (
+                            <div className="p-3 bg-gray-50 rounded-lg">
+                                <p className="text-xs text-gray-600 mb-1">Skills being shared</p>
+                                <div className="flex flex-wrap gap-1">
+                                    {getAllSkills(userData).map((skill, i) => (
+                                        <span key={i} className="badge badge-info">
+                                            {skill}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {coverLetter.trim() && (
+                            <div className="p-3 bg-gray-50 rounded-lg">
+                                <p className="text-xs text-gray-600">Cover Letter</p>
+                                <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">{coverLetter}</p>
+                            </div>
+                        )}
+
+                        {justification && (
+                            <div className="p-3 bg-gray-50 rounded-lg">
+                                <p className="text-xs text-gray-600">Justification</p>
+                                <p className="text-sm text-gray-700 break-words">{justification}</p>
+                            </div>
+                        )}
                     </div>
-                )}
+                </Modal>
 
                 {/* Sticky Mobile Apply Button */}
                 {currentUser && isJobseeker() && !hasApplied && job?.status === 'open' && !showApplyForm && !showConfirmModal && (
-                    <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 shadow-lg md:hidden z-40">
+                    <div className="fixed bottom-0 left-0 right-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-200 shadow-raised md:hidden z-40">
                         <button
-                            onClick={() => setShowApplyForm(true)}
+                            onClick={() => {
+                                setShowApplyForm(true)
+                                // On phones the form sits below the description;
+                                // bring it into view once it has rendered.
+                                requestAnimationFrame(() => {
+                                    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+                                    document.getElementById('apply-form')?.scrollIntoView?.({
+                                        behavior: reduceMotion ? 'auto' : 'smooth',
+                                        block: 'start',
+                                    })
+                                })
+                            }}
                             disabled={!isVerified() || (job.filter_mode === 'strict' && !checkSkillMatch())}
-                            className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="btn-primary w-full"
                             aria-label={`Apply now for ${job.title}`}
                         >
                             <Send className="w-5 h-5" />

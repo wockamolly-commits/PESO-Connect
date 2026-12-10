@@ -12,6 +12,7 @@ import ProfileCompletionBar from '../components/profile/ProfileCompletionBar'
 import { calculateCompletion } from '../utils/profileCompletion'
 import psgcData from '../data/psgc.json'
 import { SearchableSelect } from '../components/forms/SearchableSelect'
+import Select from '../components/common/Select'
 
 // --- Constants (must match EmployerRegistration.jsx) ---
 const OFFICE_TYPES = [
@@ -35,6 +36,11 @@ const WORKFORCE_SIZES = [
     { value: 'small', label: 'Small (10-99)' },
     { value: 'medium', label: 'Medium (100-199)' },
     { value: 'large', label: 'Large (200 and up)' },
+]
+const CONTACT_METHODS = [
+    { value: 'email', label: 'Email' },
+    { value: 'phone', label: 'Phone' },
+    { value: 'either', label: 'Either' },
 ]
 const REVERIFICATION_WATCHED_FIELDS = new Set(['company_name', 'tin', 'business_reg_number', 'owner_name', 'representative_name'])
 
@@ -244,10 +250,10 @@ const EmployerProfileEdit = () => {
     const completion = calculateCompletion({ ...userData, ...formData })
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 py-12 px-4">
+        <div className="min-h-screen py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl mx-auto">
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold gradient-text mb-2">Edit Company Profile</h1>
+                <div className="text-center mb-6 sm:mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 mb-2">Edit Company Profile</h1>
                     <p className="text-gray-600 mb-6">Keep your business information up to date</p>
                     <ProfilePhotoUpload
                         name={formData.company_name}
@@ -255,13 +261,13 @@ const EmployerProfileEdit = () => {
                         onPhotoChange={(dataUrl) => setFormData(prev => ({ ...prev, profile_photo: dataUrl }))}
                     />
                     {userData?.is_verified && userData?.verified_for_year && (
-                        <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-green-50 border border-green-200 rounded-full">
-                            <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
-                            <span className="text-sm font-medium text-green-700">
+                        <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 max-w-full px-4 py-2 bg-emerald-50 border border-emerald-200 rounded-2xl sm:rounded-full">
+                            <CheckCircle className="w-4 h-4 text-emerald-700 flex-shrink-0" aria-hidden="true" />
+                            <span className="text-sm font-medium text-emerald-800">
                                 Verified for {userData.verified_for_year}
                             </span>
                             {userData.verification_expires_at && (
-                                <span className="text-xs text-green-600">
+                                <span className="text-xs text-emerald-800">
                                     &middot; Valid until {new Date(userData.verification_expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                                 </span>
                             )}
@@ -278,135 +284,117 @@ const EmployerProfileEdit = () => {
                 </div>
 
                 {error && (
-                    <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3">
-                        <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-                        <p className="text-red-700 text-sm">{error}</p>
+                    <div className="alert-error mb-6" role="alert">
+                        <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                        <p>{error}</p>
                     </div>
                 )}
                 {success && (
-                    <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-xl flex items-start gap-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                        <p className="text-green-700 text-sm">{success}</p>
+                    <div className="alert-success mb-6" role="status">
+                        <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                        <p>{success}</p>
                     </div>
                 )}
                 {showHeadsUpToast && (
-                    <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
-                        <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                        <p className="text-amber-800 text-sm">
-                            <strong>Heads up:</strong> Saving changes to your company details will temporarily add a "Pending Re-verification" badge to your profile while PESO staff reviews the update. Your profile remains visible throughout.
+                    <div className="alert-warning mb-6" role="status">
+                        <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                        <p>
+                            <strong>Heads up:</strong> Saving changes to your company details will temporarily add a &quot;Pending Re-verification&quot; badge to your profile while PESO staff reviews the update. Your profile remains visible throughout.
                         </p>
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-8">
+                <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8">
 
                     {/* ── Section 1: Establishment Details ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Building2 className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Building2 className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Establishment Details
                         </h2>
                         <div className="space-y-4">
 
                             <div>
-                                <label className="label">Business Name <span className="text-red-500">*</span></label>
-                                <div className="relative">
-                                    <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="company_name" value={formData.company_name}
-                                        onChange={handleChange} onFocus={() => handleWatchedFieldFocus('company_name')} className="input-field pl-12" required />
+                                <label htmlFor="emp-company-name" className="label">Business Name <span className="text-danger-600" aria-hidden="true">*</span></label>
+                                <div className="input-group">
+                                    <Building2 className="input-icon" aria-hidden="true" />
+                                    <input id="emp-company-name" type="text" name="company_name" value={formData.company_name}
+                                        onChange={handleChange} onFocus={() => handleWatchedFieldFocus('company_name')} className="input-field pl-10" required />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="label">Trade Name</label>
-                                <div className="relative">
-                                    <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="trade_name" value={formData.trade_name}
-                                        onChange={handleChange} className="input-field pl-12" placeholder="Optional" />
+                                <label htmlFor="emp-trade-name" className="label">Trade Name</label>
+                                <div className="input-group">
+                                    <Globe className="input-icon" aria-hidden="true" />
+                                    <input id="emp-trade-name" type="text" name="trade_name" value={formData.trade_name}
+                                        onChange={handleChange} className="input-field pl-10" placeholder="Optional" />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="label">Acronym / Abbreviation</label>
-                                <div className="relative">
-                                    <Hash className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="acronym" value={formData.acronym}
-                                        onChange={handleChange} className="input-field pl-12" placeholder="Optional" />
+                                <label htmlFor="emp-acronym" className="label">Acronym / Abbreviation</label>
+                                <div className="input-group">
+                                    <Hash className="input-icon" aria-hidden="true" />
+                                    <input id="emp-acronym" type="text" name="acronym" value={formData.acronym}
+                                        onChange={handleChange} className="input-field pl-10" placeholder="Optional" />
                                 </div>
                             </div>
 
-                            <div>
-                                <label className="label">Office Classification</label>
-                                <div className="grid grid-cols-2 gap-3">
+                            <fieldset>
+                                <legend className="label">Office Classification</legend>
+                                <div className="grid grid-cols-2 gap-2 sm:gap-3">
                                     {OFFICE_TYPES.map((opt) => (
-                                        <label key={opt.value}
-                                            className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.office_type === opt.value
-                                                ? 'border-primary-500 bg-primary-50 shadow-md shadow-primary-100'
-                                                : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
+                                        <label key={opt.value} className="choice-card items-center p-3 sm:p-4">
                                             <input type="radio" name="office_type" value={opt.value}
                                                 checked={formData.office_type === opt.value}
-                                                onChange={handleChange} className="sr-only" />
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${formData.office_type === opt.value ? 'border-primary-500' : 'border-gray-300'}`}>
-                                                {formData.office_type === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-primary-500" />}
-                                            </div>
+                                                onChange={handleChange} className="radio mt-0" />
                                             <span className="font-medium text-gray-900">{opt.label}</span>
                                         </label>
                                     ))}
                                 </div>
-                            </div>
+                            </fieldset>
 
-                            <div>
-                                <label className="label">Employer Sector</label>
-                                <div className="grid grid-cols-2 gap-3">
+                            <fieldset>
+                                <legend className="label">Employer Sector</legend>
+                                <div className="grid grid-cols-2 gap-2 sm:gap-3">
                                     {[{ value: 'private', label: 'Private' }, { value: 'public', label: 'Public' }].map((opt) => (
-                                        <label key={opt.value}
-                                            className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.employer_sector === opt.value
-                                                ? 'border-primary-500 bg-primary-50 shadow-md shadow-primary-100'
-                                                : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
+                                        <label key={opt.value} className="choice-card items-center p-3 sm:p-4">
                                             <input type="radio" name="employer_sector" value={opt.value}
                                                 checked={formData.employer_sector === opt.value}
-                                                onChange={handleChange} className="sr-only" />
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${formData.employer_sector === opt.value ? 'border-primary-500' : 'border-gray-300'}`}>
-                                                {formData.employer_sector === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-primary-500" />}
-                                            </div>
+                                                onChange={handleChange} className="radio mt-0" />
                                             <span className="font-medium text-gray-900">{opt.label}</span>
                                         </label>
                                     ))}
                                 </div>
-                            </div>
+                            </fieldset>
 
                             {formData.employer_sector && (
-                                <div>
-                                    <label className="label">
+                                <fieldset>
+                                    <legend className="label">
                                         {formData.employer_sector === 'public'
                                             ? 'Type of Public Establishment'
                                             : 'Type of Private Establishment'}
-                                    </label>
+                                    </legend>
                                     <div className="space-y-2">
                                         {(formData.employer_sector === 'public' ? PUBLIC_TYPES : PRIVATE_TYPES).map((opt) => (
-                                            <label key={opt.value}
-                                                className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${formData.employer_type_specific === opt.value
-                                                    ? 'border-primary-500 bg-primary-50'
-                                                    : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
+                                            <label key={opt.value} className="choice-card items-center p-3">
                                                 <input type="radio" name="employer_type_specific" value={opt.value}
                                                     checked={formData.employer_type_specific === opt.value}
-                                                    onChange={handleChange} className="sr-only" />
-                                                <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${formData.employer_type_specific === opt.value ? 'border-primary-500' : 'border-gray-300'}`}>
-                                                    {formData.employer_type_specific === opt.value && <div className="w-2 h-2 rounded-full bg-primary-500" />}
-                                                </div>
+                                                    onChange={handleChange} className="radio mt-0" />
                                                 <span className="text-sm text-gray-800">{opt.label}</span>
                                             </label>
                                         ))}
                                     </div>
-                                </div>
+                                </fieldset>
                             )}
 
                             <div>
-                                <label className="label">Line of Business / Industry</label>
-                                <div className="relative">
-                                    <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="nature_of_business" value={formData.nature_of_business}
-                                        onChange={handleChange} className="input-field pl-12"
+                                <label htmlFor="emp-nature-of-business" className="label">Line of Business / Industry</label>
+                                <div className="input-group">
+                                    <Briefcase className="input-icon" aria-hidden="true" />
+                                    <input id="emp-nature-of-business" type="text" name="nature_of_business" value={formData.nature_of_business}
+                                        onChange={handleChange} className="input-field pl-10"
                                         placeholder="e.g. Retail, Manufacturing, IT Services" />
                                 </div>
                             </div>
@@ -424,21 +412,21 @@ const EmployerProfileEdit = () => {
                             />
 
                             <div>
-                                <label className="label">TIN (Tax Identification Number)</label>
-                                <div className="relative">
-                                    <Hash className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="tin" value={formData.tin}
-                                        onChange={handleChange} onFocus={() => handleWatchedFieldFocus('tin')} className="input-field pl-12"
+                                <label htmlFor="emp-tin" className="label">TIN (Tax Identification Number)</label>
+                                <div className="input-group">
+                                    <Hash className="input-icon" aria-hidden="true" />
+                                    <input id="emp-tin" type="text" name="tin" value={formData.tin}
+                                        onChange={handleChange} onFocus={() => handleWatchedFieldFocus('tin')} className="input-field pl-10"
                                         placeholder="e.g. 123-456-789-000" />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="label">Business Registration Number (DTI / SEC)</label>
-                                <div className="relative">
-                                    <Hash className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="business_reg_number" value={formData.business_reg_number}
-                                        onChange={handleChange} onFocus={() => handleWatchedFieldFocus('business_reg_number')} className="input-field pl-12"
+                                <label htmlFor="emp-business-reg-number" className="label">Business Registration Number (DTI / SEC)</label>
+                                <div className="input-group">
+                                    <Hash className="input-icon" aria-hidden="true" />
+                                    <input id="emp-business-reg-number" type="text" name="business_reg_number" value={formData.business_reg_number}
+                                        onChange={handleChange} onFocus={() => handleWatchedFieldFocus('business_reg_number')} className="input-field pl-10"
                                         placeholder="If applicable" />
                                 </div>
                             </div>
@@ -447,8 +435,8 @@ const EmployerProfileEdit = () => {
 
                     {/* ── Section 2: Business Address ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <MapPin className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <MapPin className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Business Address
                         </h2>
                         <div className="space-y-4">
@@ -477,11 +465,11 @@ const EmployerProfileEdit = () => {
                                 icon={MapPin}
                             />
                             <div>
-                                <label className="label">Street / Village / Bldg Number</label>
-                                <div className="relative">
-                                    <Home className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="street" value={formData.street}
-                                        onChange={handleChange} className="input-field pl-12"
+                                <label htmlFor="emp-street" className="label">Street / Village / Bldg Number</label>
+                                <div className="input-group">
+                                    <Home className="input-icon" aria-hidden="true" />
+                                    <input id="emp-street" type="text" name="street" value={formData.street}
+                                        onChange={handleChange} className="input-field pl-10"
                                         placeholder="Optional" />
                                 </div>
                             </div>
@@ -490,49 +478,49 @@ const EmployerProfileEdit = () => {
 
                     {/* ── Section 3: Contact & Representative ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Users className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Users className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Contact &amp; Representative
                         </h2>
                         <div className="space-y-4">
                             <div>
-                                <label className="label">Name of Owner / President</label>
-                                <div className="relative">
-                                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="owner_name" value={formData.owner_name}
-                                        onChange={handleChange} onFocus={() => handleWatchedFieldFocus('owner_name')} className="input-field pl-12"
+                                <label htmlFor="emp-owner-name" className="label">Name of Owner / President</label>
+                                <div className="input-group">
+                                    <User className="input-icon" aria-hidden="true" />
+                                    <input id="emp-owner-name" type="text" name="owner_name" value={formData.owner_name}
+                                        onChange={handleChange} onFocus={() => handleWatchedFieldFocus('owner_name')} className="input-field pl-10"
                                         placeholder="Full name of owner or president" />
                                 </div>
                             </div>
 
-                            <label className="flex items-center gap-3 cursor-pointer group">
+                            <label className="choice">
                                 <input type="checkbox" name="same_as_owner" checked={formData.same_as_owner}
                                     onChange={handleChange}
-                                    className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-                                <span className="text-sm text-gray-700 group-hover:text-gray-900">
+                                    className="checkbox" />
+                                <span className="text-sm text-gray-800">
                                     Contact person is the same as Owner / President
                                 </span>
                             </label>
 
                             <div>
-                                <label className="label">Contact Person Full Name</label>
-                                <div className="relative">
-                                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="representative_name" value={formData.representative_name}
+                                <label htmlFor="emp-representative-name" className="label">Contact Person Full Name</label>
+                                <div className="input-group">
+                                    <User className="input-icon" aria-hidden="true" />
+                                    <input id="emp-representative-name" type="text" name="representative_name" value={formData.representative_name}
                                         onChange={handleChange}
                                         onFocus={() => handleWatchedFieldFocus('representative_name')}
                                         disabled={formData.same_as_owner}
-                                        className="input-field pl-12 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                                        className="input-field pl-10"
                                         placeholder="Authorized representative's full name" />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="label">Position</label>
-                                <div className="relative">
-                                    <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="text" name="representative_position" value={formData.representative_position}
-                                        onChange={handleChange} className="input-field pl-12"
+                                <label htmlFor="emp-representative-position" className="label">Position</label>
+                                <div className="input-group">
+                                    <Briefcase className="input-icon" aria-hidden="true" />
+                                    <input id="emp-representative-position" type="text" name="representative_position" value={formData.representative_position}
+                                        onChange={handleChange} className="input-field pl-10"
                                         placeholder="e.g. Owner, HR Manager, Director" />
                                 </div>
                             </div>
@@ -541,68 +529,70 @@ const EmployerProfileEdit = () => {
 
                     {/* ── Section 4: Contact Information ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Phone className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Phone className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Contact Information
                         </h2>
-                        <div className="grid md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label className="label">Official Contact Email <span className="text-red-500">*</span></label>
-                                <div className="relative">
-                                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="email" name="contact_email" value={formData.contact_email}
-                                        onChange={handleChange} className="input-field pl-12" required />
+                                <label htmlFor="emp-contact-email" className="label">Official Contact Email <span className="text-danger-600" aria-hidden="true">*</span></label>
+                                <div className="input-group">
+                                    <Mail className="input-icon" aria-hidden="true" />
+                                    <input id="emp-contact-email" type="email" name="contact_email" value={formData.contact_email}
+                                        onChange={handleChange} className="input-field pl-10" required />
                                 </div>
                             </div>
                             <div>
-                                <label className="label">Mobile Number</label>
-                                <div className="relative">
-                                    <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="tel" name="contact_number" value={formData.contact_number}
-                                        onChange={handleChange} className="input-field pl-12"
+                                <label htmlFor="emp-contact-number" className="label">Mobile Number</label>
+                                <div className="input-group">
+                                    <Phone className="input-icon" aria-hidden="true" />
+                                    <input id="emp-contact-number" type="tel" name="contact_number" value={formData.contact_number}
+                                        onChange={handleChange} className="input-field pl-10"
                                         placeholder="e.g. 09XX-XXX-XXXX" />
                                 </div>
                             </div>
                             <div>
-                                <label className="label">Telephone Number</label>
-                                <div className="relative">
-                                    <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="tel" name="telephone_number" value={formData.telephone_number}
-                                        onChange={handleChange} className="input-field pl-12"
+                                <label htmlFor="emp-telephone-number" className="label">Telephone Number</label>
+                                <div className="input-group">
+                                    <Phone className="input-icon" aria-hidden="true" />
+                                    <input id="emp-telephone-number" type="tel" name="telephone_number" value={formData.telephone_number}
+                                        onChange={handleChange} className="input-field pl-10"
                                         placeholder="e.g. (02) 8XXX-XXXX" />
                                 </div>
                             </div>
                             <div>
-                                <label className="label">Preferred Contact Method</label>
-                                <select name="preferred_contact_method" value={formData.preferred_contact_method}
-                                    onChange={handleChange} className="input-field">
-                                    <option value="email">Email</option>
-                                    <option value="phone">Phone</option>
-                                    <option value="either">Either</option>
-                                </select>
+                                <label htmlFor="emp-preferred-contact-method" className="label">Preferred Contact Method</label>
+                                <Select
+                                    id="emp-preferred-contact-method"
+                                    name="preferred_contact_method"
+                                    value={formData.preferred_contact_method}
+                                    onChange={(value) => handleChange({ target: { name: 'preferred_contact_method', value, type: 'select-one' } })}
+                                    options={CONTACT_METHODS}
+                                    placeholder="Select contact method"
+                                />
                             </div>
                         </div>
                     </div>
 
                     {/* ── Section 5: Company Profile ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Briefcase className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Briefcase className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Company Profile
                         </h2>
                         <div className="space-y-4">
                             <div>
-                                <label className="label">Year Established</label>
-                                <div className="relative">
-                                    <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                    <input type="number" name="year_established" value={formData.year_established}
-                                        onChange={handleChange} className="input-field pl-12"
+                                <label htmlFor="emp-year-established" className="label">Year Established</label>
+                                <div className="input-group">
+                                    <Calendar className="input-icon" aria-hidden="true" />
+                                    <input id="emp-year-established" type="number" name="year_established" value={formData.year_established}
+                                        onChange={handleChange} className="input-field pl-10"
                                         placeholder="e.g. 2010" min="1900" max={new Date().getFullYear()} />
                                 </div>
                             </div>
                             <div>
-                                <label className="label">Company Description</label>
-                                <textarea name="company_description" value={formData.company_description}
+                                <label htmlFor="emp-company-description" className="label">Company Description</label>
+                                <textarea id="emp-company-description" name="company_description" value={formData.company_description}
                                     onChange={handleChange} className="input-field resize-none" rows="4"
                                     placeholder="Tell jobseekers about your company..." />
                             </div>
@@ -611,37 +601,37 @@ const EmployerProfileEdit = () => {
 
                     {/* ── Section 6: Web Presence ── */}
                     <div className="card">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Globe className="w-5 h-5 text-primary-600" />
+                        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <Globe className="w-5 h-5 text-primary-700" aria-hidden="true" />
                             Web Presence
                         </h2>
-                        <div className="grid md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="md:col-span-2">
-                                <label className="label">Company Website</label>
-                                <input type="url" name="company_website" value={formData.company_website}
+                                <label htmlFor="emp-company-website" className="label">Company Website</label>
+                                <input id="emp-company-website" type="url" name="company_website" value={formData.company_website}
                                     onChange={handleChange} className="input-field"
                                     placeholder="https://yourcompany.com" />
                             </div>
                             <div>
-                                <label className="label">Facebook Page</label>
-                                <input type="url" name="facebook_url" value={formData.facebook_url}
+                                <label htmlFor="emp-facebook-url" className="label">Facebook Page</label>
+                                <input id="emp-facebook-url" type="url" name="facebook_url" value={formData.facebook_url}
                                     onChange={handleChange} className="input-field"
                                     placeholder="https://facebook.com/yourcompany" />
                             </div>
                             <div>
-                                <label className="label">LinkedIn</label>
-                                <input type="url" name="linkedin_url" value={formData.linkedin_url}
+                                <label htmlFor="emp-linkedin-url" className="label">LinkedIn</label>
+                                <input id="emp-linkedin-url" type="url" name="linkedin_url" value={formData.linkedin_url}
                                     onChange={handleChange} className="input-field"
                                     placeholder="https://linkedin.com/company/yourcompany" />
                             </div>
                         </div>
                     </div>
 
-                    <div className="flex gap-3 pt-4">
+                    <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4">
                         <button type="button" onClick={() => navigate('/dashboard')} className="btn-secondary flex-1">
                             Cancel
                         </button>
-                        <button type="submit" disabled={loading} className="btn-primary flex-1 flex items-center justify-center gap-2">
+                        <button type="submit" disabled={loading} aria-busy={loading} className="btn-primary flex-1">
                             {loading ? (
                                 <><Loader2 className="w-5 h-5 animate-spin" /> Saving...</>
                             ) : (

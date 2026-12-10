@@ -13,10 +13,10 @@ import {
     Loader2,
     CheckCircle,
     AlertCircle,
-    X,
     Lock
 } from 'lucide-react'
 import SubtypeSwitcher from '../components/SubtypeSwitcher'
+import Modal from '../components/common/Modal'
 
 // ─── Delete Account Modal ────────────────────────────────────────────────────
 const DeleteAccountModal = ({ onClose, onConfirm }) => {
@@ -44,94 +44,118 @@ const DeleteAccountModal = ({ onClose, onConfirm }) => {
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-            <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 animate-fade-in">
-                <button
-                    onClick={onClose}
-                    className="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center"
-                >
-                    <X className="w-4 h-4 text-gray-500" />
-                </button>
-
-                <div className="text-center mb-6">
-                    <div className="inline-flex items-center justify-center w-14 h-14 bg-red-100 rounded-2xl mb-3">
-                        <Trash2 className="w-7 h-7 text-red-600" />
-                    </div>
-                    <h3 className="text-xl font-bold text-gray-900">Delete Account</h3>
-                    <p className="text-sm text-gray-500 mt-1">This action is permanent and cannot be undone.</p>
-                </div>
-
-                <div className="space-y-4">
-                    <div>
-                        <label className="label">Type DELETE to confirm</label>
-                        <input
-                            type="text"
-                            value={confirmText}
-                            onChange={(e) => setConfirmText(e.target.value)}
-                            className="input-field"
-                            placeholder="DELETE"
-                        />
-                    </div>
-                    <div>
-                        <label className="label">Enter your password</label>
-                        <div className="relative">
-                            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                            <input
-                                type="password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                className="input-field pl-12"
-                                placeholder="Your current password"
-                            />
-                        </div>
-                    </div>
-
-                    {error && (
-                        <div className="flex items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700">
-                            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                            <p className="text-sm">{error}</p>
-                        </div>
-                    )}
-
+        <Modal
+            open
+            onClose={onClose}
+            title="Delete Account"
+            description="This action is permanent and cannot be undone."
+            size="md"
+            dismissible={!loading}
+            footer={
+                <>
                     <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={loading}
+                        className="btn-secondary w-full sm:w-auto"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
                         onClick={handleDelete}
                         disabled={!canDelete || loading}
-                        className="w-full bg-red-600 text-white font-semibold py-3 rounded-xl hover:bg-red-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                        aria-busy={loading}
+                        className="btn-danger w-full sm:w-auto"
                     >
                         {loading ? (
                             <>
-                                <Loader2 className="w-5 h-5 animate-spin" />
+                                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                                 Deleting...
                             </>
                         ) : (
                             <>
-                                <Trash2 className="w-5 h-5" />
+                                <Trash2 className="w-5 h-5" aria-hidden="true" />
                                 Permanently Delete Account
                             </>
                         )}
                     </button>
+                </>
+            }
+        >
+            <div className="space-y-4">
+                <div>
+                    <label htmlFor="delete-account-confirm" className="label">Type DELETE to confirm</label>
+                    <input
+                        id="delete-account-confirm"
+                        type="text"
+                        value={confirmText}
+                        onChange={(e) => setConfirmText(e.target.value)}
+                        className="input-field"
+                        placeholder="DELETE"
+                        autoComplete="off"
+                    />
                 </div>
+                <div>
+                    <label htmlFor="delete-account-password" className="label">Enter your password</label>
+                    <div className="input-group">
+                        <Lock className="input-icon" aria-hidden="true" />
+                        <input
+                            id="delete-account-password"
+                            type="password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            className="input-field pl-10"
+                            placeholder="Your current password"
+                            autoComplete="current-password"
+                            aria-invalid={error ? 'true' : undefined}
+                            aria-describedby={error ? 'delete-account-error' : undefined}
+                        />
+                    </div>
+                </div>
+
+                {error && (
+                    <div id="delete-account-error" className="alert-error" role="alert">
+                        <AlertCircle className="w-4 h-4 mt-1 flex-shrink-0" aria-hidden="true" />
+                        <p>{error}</p>
+                    </div>
+                )}
             </div>
-        </div>
+        </Modal>
     )
 }
 
 // ─── Toggle Switch Component ─────────────────────────────────────────────────
-const Toggle = ({ enabled, onChange, disabled = false }) => (
-    <button
-        type="button"
-        onClick={() => !disabled && onChange(!enabled)}
-        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-            disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-        } ${enabled ? 'bg-primary-600' : 'bg-gray-300'}`}
-    >
-        <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${
-                enabled ? 'translate-x-6' : 'translate-x-1'
-            }`}
+const Toggle = ({ id, enabled, onChange, disabled = false, describedBy }) => (
+    <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={!!enabled}
+        disabled={disabled}
+        aria-describedby={describedBy}
+        onChange={(e) => !disabled && onChange(e.target.checked)}
+    />
+)
+
+// ─── Settings row with a switch ──────────────────────────────────────────────
+const ToggleRow = ({ id, title, description, enabled, onChange, disabled = false }) => (
+    <div className="flex items-center justify-between gap-4 min-h-[2.75rem]">
+        <div className="min-w-0">
+            <label htmlFor={id} className={`font-medium cursor-pointer ${disabled ? 'text-gray-500 cursor-not-allowed' : 'text-gray-900'}`}>
+                {title}
+            </label>
+            <p id={`${id}-hint`} className="text-sm text-gray-600">{description}</p>
+        </div>
+        <Toggle
+            id={id}
+            enabled={enabled}
+            onChange={onChange}
+            disabled={disabled}
+            describedBy={`${id}-hint`}
         />
-    </button>
+    </div>
 )
 
 // ─── Main Settings Page ──────────────────────────────────────────────────────
@@ -264,34 +288,43 @@ const Settings = () => {
     ]
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-primary-50 to-white py-8 px-4">
+        <div className="min-h-screen py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl mx-auto">
                 {/* Header */}
-                <div className="mb-8">
+                <div className="mb-6 sm:mb-8">
                     <div className="flex items-center gap-3 mb-2">
-                        <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center shadow-lg shadow-primary-500/25">
-                            <SettingsIcon className="w-5 h-5 text-white" />
+                        <div className="w-10 h-10 bg-primary-50 rounded-xl flex items-center justify-center" aria-hidden="true">
+                            <SettingsIcon className="w-5 h-5 text-primary-700" />
                         </div>
-                        <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
+                        <h1 className="text-2xl font-bold tracking-tight text-gray-900">Settings</h1>
                     </div>
                     <p className="text-gray-600">Manage your account, notifications, and privacy</p>
                 </div>
 
-                <div className="flex flex-col md:flex-row gap-6">
+                <div className="flex flex-col md:flex-row gap-4 sm:gap-6">
                     {/* Sidebar / Tabs */}
                     <div className="md:w-56 flex-shrink-0">
-                        <div className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible">
+                        <div
+                            role="tablist"
+                            aria-label="Settings sections"
+                            className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 md:pb-0"
+                        >
                             {tabs.map(tab => (
                                 <button
                                     key={tab.id}
+                                    type="button"
+                                    role="tab"
+                                    id={`settings-tab-${tab.id}`}
+                                    aria-selected={activeTab === tab.id}
+                                    aria-controls={`settings-panel-${tab.id}`}
                                     onClick={() => setActiveTab(tab.id)}
-                                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all whitespace-nowrap ${
+                                    className={`flex items-center gap-3 min-h-[2.75rem] px-4 py-2.5 rounded-control text-sm font-medium transition-colors duration-150 whitespace-nowrap flex-shrink-0 ${
                                         activeTab === tab.id
-                                            ? 'bg-primary-100 text-primary-700'
-                                            : 'text-gray-600 hover:bg-gray-100'
+                                            ? 'bg-primary-50 text-primary-800 font-semibold'
+                                            : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
                                     }`}
                                 >
-                                    <tab.icon className="w-5 h-5" />
+                                    <tab.icon className={`w-5 h-5 ${activeTab === tab.id ? 'text-primary-700' : 'text-gray-500'}`} aria-hidden="true" />
                                     {tab.label}
                                 </button>
                             ))}
@@ -302,16 +335,16 @@ const Settings = () => {
                     <div className="flex-1 min-w-0">
                         {/* Save indicator */}
                         {(saving || saved) && (
-                            <div className="flex items-center gap-2 mb-4 text-sm">
+                            <div className="flex items-center gap-2 mb-4 text-sm" role="status" aria-live="polite">
                                 {saving ? (
                                     <>
-                                        <Loader2 className="w-4 h-4 animate-spin text-primary-600" />
-                                        <span className="text-gray-500">Saving...</span>
+                                        <Loader2 className="w-4 h-4 animate-spin text-primary-700" aria-hidden="true" />
+                                        <span className="text-gray-600">Saving...</span>
                                     </>
                                 ) : (
                                     <>
-                                        <CheckCircle className="w-4 h-4 text-green-600" />
-                                        <span className="text-green-600">Saved</span>
+                                        <CheckCircle className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                                        <span className="text-emerald-700">Saved</span>
                                     </>
                                 )}
                             </div>
@@ -319,44 +352,46 @@ const Settings = () => {
 
                         {/* ─── Account Tab ─── */}
                         {activeTab === 'account' && (
-                            <div className="space-y-6">
+                            <div className="space-y-4 sm:space-y-6" role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account">
                                 {/* Email */}
                                 <div className="card">
                                     <h2 className="text-lg font-semibold text-gray-900 mb-4">Email Address</h2>
-                                    <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-xl">
-                                        <Mail className="w-5 h-5 text-gray-400" />
-                                        <span className="text-gray-700">{currentUser?.email}</span>
+                                    <div className="flex items-center gap-3 p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-xl">
+                                        <Mail className="w-5 h-5 text-gray-500 flex-shrink-0" aria-hidden="true" />
+                                        <span className="text-gray-700 min-w-0 break-all">{currentUser?.email}</span>
                                     </div>
                                 </div>
 
                                 {/* Password */}
                                 <div className="card">
                                     <h2 className="text-lg font-semibold text-gray-900 mb-2">Password</h2>
-                                    <p className="text-sm text-gray-500 mb-4">
-                                        We'll send a password reset code to your email address.
+                                    <p className="text-sm text-gray-600 mb-4">
+                                        We&apos;ll send a password reset code to your email address.
                                     </p>
                                     {resetSent ? (
-                                        <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl">
-                                            <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                                            <div>
-                                                <p className="font-medium text-green-800">Reset code sent!</p>
-                                                <p className="text-sm text-green-600">Check your inbox for the 6-digit code, then use the <a href="/forgot-password" className="underline font-semibold">Reset Password</a> page to enter it.</p>
+                                        <div className="alert-success" role="status">
+                                            <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                                            <div className="min-w-0">
+                                                <p className="font-semibold">Reset code sent!</p>
+                                                <p>Check your inbox for the 6-digit code, then use the <a href="/forgot-password" className="underline font-semibold">Reset Password</a> page to enter it.</p>
                                             </div>
                                         </div>
                                     ) : (
                                         <button
+                                            type="button"
                                             onClick={handleResetPassword}
                                             disabled={resetLoading}
-                                            className="btn-secondary flex items-center gap-2"
+                                            aria-busy={resetLoading}
+                                            className="btn-secondary w-full sm:w-auto"
                                         >
                                             {resetLoading ? (
                                                 <>
-                                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                                                     Sending...
                                                 </>
                                             ) : (
                                                 <>
-                                                    <KeyRound className="w-4 h-4" />
+                                                    <KeyRound className="w-4 h-4" aria-hidden="true" />
                                                     Send Password Reset Email
                                                 </>
                                             )}
@@ -368,16 +403,18 @@ const Settings = () => {
                                 <SubtypeSwitcher />
 
                                 {/* Delete Account */}
-                                <div className="card border-red-200">
-                                    <h2 className="text-lg font-semibold text-red-700 mb-2">Danger Zone</h2>
-                                    <p className="text-sm text-gray-500 mb-4">
+                                <div className="card border-danger-200">
+                                    <h2 className="text-lg font-semibold text-danger-700 mb-2">Danger Zone</h2>
+                                    <p className="text-sm text-gray-600 mb-4">
                                         Permanently delete your account and all associated data. This cannot be undone.
                                     </p>
                                     <button
+                                        type="button"
                                         onClick={() => setDeleteModal(true)}
-                                        className="flex items-center gap-2 px-4 py-2.5 bg-red-50 text-red-700 font-medium rounded-xl hover:bg-red-100 border border-red-200 transition-colors"
+                                        aria-haspopup="dialog"
+                                        className="btn-danger-soft w-full sm:w-auto"
                                     >
-                                        <Trash2 className="w-4 h-4" />
+                                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                                         Delete Account
                                     </button>
                                 </div>
@@ -386,77 +423,62 @@ const Settings = () => {
 
                         {/* ─── Notifications Tab ─── */}
                         {activeTab === 'notifications' && (
-                            <div className="card">
+                            <div className="card" role="tabpanel" id="settings-panel-notifications" aria-labelledby="settings-tab-notifications">
                                 <h2 className="text-lg font-semibold text-gray-900 mb-6">Notification Preferences</h2>
                                 <div className="space-y-6">
                                     {/* Master toggle */}
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="font-medium text-gray-900">Email Notifications</p>
-                                            <p className="text-sm text-gray-500">Receive notifications via email</p>
-                                        </div>
-                                        <Toggle
-                                            enabled={notifications.email_notifications}
-                                            onChange={(v) => updateNotification('email_notifications', v)}
-                                        />
-                                    </div>
+                                    <ToggleRow
+                                        id="setting-email-notifications"
+                                        title="Email Notifications"
+                                        description="Receive notifications via email"
+                                        enabled={notifications.email_notifications}
+                                        onChange={(v) => updateNotification('email_notifications', v)}
+                                    />
 
-                                    <hr className="border-gray-100" />
+                                    <hr className="border-gray-200" />
 
                                     {/* Message notifications - all roles */}
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="font-medium text-gray-900">Message Notifications</p>
-                                            <p className="text-sm text-gray-500">Get notified when you receive new messages</p>
-                                        </div>
-                                        <Toggle
-                                            enabled={notifications.message_notifications}
-                                            onChange={(v) => updateNotification('message_notifications', v)}
-                                            disabled={!notifications.email_notifications}
-                                        />
-                                    </div>
+                                    <ToggleRow
+                                        id="setting-message-notifications"
+                                        title="Message Notifications"
+                                        description="Get notified when you receive new messages"
+                                        enabled={notifications.message_notifications}
+                                        onChange={(v) => updateNotification('message_notifications', v)}
+                                        disabled={!notifications.email_notifications}
+                                    />
 
                                     {/* Jobseeker toggles */}
                                     {isJobseeker() && (
                                         <>
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <p className="font-medium text-gray-900">Job Match Alerts</p>
-                                                    <p className="text-sm text-gray-500">Get notified about new jobs matching your skills</p>
-                                                </div>
-                                                <Toggle
-                                                    enabled={notifications.job_match_alerts}
-                                                    onChange={(v) => updateNotification('job_match_alerts', v)}
-                                                    disabled={!notifications.email_notifications}
-                                                />
-                                            </div>
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <p className="font-medium text-gray-900">Application Updates</p>
-                                                    <p className="text-sm text-gray-500">Get notified when your application status changes</p>
-                                                </div>
-                                                <Toggle
-                                                    enabled={notifications.application_updates}
-                                                    onChange={(v) => updateNotification('application_updates', v)}
-                                                    disabled={!notifications.email_notifications}
-                                                />
-                                            </div>
+                                            <ToggleRow
+                                                id="setting-job-match-alerts"
+                                                title="Job Match Alerts"
+                                                description="Get notified about new jobs matching your skills"
+                                                enabled={notifications.job_match_alerts}
+                                                onChange={(v) => updateNotification('job_match_alerts', v)}
+                                                disabled={!notifications.email_notifications}
+                                            />
+                                            <ToggleRow
+                                                id="setting-application-updates"
+                                                title="Application Updates"
+                                                description="Get notified when your application status changes"
+                                                enabled={notifications.application_updates}
+                                                onChange={(v) => updateNotification('application_updates', v)}
+                                                disabled={!notifications.email_notifications}
+                                            />
                                         </>
                                     )}
 
                                     {/* Employer toggles */}
                                     {isEmployer() && (
-                                        <div className="flex items-center justify-between">
-                                            <div>
-                                                <p className="font-medium text-gray-900">New Applicant Alerts</p>
-                                                <p className="text-sm text-gray-500">Get notified when someone applies to your jobs</p>
-                                            </div>
-                                            <Toggle
-                                                enabled={notifications.new_applicant_alerts}
-                                                onChange={(v) => updateNotification('new_applicant_alerts', v)}
-                                                disabled={!notifications.email_notifications}
-                                            />
-                                        </div>
+                                        <ToggleRow
+                                            id="setting-new-applicant-alerts"
+                                            title="New Applicant Alerts"
+                                            description="Get notified when someone applies to your jobs"
+                                            enabled={notifications.new_applicant_alerts}
+                                            onChange={(v) => updateNotification('new_applicant_alerts', v)}
+                                            disabled={!notifications.email_notifications}
+                                        />
                                     )}
                                 </div>
                             </div>
@@ -464,69 +486,63 @@ const Settings = () => {
 
                         {/* ─── Privacy Tab ─── */}
                         {activeTab === 'privacy' && (
-                            <div className="card">
+                            <div className="card" role="tabpanel" id="settings-panel-privacy" aria-labelledby="settings-tab-privacy">
                                 <h2 className="text-lg font-semibold text-gray-900 mb-6">Privacy Settings</h2>
                                 <div className="space-y-6">
                                     {/* Profile visibility */}
-                                    <div>
-                                        <p className="font-medium text-gray-900 mb-3">Profile Visibility</p>
+                                    <fieldset>
+                                        <legend className="font-medium text-gray-900 mb-3">Profile Visibility</legend>
                                         <div className="space-y-2">
-                                            <label className="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors hover:bg-gray-50">
+                                            <label className="choice-card p-3 sm:p-4">
                                                 <input
                                                     type="radio"
                                                     name="visibility"
                                                     checked={privacy.profile_visibility === 'public'}
                                                     onChange={() => updatePrivacy('profile_visibility', 'public')}
-                                                    className="w-4 h-4 text-primary-600"
+                                                    className="radio"
                                                 />
                                                 <div>
                                                     <p className="text-sm font-medium text-gray-900">Public</p>
-                                                    <p className="text-xs text-gray-500">Anyone on PESO Connect can view your profile</p>
+                                                    <p className="text-sm text-gray-600">Anyone on PESO Connect can view your profile</p>
                                                 </div>
                                             </label>
-                                            <label className="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors hover:bg-gray-50">
+                                            <label className="choice-card p-3 sm:p-4">
                                                 <input
                                                     type="radio"
                                                     name="visibility"
                                                     checked={privacy.profile_visibility === 'verified_only'}
                                                     onChange={() => updatePrivacy('profile_visibility', 'verified_only')}
-                                                    className="w-4 h-4 text-primary-600"
+                                                    className="radio"
                                                 />
                                                 <div>
                                                     <p className="text-sm font-medium text-gray-900">Verified Users Only</p>
-                                                    <p className="text-xs text-gray-500">Only verified users can view your profile</p>
+                                                    <p className="text-sm text-gray-600">Only verified users can view your profile</p>
                                                 </div>
                                             </label>
                                         </div>
-                                    </div>
+                                    </fieldset>
 
-                                    <hr className="border-gray-100" />
+                                    <hr className="border-gray-200" />
 
                                     {/* Show skills — jobseekers only */}
                                     {isJobseeker() && (
-                                        <div className="flex items-center justify-between">
-                                            <div>
-                                                <p className="font-medium text-gray-900">Show Skills</p>
-                                                <p className="text-sm text-gray-500">Display your skills on your public profile</p>
-                                            </div>
-                                            <Toggle
-                                                enabled={privacy.show_skills}
-                                                onChange={(v) => updatePrivacy('show_skills', v)}
-                                            />
-                                        </div>
+                                        <ToggleRow
+                                            id="setting-show-skills"
+                                            title="Show Skills"
+                                            description="Display your skills on your public profile"
+                                            enabled={privacy.show_skills}
+                                            onChange={(v) => updatePrivacy('show_skills', v)}
+                                        />
                                     )}
 
                                     {/* Show contact info */}
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="font-medium text-gray-900">Show Contact Info</p>
-                                            <p className="text-sm text-gray-500">Display your contact details on your public profile</p>
-                                        </div>
-                                        <Toggle
-                                            enabled={privacy.show_contact_info}
-                                            onChange={(v) => updatePrivacy('show_contact_info', v)}
-                                        />
-                                    </div>
+                                    <ToggleRow
+                                        id="setting-show-contact-info"
+                                        title="Show Contact Info"
+                                        description="Display your contact details on your public profile"
+                                        enabled={privacy.show_contact_info}
+                                        onChange={(v) => updatePrivacy('show_contact_info', v)}
+                                    />
                                 </div>
                             </div>
                         )}
